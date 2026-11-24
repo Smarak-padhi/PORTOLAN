@@ -104,19 +104,11 @@ export const PortolanEmbeddedPdfReader: React.FC<PortolanEmbeddedPdfReaderProps>
         const bridge = getDesktopBridge()
         let pdfBytes: Uint8Array | null = null
 
-        // 1. Attempt binary retrieval through secure IPC handler
+        // 1. Attempt binary retrieval through secure IPC handler strictly via documentId
         if (bridge?.readDocumentBinary) {
           const res = await bridge.readDocumentBinary(documentId)
           if (res.success && res.data) {
             pdfBytes = res.data
-          } else if (sourcePath) {
-            // Fallback: try by sourcePath directly
-            const pathRes = await bridge.readDocumentBinary(sourcePath)
-            if (pathRes.success && pathRes.data) {
-              pdfBytes = pathRes.data
-            } else {
-              throw new Error(res.error || pathRes.error || `Source document not found on disk: ${sourcePath}`)
-            }
           } else {
             throw new Error(res.error || `Document not found for id: ${documentId}`)
           }
@@ -136,11 +128,14 @@ export const PortolanEmbeddedPdfReader: React.FC<PortolanEmbeddedPdfReaderProps>
           }
         } catch {}
 
+        // Security-hardened parser invocation: eval and unsafe parsing disabled
         const loadingTask = pdfjsLib.getDocument({
           data: pdfBytes,
           useSystemFonts: true,
           disableFontFace: false,
           isEvalSupported: false,
+          disableAutoFetch: true,
+          disableStream: true,
         })
 
         const loadedDoc = await loadingTask.promise
@@ -980,10 +975,17 @@ export const PortolanEmbeddedPdfReader: React.FC<PortolanEmbeddedPdfReaderProps>
                         <CheckCircle2 size={12} color="#98C379" />
                         <span>Exact coordinates matched and highlighted on page.</span>
                       </>
+                    ) : pageTextItems.length === 0 ? (
+                      <>
+                        <span style={{ color: '#E5C07B', fontWeight: 600 }}>•</span>
+                        <span style={{ color: '#E5C07B' }}>
+                          Scanned / image page (no selectable text layer). Excerpt displayed from vault metadata.
+                        </span>
+                      </>
                     ) : (
                       <>
                         <span style={{ color: tokens.accentBrass }}>•</span>
-                        <span>Verbatim text extracted from page; reading coordinates grounded.</span>
+                        <span>Excerpt preserved from vault metadata; text tokens not localized on this canvas.</span>
                       </>
                     )}
                   </div>

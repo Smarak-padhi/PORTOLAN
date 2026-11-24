@@ -139,6 +139,9 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
     return resolved
   }, [])
 
+  // Tracks last focused element to restore focus after closing PDF reader
+  const lastFocusedElementRef = useRef<HTMLElement | null>(null)
+
   // Open embedded PDF evidence reader with full state preservation
   const openPdfReader = useCallback(
     (
@@ -148,6 +151,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
       sourcePath?: string,
       citation?: AcademicCitationInfo | null
     ) => {
+      lastFocusedElementRef.current = document.activeElement as HTMLElement | null
       setPdfReaderDocId(docId)
       setPdfReaderDocTitle(title)
       setPdfReaderSourcePath(sourcePath)
@@ -157,6 +161,16 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
     },
     []
   )
+
+  // Close embedded PDF evidence reader and restore previous focus
+  const closePdfReader = useCallback(() => {
+    setIsPdfReaderOpen(false)
+    if (lastFocusedElementRef.current && typeof lastFocusedElementRef.current.focus === 'function') {
+      try {
+        lastFocusedElementRef.current.focus()
+      } catch {}
+    }
+  }, [])
 
   // Known citation waypoints in the active document for intra-document navigation
   const documentCitations = useMemo(() => {
@@ -450,6 +464,11 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // If the PDF reader is active, suppress chart shortcuts to prevent keyboard event collisions
+      if (isPdfReaderOpen) {
+        return
+      }
+
       // Don't intercept when typing in search input
       if (document.activeElement === searchInputRef.current) {
         if (e.key === 'Escape') {
@@ -518,7 +537,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [filteredPlaces, selectedPlaceId, handleGoBack, handleGoForward, navigateToPlace])
+  }, [filteredPlaces, selectedPlaceId, isPdfReaderOpen, handleGoBack, handleGoForward, navigateToPlace])
 
   // Breadcrumbs construction from history
   const breadcrumbItems: BreadcrumbItem[] = useMemo(() => {
@@ -1999,7 +2018,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
             initialPageNumber={pdfReaderInitialPage}
             citationInfo={pdfReaderCitationInfo}
             allDocumentCitations={documentCitations}
-            onClose={() => setIsPdfReaderOpen(false)}
+            onClose={closePdfReader}
             onSelectCitation={(citationPlaceId) => {
               setSelectedPlaceId(citationPlaceId)
               const cPlace = graph.places.find((p) => p.id === citationPlaceId)

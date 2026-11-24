@@ -20,7 +20,12 @@ describe('Portolan Embedded PDF Reader & Evidence Navigation (PORTOLAN-ROADMAP-0
   describe('1. Secure Document Binary Access & IPC Contracts', () => {
     it('validates document identifiers and guards against empty or invalid input', () => {
       const validateInput = (id: unknown): boolean => {
-        return typeof id === 'string' && id.trim().length > 0 && id.length <= 512
+        if (typeof id !== 'string' || !id.trim() || id.length > 128) return false
+        const trimmed = id.trim()
+        if (trimmed.includes('\0') || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..')) {
+          return false
+        }
+        return true
       }
 
       expect(validateInput('')).toBe(false)
@@ -28,8 +33,10 @@ describe('Portolan Embedded PDF Reader & Evidence Navigation (PORTOLAN-ROADMAP-0
       expect(validateInput(null)).toBe(false)
       expect(validateInput(undefined)).toBe(false)
       expect(validateInput('doc_123')).toBe(true)
-      expect(validateInput('C:\\School\\CS161\\Lecture_04.pdf')).toBe(true)
-      expect(validateInput('a'.repeat(600))).toBe(false)
+      expect(validateInput('doc-course-ml-01')).toBe(true)
+      expect(validateInput('C:\\School\\CS161\\Lecture_04.pdf')).toBe(false) // Direct paths rejected
+      expect(validateInput('../secret/passwords.txt')).toBe(false) // Traversal rejected
+      expect(validateInput('a'.repeat(200))).toBe(false) // Oversized rejected
     })
 
     it('returns a structured error result when a target PDF file does not exist on disk', () => {

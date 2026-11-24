@@ -13,7 +13,7 @@
 
 import { app, BrowserWindow, ipcMain, utilityProcess, session, Tray, Menu, nativeImage, globalShortcut, dialog, powerMonitor, shell } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { dirname, join, resolve, basename } from 'node:path'
+import { dirname, join, resolve, basename, isAbsolute } from 'node:path'
 import { existsSync, lstatSync, realpathSync, readFileSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { DesktopSupervisor } from './supervisor.js'
@@ -2836,35 +2836,70 @@ export function initMainIpc(
   })
 
   handle('gravitas:documents-read-binary', async (_event, id: unknown): Promise<{ success: boolean; data?: Uint8Array; error?: string }> => {
-    if (typeof id !== 'string' || !id.trim() || id.length > 512) {
-      return { success: false, error: 'INVALID_ARGUMENT: Document id or path must be a non-empty string' }
+    // 1. Strict document ID format validation
+    if (typeof id !== 'string' || !id.trim() || id.length > 128) {
+      return { success: false, error: 'ERR_INVALID_ARGUMENT: Document ID must be a non-empty string under 128 characters' }
     }
-    const svc = typeof ingestionServiceGetter === 'function' ? ingestionServiceGetter() : ingestionServiceGetter
     const trimmed = id.trim()
-    let filePath: string | null = null
-
-    // 1. Try resolving by documentId from SQLite storage
-    const doc = svc.getDocument(trimmed)
-    if (doc?.filePath) {
-      filePath = doc.filePath
-    } else if (existsSync(trimmed) && trimmed.toLowerCase().endsWith('.pdf')) {
-      // 2. Allow direct safe path if it exists on disk and is a PDF
-      filePath = trimmed
+    // Prohibit null bytes, directory traversal patterns, and direct path separators
+    if (trimmed.includes('\0') || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..')) {
+      return { success: false, error: 'ERR_INVALID_DOCUMENT_ID: Document ID must not contain path traversal characters' }
     }
 
-    if (!filePath || !existsSync(filePath)) {
-      return { success: false, error: `ERR_FILE_NOT_FOUND: Document file not found on disk: ${trimmed}` }
+    const svc = typeof ingestionServiceGetter === 'function' ? ingestionServiceGetter() : ingestionServiceGetter
+
+    // 2. Authoritative lookup via SQLite storage ONLY (no arbitrary filesystem paths permitted)
+    const doc = svc.getDocument(trimmed)
+    if (!doc || !doc.filePath) {
+      return { success: false, error: 'ERR_DOCUMENT_NOT_FOUND: Document record not found in vault' }
+    }
+
+    const targetPath = doc.filePath
+    // 3. Path safety and absolute boundary validation
+    if (!isAbsolute(targetPath)) {
+      return { success: false, error: 'ERR_PATH_INVALID: Document storage path must be absolute' }
+    }
+
+    if (!targetPath.toLowerCase().endsWith('.pdf')) {
+      return { success: false, error: 'ERR_INVALID_FILE_TYPE: Only PDF documents are authorized for binary inspection' }
+    }
+
+    if (!existsSync(targetPath)) {
+      return { success: false, error: 'ERR_FILE_NOT_FOUND: Source file is missing from disk' }
     }
 
     try {
-      const stats = statSync(filePath)
+      // 4. Symlink resolution and target verification
+      let resolvedPath = targetPath
+      try {
+        const lstats = lstatSync(targetPath)
+        if (lstats.isSymbolicLink()) {
+          resolvedPath = realpathSync(targetPath)
+          if (!resolvedPath.toLowerCase().endsWith('.pdf')) {
+            return { success: false, error: 'ERR_ACCESS_DENIED: Symlink target must be a valid PDF document' }
+          }
+        }
+      } catch {
+        return { success: false, error: 'ERR_ACCESS_DENIED: Failed to inspect file link attributes' }
+      }
+
+      // 5. File type and resource limits enforcement
+      const stats = statSync(resolvedPath)
+      if (!stats.isFile()) {
+        return { success: false, error: 'ERR_INVALID_FILE_TYPE: Target path is not a regular file' }
+      }
+      if (stats.size === 0) {
+        return { success: false, error: 'ERR_FILE_EMPTY: Document file is empty (0 bytes)' }
+      }
       if (stats.size > 100 * 1024 * 1024) {
         return { success: false, error: 'ERR_FILE_TOO_LARGE: Document exceeds 100MB limit' }
       }
-      const buffer = readFileSync(filePath)
+
+      // 6. Safe binary read without exposing internal path details in errors
+      const buffer = readFileSync(resolvedPath)
       return { success: true, data: new Uint8Array(buffer) }
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'ERR_IO_FAILURE' }
+    } catch {
+      return { success: false, error: 'ERR_IO_FAILURE: An error occurred while reading the document' }
     }
   })
 
