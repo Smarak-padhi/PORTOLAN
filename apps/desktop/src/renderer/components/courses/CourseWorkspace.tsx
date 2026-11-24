@@ -37,6 +37,7 @@ export interface CourseWorkspaceProps {
   readonly tokens: FolioThemeTokens
   readonly onBack: () => void
   readonly onOpenAssignment: (documentId: string) => void
+  readonly onViewOnMap?: () => void
 }
 
 function formatBytes(bytes: number): string {
@@ -52,12 +53,19 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
   tokens,
   onBack,
   onOpenAssignment,
+  onViewOnMap,
 }) => {
   const [course, setCourse] = useState<CourseRecord | null>(null)
   const [documents, setDocuments] = useState<readonly CourseDocumentRecord[]>([])
   const [plansByDocId, setPlansByDocId] = useState<Record<string, StudentAssignmentPlan>>({})
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'ASSIGNMENTS' | 'SEARCH'>('ASSIGNMENTS')
+  const [activeTab, setActiveTab] = useState<'ASSIGNMENTS' | 'SEARCH' | 'NOTES'>('ASSIGNMENTS')
+
+  // Notes state
+  const [courseNotes, setCourseNotes] = useState<any[]>([])
+  const [newNoteTitle, setNewNoteTitle] = useState('')
+  const [newNoteContent, setNewNoteContent] = useState('')
+  const [isSavingNote, setIsSavingNote] = useState(false)
 
   // Search state
   const [searchQuery, setSearchQuery] = useState('')
@@ -84,9 +92,21 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
       if (!bridge) return
 
       // Load course
+      let currentCourse: CourseRecord | null = null
       if (bridge.getCourse) {
-        const c = await bridge.getCourse(courseId)
-        setCourse(c)
+        currentCourse = await bridge.getCourse(courseId)
+        setCourse(currentCourse)
+      }
+
+      // Record recent course activity
+      if (bridge.recordActivity && currentCourse) {
+        bridge.recordActivity({
+          activityType: 'COURSE',
+          entityId: currentCourse.id,
+          title: `${currentCourse.code}: ${currentCourse.title}`,
+          subtitle: currentCourse.term,
+          courseId: currentCourse.id,
+        }).catch(() => {})
       }
 
       // Load documents
@@ -98,22 +118,67 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
         if (bridge.getAssignmentPlan) {
           const plansMap: Record<string, StudentAssignmentPlan> = {}
           for (const doc of docs) {
-            try {
-              const plan = await bridge.getAssignmentPlan(doc.id)
-              if (plan) {
-                plansMap[doc.id] = plan
-              }
-            } catch {}
+            const plan = await bridge.getAssignmentPlan(doc.id)
+            if (plan) {
+              plansMap[doc.id] = plan
+            }
           }
           setPlansByDocId(plansMap)
         }
       }
+
+      // Load course notes
+      if (bridge.listIdeas) {
+        const allNotes = await bridge.listIdeas({ collection: 'STUDY_NOTE' })
+        const cTitle = currentCourse?.title?.toLowerCase() || ''
+        const cCode = currentCourse?.code?.toLowerCase() || ''
+        const filtered = allNotes.filter((n: any) => {
+          const s = (n.subject || '').toLowerCase()
+          return s === cTitle || s === cCode || (n.tags || []).includes(cCode)
+        })
+        setCourseNotes(filtered)
+      }
     } catch (err) {
-      console.error('Failed to load workspace data:', err)
+      console.error('Failed to load course workspace data:', err)
     } finally {
       setLoading(false)
     }
   }, [courseId])
+
+  // Handle Note Creation
+  const handleCreateNote = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newNoteTitle.trim() || !newNoteContent.trim()) return
+    const bridge = getDesktopBridge()
+    if (!bridge?.saveIdea) return
+
+    try {
+      setIsSavingNote(true)
+      const saved = await bridge.saveIdea({
+        title: newNoteTitle.trim(),
+        originalText: newNoteContent.trim(),
+        collection: 'STUDY_NOTE',
+        subject: course?.title || 'General',
+        tags: [course?.code || 'course', 'study-note'],
+      })
+      if (bridge.recordActivity) {
+        await bridge.recordActivity({
+          activityType: 'NOTE',
+          entityId: saved.id,
+          title: newNoteTitle.trim(),
+          subtitle: `Note • ${course?.code || ''}`,
+          courseId,
+        })
+      }
+      setNewNoteTitle('')
+      setNewNoteContent('')
+      await loadWorkspaceData()
+    } catch (err) {
+      console.warn('Failed to save study note:', err)
+    } finally {
+      setIsSavingNote(false)
+    }
+  }
 
   useEffect(() => {
     loadWorkspaceData()
@@ -461,7 +526,50 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
               <Search size={13} />
               <span>Course Search</span>
             </button>
+            <button
+              onClick={() => setActiveTab('NOTES')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '5px 12px',
+                backgroundColor: activeTab === 'NOTES' ? tokens.bgSurface : 'transparent',
+                color: activeTab === 'NOTES' ? tokens.textPrimary : tokens.textMuted,
+                border: 'none',
+                borderRadius: '4px',
+                fontSize: '12px',
+                fontWeight: activeTab === 'NOTES' ? 600 : 400,
+                cursor: 'pointer',
+              }}
+            >
+              <span>📝</span>
+              <span>Study Notes ({courseNotes.length})</span>
+            </button>
           </div>
+
+          {/* View on Knowledge Map Button */}
+          {onViewOnMap && (
+            <button
+              onClick={onViewOnMap}
+              title="View this course on Portolan Knowledge Map"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 12px',
+                backgroundColor: tokens.bgElevated,
+                color: tokens.accentBrass,
+                border: `1px solid ${tokens.accentBrass}`,
+                borderRadius: '6px',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span>🗺️</span>
+              <span>View on Map</span>
+            </button>
+          )}
 
           {/* Import Assignment Button */}
           <button
@@ -846,7 +954,7 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
               </div>
             )}
           </div>
-        ) : (
+        ) : activeTab === 'SEARCH' ? (
           /* ── COURSE SEARCH TAB ── */
           <div>
             <form onSubmit={handleSearch} style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
@@ -977,6 +1085,131 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
                 ))}
               </div>
             ) : null}
+          </div>
+        ) : (
+          /* ── COURSE STUDY NOTES TAB ── */
+          <div>
+            {/* Create Study Note Form */}
+            <div
+              style={{
+                backgroundColor: tokens.bgSurface,
+                border: `1px solid ${tokens.borderMuted}`,
+                borderRadius: '8px',
+                padding: '20px',
+                marginBottom: '24px',
+              }}
+            >
+              <h3 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: 600, color: tokens.textPrimary }}>
+                📝 Create Course Study Note
+              </h3>
+              <form onSubmit={handleCreateNote} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <input
+                  type="text"
+                  value={newNoteTitle}
+                  onChange={(e) => setNewNoteTitle(e.target.value)}
+                  placeholder={`Note title (e.g. "${course?.code || 'Course'} Week 2: Key Theorems & Proofs")`}
+                  style={{
+                    padding: '8px 12px',
+                    backgroundColor: tokens.bgElevated,
+                    border: `1px solid ${tokens.borderMuted}`,
+                    borderRadius: '6px',
+                    color: tokens.textPrimary,
+                    fontSize: '13px',
+                    outline: 'none',
+                  }}
+                />
+                <textarea
+                  value={newNoteContent}
+                  onChange={(e) => setNewNoteContent(e.target.value)}
+                  placeholder="Study notes, personal summary, formulas (supports LaTeX math with $...$ and $$...$$)..."
+                  rows={4}
+                  style={{
+                    padding: '8px 12px',
+                    backgroundColor: tokens.bgElevated,
+                    border: `1px solid ${tokens.borderMuted}`,
+                    borderRadius: '6px',
+                    color: tokens.textPrimary,
+                    fontSize: '13px',
+                    outline: 'none',
+                    resize: 'vertical',
+                    fontFamily: tokens.fontSans,
+                  }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="submit"
+                    disabled={isSavingNote || !newNoteTitle.trim() || !newNoteContent.trim()}
+                    style={{
+                      padding: '8px 16px',
+                      backgroundColor: tokens.accentBrass,
+                      color: '#0B0D0F',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontWeight: 600,
+                      fontSize: '12.5px',
+                      cursor: isSavingNote || !newNoteTitle.trim() || !newNoteContent.trim() ? 'not-allowed' : 'pointer',
+                      opacity: isSavingNote || !newNoteTitle.trim() || !newNoteContent.trim() ? 0.6 : 1,
+                    }}
+                  >
+                    {isSavingNote ? 'Saving...' : 'Save Study Note'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Notes List */}
+            {courseNotes.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '40px',
+                  backgroundColor: tokens.bgSurface,
+                  borderRadius: '8px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                }}
+              >
+                <p style={{ margin: 0, fontSize: '13px', color: tokens.textSecondary }}>
+                  No study notes created for this course yet. Write your first note above to capture lecture takeaways,
+                  proofs, and assignment tips.
+                </p>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ fontSize: '12px', color: tokens.textMuted }}>
+                  {courseNotes.length} study note{courseNotes.length === 1 ? '' : 's'} recorded:
+                </div>
+                {courseNotes.map((note) => (
+                  <div
+                    key={note.id}
+                    style={{
+                      backgroundColor: tokens.bgSurface,
+                      border: `1px solid ${tokens.borderMuted}`,
+                      borderRadius: '6px',
+                      padding: '16px 20px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 600, color: tokens.textPrimary }}>
+                        {note.title}
+                      </span>
+                      <span style={{ fontSize: '11px', color: tokens.textMuted }}>
+                        {note.updatedAt ? new Date(note.updatedAt).toLocaleDateString() : ''}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '12.5px',
+                        color: tokens.textSecondary,
+                        lineHeight: 1.6,
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {note.originalText || note.text}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </main>

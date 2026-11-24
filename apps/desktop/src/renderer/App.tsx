@@ -36,6 +36,8 @@ import {
 } from './components/courses/index.js'
 import { LibraryView } from './components/library/LibraryView.js'
 import { PortolanCartographicWorkspace } from './components/cartography/index.js'
+import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
+import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge } from './bridge.js'
 
 export const App: React.FC = () => {
@@ -45,6 +47,11 @@ export const App: React.FC = () => {
   const [isMicMuted, setIsMicMuted] = useState(false)
   const [isListening, setIsListening] = useState(false)
   const [isExecuting, setIsExecuting] = useState(false)
+
+  // Universal Search & Resume Learning state (Phases 4 & 5)
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false)
+  const [resumeContext, setResumeContext] = useState<ResumeLearningContext | null>(null)
+  const [isResumeBannerDismissed, setIsResumeBannerDismissed] = useState(false)
 
   // Studio spatial state
   const [activePanel, setActivePanel] = useState<ActivePanel>('NONE')
@@ -354,9 +361,24 @@ export const App: React.FC = () => {
       )
     })
 
+    // Load Resume Learning Context from SQLite
+    if (bridge?.getResumeLearningContext) {
+      bridge
+        .getResumeLearningContext()
+        .then((ctx) => {
+          if (ctx && (ctx.lastDocument || ctx.lastCourse || ctx.lastNote || (ctx.incompleteMilestones && ctx.incompleteMilestones.length > 0))) {
+            setResumeContext(ctx)
+          }
+        })
+        .catch((err) => console.warn('Could not load resume context:', err))
+    }
+
     // Keyboard shortcut handlers
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && e.code === 'Space') {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 'k' || e.key === 'K')) {
+        e.preventDefault()
+        setIsSearchModalOpen((prev) => !prev)
+      } else if (e.altKey && e.code === 'Space') {
         e.preventDefault()
         setIsDialogueFlapOpen((prev) => !prev)
         setActiveAgent(activeSpecialist)
@@ -666,6 +688,35 @@ export const App: React.FC = () => {
     triggerBubble('ada', `Imported Obsidian note: "${imported.title.slice(0, 24)}"`, 'success', 'work')
   }
 
+  const handleSelectSearchResult = (item: UnifiedSearchItem) => {
+    if (item.type === 'course' && item.courseId) {
+      setActiveSurface('COURSES')
+      setCourseFlow({ mode: 'WORKSPACE', courseId: item.courseId })
+    } else if (item.type === 'document') {
+      if (item.courseId) {
+        setActiveSurface('COURSES')
+        setCourseFlow({ mode: 'WORKSPACE', courseId: item.courseId })
+      } else {
+        setActiveSurface('LIBRARY')
+      }
+    } else if (item.type === 'note') {
+      setActiveSurface('ADA_FOLIO')
+      setActiveFolioNoteId(item.id)
+    } else if (item.type === 'milestone') {
+      if (item.courseId) {
+        setActiveSurface('COURSES')
+        setCourseFlow({ mode: 'WORKSPACE', courseId: item.courseId })
+      }
+    } else if (item.type === 'citation') {
+      if (item.courseId) {
+        setActiveSurface('COURSES')
+        setCourseFlow({ mode: 'WORKSPACE', courseId: item.courseId })
+      } else {
+        setActiveSurface('LIBRARY')
+      }
+    }
+  }
+
   return (
     <div
       id="telemetry-codex-chassis"
@@ -709,6 +760,96 @@ export const App: React.FC = () => {
           backgroundColor: currentTokens.bgMain,
         }}
       >
+        {/* ── RESUME LEARNING BANNER (Phase 5) ── */}
+        {resumeContext && !isResumeBannerDismissed && (
+          <div
+            id="portolan-resume-learning-banner"
+            style={{
+              padding: '8px 20px',
+              backgroundColor: '#12161A',
+              borderBottom: '1px solid #28323A',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: '12px',
+              color: currentTokens.textSecondary,
+              zIndex: 10,
+              flexShrink: 0,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '13px' }}>🧭</span>
+              <span style={{ fontWeight: 600, color: '#D4A373' }}>Resume Learning:</span>
+              {resumeContext.lastDocument && (
+                <span>
+                  Document: <strong>{resumeContext.lastDocument.title}</strong>
+                  {resumeContext.lastDocument.pageNumber > 1 && ` (Page ${resumeContext.lastDocument.pageNumber})`}
+                </span>
+              )}
+              {resumeContext.incompleteMilestones && resumeContext.incompleteMilestones.length > 0 && (
+                <span style={{ color: '#34D399', fontSize: '11.5px', marginLeft: '6px' }}>
+                  • {resumeContext.incompleteMilestones.length} incomplete milestone
+                  {resumeContext.incompleteMilestones.length === 1 ? '' : 's'} pending
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {resumeContext.lastDocument && (
+                <button
+                  onClick={() => {
+                    if (resumeContext.lastDocument?.courseId) {
+                      setActiveSurface('COURSES')
+                      setCourseFlow({ mode: 'WORKSPACE', courseId: resumeContext.lastDocument.courseId })
+                    } else {
+                      setActiveSurface('LIBRARY')
+                    }
+                  }}
+                  style={{
+                    padding: '3px 10px',
+                    borderRadius: '4px',
+                    backgroundColor: '#D4A373',
+                    color: '#0B0D0F',
+                    border: 'none',
+                    fontWeight: 600,
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Resume Reading
+                </button>
+              )}
+              <button
+                onClick={() => setIsSearchModalOpen(true)}
+                style={{
+                  padding: '3px 10px',
+                  borderRadius: '4px',
+                  backgroundColor: '#161B22',
+                  color: currentTokens.textPrimary,
+                  border: '1px solid #30363D',
+                  fontSize: '11px',
+                  cursor: 'pointer',
+                }}
+              >
+                Search (Ctrl+P)
+              </button>
+              <button
+                onClick={() => setIsResumeBannerDismissed(true)}
+                title="Dismiss resume banner"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: currentTokens.textMuted,
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeRichDocument ? (
           <WorkspaceExpandedFolio
             document={activeRichDocument}
@@ -763,6 +904,9 @@ export const App: React.FC = () => {
                     courseId={courseFlow.courseId}
                     tokens={currentTokens}
                     onBack={() => setCourseFlow({ mode: 'HUB' })}
+                    onViewOnMap={() => {
+                      setActiveSurface('MAP')
+                    }}
                     onOpenAssignment={(documentId) =>
                       setCourseFlow({
                         mode: 'BREAKDOWN',
@@ -947,6 +1091,14 @@ export const App: React.FC = () => {
         onReviewFlashcard={handleReviewFlashcard}
         onExportMarkdown={handleExportMarkdown}
         onImportMarkdown={handleImportMarkdown}
+      />
+
+      {/* ── UNIFIED OFFLINE SEARCH MODAL (Phase 4) ── */}
+      <UnifiedSearchModal
+        isOpen={isSearchModalOpen}
+        tokens={currentTokens}
+        onClose={() => setIsSearchModalOpen(false)}
+        onSelectResult={handleSelectSearchResult}
       />
     </div>
   )

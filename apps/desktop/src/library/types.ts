@@ -19,6 +19,7 @@ export interface LibraryFolderRoot {
   readonly fileCount: number
   readonly isEnabled: boolean
   readonly errorMessage: string | null
+  readonly courseId?: string | null
 }
 
 export interface LibraryFileRecord {
@@ -36,6 +37,8 @@ export interface LibraryFileRecord {
   readonly extractionStatus: LibraryExtractionStatus
   readonly errorMessage: string | null
   readonly indexedAt: string
+  readonly courseId?: string | null
+  readonly availabilityStatus?: 'available' | 'missing' | 'changed'
 }
 
 export interface LibraryDocumentChunk {
@@ -50,13 +53,25 @@ export interface LibraryDocumentChunk {
   readonly fileType: LibraryFileType
 }
 
+export interface DiscoveredCandidateFile {
+  readonly fileName: string
+  readonly relativePath: string
+  readonly extension: string
+  readonly fileType: LibraryFileType | 'unsupported'
+  readonly isSupported: boolean
+  readonly fileSizeBytes: number
+}
+
 export interface LibraryScanPreview {
   readonly rootPath: string
   readonly candidateCount: number
+  readonly totalSizeBytes: number
   readonly breakdown: Record<LibraryFileType, number>
+  readonly unsupportedCount: number
   readonly ignoredCount: number
   readonly hasOverlappingRoot: boolean
   readonly overlappingRootPath: string | null
+  readonly sampleFiles?: readonly DiscoveredCandidateFile[]
 }
 
 export interface LibraryScanProgress {
@@ -117,10 +132,33 @@ export interface FileActionResult {
   readonly error?: string
 }
 
+export interface IntegrityCheckResult {
+  readonly total: number
+  readonly available: number
+  readonly missing: number
+  readonly changed: number
+  readonly missingFiles: readonly LibraryFileRecord[]
+}
+
+export interface DuplicateGroup {
+  readonly sha256: string
+  readonly files: readonly LibraryFileRecord[]
+}
+
+export interface RelinkFolderResult {
+  readonly success: boolean
+  readonly updatedFilesCount: number
+  readonly error?: string
+}
+
 export interface LibraryBridgeApi {
   selectFolder(): Promise<FolderSelectResult>
   previewFolder(folderPath: string): Promise<LibraryScanPreview>
-  addFolder(folderPath: string, displayName?: string): Promise<LibraryFolderRoot>
+  addFolder(folderPath: string, displayName?: string, courseId?: string | null): Promise<LibraryFolderRoot>
+  updateFolderCourse(rootId: string, courseId: string | null): Promise<boolean>
+  relinkFolder(rootId: string, newPath: string): Promise<RelinkFolderResult>
+  checkIntegrity(rootId?: string): Promise<IntegrityCheckResult>
+  getDuplicates(): Promise<readonly DuplicateGroup[]>
   removeFolder(rootId: string): Promise<boolean>
   listFolders(): Promise<readonly LibraryFolderRoot[]>
   startScan(rootId: string): Promise<FileActionResult>

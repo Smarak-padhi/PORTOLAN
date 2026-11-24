@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { FolioThemeTokens } from './telemetryCodexTokens.js'
 import { renderMarkdownWithMath } from './FloatingPanels.js'
+import { getDesktopBridge } from '../../bridge.js'
 import {
   DEFAULT_FLASHCARDS,
   StudyFlashcard,
@@ -125,6 +126,33 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   const [editContent, setEditContent] = useState<string>(currentNote.content)
   const [saveStatus, setSaveStatus] = useState<string>('Saved to WAL')
 
+  // Load persisted study notes from SQLite on mount
+  useEffect(() => {
+    const bridge = getDesktopBridge()
+    if (bridge?.listIdeas) {
+      bridge
+        .listIdeas({ collection: 'STUDY_NOTE' })
+        .then((savedIdeas) => {
+          if (savedIdeas && savedIdeas.length > 0) {
+            const mapped: StudyNote[] = savedIdeas.map((idea) => ({
+              id: idea.id,
+              title: idea.title,
+              subject: idea.subject || 'General',
+              content: idea.originalText || (idea as any).text || '',
+              lastModified: idea.updatedAt || idea.createdAt || 'Saved',
+              tags: idea.tags || [],
+            }))
+            setNotes((prev) => {
+              const existingIds = new Set(mapped.map((m) => m.id))
+              const defaults = prev.filter((d) => !existingIds.has(d.id))
+              return [...mapped, ...defaults]
+            })
+          }
+        })
+        .catch(() => {})
+    }
+  }, [])
+
   useEffect(() => {
     if (activeNoteId && notes.some((n) => n.id === activeNoteId)) {
       setSelectedNoteId(activeNoteId)
@@ -135,6 +163,19 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     setEditTitle(currentNote.title)
     setEditContent(currentNote.content)
     setSaveStatus('Saved to WAL')
+
+    // Record recent note activity on select
+    const bridge = getDesktopBridge()
+    if (bridge?.recordActivity && currentNote) {
+      bridge
+        .recordActivity({
+          activityType: 'NOTE',
+          entityId: currentNote.id,
+          title: currentNote.title,
+          subtitle: `Note • ${currentNote.subject}`,
+        })
+        .catch(() => {})
+    }
   }, [currentNote.id])
 
   const handleContentChange = (newContent: string) => {
@@ -154,7 +195,62 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
       content: editContent,
       subject: currentNote.subject,
     })
+
+    const bridge = getDesktopBridge()
+    if (bridge?.recordActivity) {
+      bridge
+        .recordActivity({
+          activityType: 'NOTE',
+          entityId: currentNote.id,
+          title: editTitle,
+          subtitle: `Note • ${currentNote.subject}`,
+        })
+        .catch(() => {})
+    }
     setSaveStatus('Saved to WAL')
+  }
+
+  const handleCreateNewNote = async () => {
+    const newId = `note_${Date.now()}`
+    const newNote: StudyNote = {
+      id: newId,
+      title: 'Untitled Study Note',
+      subject: currentNote.subject || 'General',
+      content: '# Untitled Study Note\n\nWrite your lecture notes, formula derivations, or study insights here...\n\n$$\\int_{-\\infty}^{\\infty} e^{-x^2} dx = \\sqrt{\\pi}$$',
+      lastModified: 'Just now',
+      tags: ['study-note'],
+    }
+    setNotes((prev) => [newNote, ...prev])
+    setSelectedNoteId(newId)
+    setViewMode('edit')
+
+    const bridge = getDesktopBridge()
+    if (bridge?.saveIdea) {
+      await bridge
+        .saveIdea({
+          title: newNote.title,
+          originalText: newNote.content,
+          collection: 'STUDY_NOTE',
+          subject: newNote.subject,
+          tags: ['study-note'],
+        })
+        .catch(() => {})
+    }
+  }
+
+  const handleDeleteCurrentNote = async () => {
+    if (!window.confirm(`Delete note "${currentNote.title}"?`)) return
+    const idToDelete = currentNote.id
+    const remaining = notes.filter((n) => n.id !== idToDelete)
+    setNotes(remaining)
+    if (remaining.length > 0) {
+      setSelectedNoteId(remaining[0].id)
+    }
+
+    const bridge = getDesktopBridge()
+    if (bridge?.deleteIdea) {
+      await bridge.deleteIdea(idToDelete, true).catch(() => {})
+    }
   }
 
   const handleExport = () => {
@@ -242,20 +338,39 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                 Curriculum Index
               </div>
             </div>
-            <button
-              onClick={() => setIsRailCollapsed(true)}
-              title="Collapse Index Rail"
-              style={{
-                backgroundColor: 'transparent',
-                border: 'none',
-                color: tokens.textMuted,
-                cursor: 'pointer',
-                fontSize: '14px',
-                padding: '4px',
-              }}
-            >
-              ◀
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                onClick={handleCreateNewNote}
+                title="Create New Study Note"
+                style={{
+                  backgroundColor: tokens.bgElevated,
+                  border: `1px solid ${tokens.borderHairline}`,
+                  borderRadius: '4px',
+                  color: tokens.accentBrass,
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                  padding: '3px 8px',
+                  fontWeight: 600,
+                  fontFamily: tokens.fontMono,
+                }}
+              >
+                + New
+              </button>
+              <button
+                onClick={() => setIsRailCollapsed(true)}
+                title="Collapse Index Rail"
+                style={{
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  color: tokens.textMuted,
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  padding: '4px',
+                }}
+              >
+                ◀
+              </button>
+            </div>
           </div>
 
           {/* Flashcard Study Launcher Button */}
@@ -671,6 +786,24 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                     <line x1="7" y1="17" x2="17" y2="7" />
                     <polyline points="7 7 17 7 17 17" />
                   </svg>
+                </button>
+
+                <button
+                  id="ada-delete-note-btn"
+                  onClick={handleDeleteCurrentNote}
+                  title="Delete this study note"
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: '6px',
+                    border: '1px solid rgba(239, 68, 68, 0.4)',
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    color: '#EF4444',
+                    fontSize: '11.5px',
+                    fontFamily: tokens.fontMono,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Delete
                 </button>
               </div>
             </div>

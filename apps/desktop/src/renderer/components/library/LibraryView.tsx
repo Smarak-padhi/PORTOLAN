@@ -21,6 +21,7 @@ import type {
   LibraryScanProgress,
   LibrarySearchResultItem,
 } from '../../../library/types.js'
+import type { CourseRecord } from '../../../types.js'
 
 export interface SnippetSegment {
   readonly text: string
@@ -126,6 +127,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
   // Preview Modal state
   const [previewData, setPreviewData] = useState<LibraryScanPreview | null>(null)
   const [previewDisplayName, setPreviewDisplayName] = useState('')
+  const [previewCourseId, setPreviewCourseId] = useState('')
+  const [courses, setCourses] = useState<readonly CourseRecord[]>([])
   const [isPreviewLoading, setIsPreviewLoading] = useState(false)
 
   // Scan progress state
@@ -147,6 +150,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
       setDebouncedQuery(val.trim())
     }, 250)
   }
+
+  // Load Courses
+  const loadCourses = useCallback(async () => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.listCourses) return
+    try {
+      const data = await bridge.listCourses()
+      setCourses(data)
+    } catch (err) {
+      console.warn('Failed to load courses for library:', err)
+    }
+  }, [])
 
   // Load Folder Roots
   const loadRoots = useCallback(async () => {
@@ -209,6 +224,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
   // Initial load & progress subscription
   useEffect(() => {
     loadRoots()
+    loadCourses()
 
     const bridge = getDesktopBridge()?.library
     if (bridge?.onScanProgress) {
@@ -267,8 +283,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
     if (!bridge) return
 
     try {
-      const added = await bridge.addFolder(previewData.rootPath, previewDisplayName.trim() || undefined)
+      const added = await bridge.addFolder(
+        previewData.rootPath,
+        previewDisplayName.trim() || undefined,
+        previewCourseId ? previewCourseId : undefined
+      )
       setPreviewData(null)
+      setPreviewCourseId('')
       await loadRoots()
 
       if (startScanImmediately) {
@@ -283,6 +304,46 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
       }
     } catch (err) {
       setAlertMessage({ type: 'error', text: `Failed to add folder: ${(err as Error).message}` })
+    }
+  }
+
+  // Relink Folder
+  const handleRelinkFolder = async (rootId: string) => {
+    const bridge = getDesktopBridge()?.library
+    if (!bridge) return
+    try {
+      const pickRes = await bridge.selectFolder()
+      if (pickRes.cancelled || !pickRes.folderPath) return
+      const res = await bridge.relinkFolder(rootId, pickRes.folderPath)
+      if (res.success) {
+        setAlertMessage({ type: 'success', text: `Folder relinked successfully (${res.updatedFilesCount} files updated).` })
+        await loadRoots()
+        await loadFiles()
+      } else {
+        setAlertMessage({ type: 'error', text: res.error || 'Failed to relink folder' })
+      }
+    } catch (err) {
+      setAlertMessage({ type: 'error', text: `Relink error: ${(err as Error).message}` })
+    }
+  }
+
+  // Check Files Integrity
+  const handleCheckIntegrity = async (rootId?: string) => {
+    const bridge = getDesktopBridge()?.library
+    if (!bridge) return
+    try {
+      const res = await bridge.checkIntegrity(rootId)
+      if (res.missing > 0 || res.changed > 0) {
+        setAlertMessage({
+          type: 'info',
+          text: `Integrity Check: ${res.available} intact, ${res.missing} missing on disk, ${res.changed} modified externally.`,
+        })
+      } else {
+        setAlertMessage({ type: 'success', text: `All ${res.total} files verified available and intact on disk.` })
+      }
+      await loadFiles()
+    } catch (err) {
+      setAlertMessage({ type: 'error', text: `Integrity check failed: ${(err as Error).message}` })
     }
   }
 
@@ -431,31 +492,54 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
           </p>
         </div>
 
-        <button
-          onClick={handlePickFolder}
-          disabled={isPreviewLoading}
-          style={{
-            padding: '8px 16px',
-            backgroundColor: '#D4A373',
-            color: '#0B0D0F',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: 600,
-            fontSize: '13px',
-            cursor: isPreviewLoading ? 'not-allowed' : 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-          }}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-            <line x1="12" y1="11" x2="12" y2="17" />
-            <line x1="9" y1="14" x2="15" y2="14" />
-          </svg>
-          {isPreviewLoading ? 'Selecting...' : 'Add Folder'}
-        </button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button
+            onClick={() => handleCheckIntegrity(selectedRootId || undefined)}
+            title="Verify that all indexed files still exist on disk and detect external edits"
+            style={{
+              padding: '8px 14px',
+              backgroundColor: '#161B22',
+              color: tokens.textSecondary,
+              border: '1px solid #30363D',
+              borderRadius: '6px',
+              fontSize: '13px',
+              fontWeight: 500,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <span>🛡️</span>
+            <span>Check Integrity</span>
+          </button>
+
+          <button
+            onClick={handlePickFolder}
+            disabled={isPreviewLoading}
+            style={{
+              padding: '8px 16px',
+              backgroundColor: '#D4A373',
+              color: '#0B0D0F',
+              border: 'none',
+              borderRadius: '6px',
+              fontWeight: 600,
+              fontSize: '13px',
+              cursor: isPreviewLoading ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+              <line x1="12" y1="11" x2="12" y2="17" />
+              <line x1="9" y1="14" x2="15" y2="14" />
+            </svg>
+            {isPreviewLoading ? 'Selecting...' : 'Add Folder'}
+          </button>
+        </div>
       </div>
 
       {/* ── NOTIFICATION ALERT BANNER ── */}
@@ -588,6 +672,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
         {roots.map((root) => {
           const isSelected = selectedRootId === root.id
           const isScanning = root.scanStatus === 'scanning'
+          const linkedCourse = root.courseId ? courses.find((c) => c.id === root.courseId) : null
           return (
             <div
               key={root.id}
@@ -619,7 +704,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 }}
               >
                 <span>📁 {root.displayName}</span>
+                {linkedCourse && (
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      padding: '1px 4px',
+                      borderRadius: '3px',
+                      backgroundColor: 'rgba(167, 139, 250, 0.2)',
+                      color: '#C4B5FD',
+                    }}
+                  >
+                    {linkedCourse.code}
+                  </span>
+                )}
                 <span style={{ fontSize: '11px', color: tokens.textMuted }}>({root.fileCount})</span>
+              </button>
+
+              <button
+                onClick={() => handleRelinkFolder(root.id)}
+                title="Relink folder to a new path if moved"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: tokens.textMuted,
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                  padding: '2px',
+                }}
+              >
+                🔗
               </button>
 
               <button
@@ -923,7 +1036,39 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                             {badge.label}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>{file.fileName}</td>
+                        <td style={{ padding: '10px 12px', fontWeight: 600 }}>
+                          <span>{file.fileName}</span>
+                          {file.availabilityStatus === 'missing' && (
+                            <span
+                              style={{
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                padding: '2px 5px',
+                                borderRadius: '3px',
+                                backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                                color: '#EF4444',
+                                marginLeft: '8px',
+                              }}
+                            >
+                              MISSING
+                            </span>
+                          )}
+                          {file.availabilityStatus === 'changed' && (
+                            <span
+                              style={{
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                padding: '2px 5px',
+                                borderRadius: '3px',
+                                backgroundColor: 'rgba(245, 158, 11, 0.2)',
+                                color: '#F59E0B',
+                                marginLeft: '8px',
+                              }}
+                            >
+                              MODIFIED
+                            </span>
+                          )}
+                        </td>
                         <td style={{ padding: '10px 12px', color: tokens.textMuted }}>{file.relativePath}</td>
                         <td style={{ padding: '10px 12px', color: tokens.textMuted }}>
                           {formatSize(file.fileSizeBytes)}
@@ -1037,6 +1182,36 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
               />
             </div>
 
+            {/* Course Association Selector */}
+            {courses.length > 0 && (
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', marginBottom: '4px', color: tokens.textSecondary }}>
+                  Associate with Course (Optional):
+                </label>
+                <select
+                  value={previewCourseId}
+                  onChange={(e) => setPreviewCourseId(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    backgroundColor: '#0B0D0F',
+                    border: '1px solid #30363D',
+                    borderRadius: '4px',
+                    color: tokens.textPrimary,
+                    fontSize: '13px',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <option value="">(None — General Library)</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code}: {c.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* Overlapping Warning */}
             {previewData.hasOverlappingRoot && (
               <div
@@ -1076,7 +1251,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 }}
               >
                 <span>Supported Files Found</span>
-                <span style={{ color: '#D4A373' }}>{previewData.candidateCount} files</span>
+                <span style={{ color: '#D4A373' }}>
+                  {previewData.candidateCount} files ({formatSize(previewData.totalSizeBytes || 0)})
+                </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12px' }}>
                 <div>📕 PDFs: {previewData.breakdown.pdf}</div>
@@ -1085,12 +1262,56 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 <div>📓 Notebooks (.ipynb): {previewData.breakdown.notebook}</div>
               </div>
               <div style={{ marginTop: '8px', fontSize: '11px', color: tokens.textMuted }}>
-                Ignored: {previewData.ignoredCount} files (unsupported, node_modules, .git, hidden)
+                Ignored: {previewData.ignoredCount} files • Unsupported: {previewData.unsupportedCount || 0}
               </div>
+
+              {/* Sample Files Preview */}
+              {previewData.sampleFiles && previewData.sampleFiles.length > 0 && (
+                <div
+                  style={{
+                    marginTop: '10px',
+                    paddingTop: '8px',
+                    borderTop: '1px solid #1E232A',
+                    maxHeight: '90px',
+                    overflowY: 'auto',
+                    fontSize: '11px',
+                  }}
+                >
+                  <div style={{ color: tokens.textMuted, marginBottom: '4px' }}>Sample Discovered Files:</div>
+                  {previewData.sampleFiles.slice(0, 5).map((sf, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        color: sf.isSupported ? tokens.textPrimary : tokens.textMuted,
+                        marginBottom: '2px',
+                      }}
+                    >
+                      <span>{sf.isSupported ? '✓' : '—'}</span>
+                      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {sf.relativePath}
+                      </span>
+                      <span>{formatSize(sf.fileSizeBytes)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            <div style={{ fontSize: '11px', color: tokens.textMuted }}>
-              Files remain exactly in their original locations on disk. Gravitas only indexes their text content.
+            <div
+              style={{
+                fontSize: '11px',
+                color: '#D4A373',
+                backgroundColor: 'rgba(212, 163, 115, 0.1)',
+                border: '1px solid rgba(212, 163, 115, 0.25)',
+                borderRadius: '4px',
+                padding: '8px 10px',
+              }}
+            >
+              🛡️ <strong>In-Place Ownership:</strong> Portolan references your files directly where they are on your drive.
+              Nothing will be moved, copied, renamed, or modified.
             </div>
 
             {/* Actions */}

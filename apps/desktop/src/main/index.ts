@@ -121,6 +121,17 @@ import {
   type FolderSelectResult,
   type FileActionResult,
 } from '../library/index.js'
+import {
+  UnifiedSearchService,
+  type UnifiedSearchQuery,
+  type UnifiedSearchResult,
+} from '../search/index.js'
+import {
+  RecentActivityService,
+  type RecentActivityItem,
+  type RecordActivityInput,
+  type ResumeLearningContext,
+} from '../activity/index.js'
 import { DesktopContinuityManager, ContinuityError } from './continuity.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -289,6 +300,36 @@ export function getLibraryService(customDataRoot?: string): LibraryService {
 
 export function resetLibraryService(service?: LibraryService | null): void {
   activeLibraryService = service ?? null
+}
+
+let activeUnifiedSearchService: UnifiedSearchService | null = null
+
+export function getUnifiedSearchService(customDataRoot?: string): UnifiedSearchService {
+  if (activeUnifiedSearchService) {
+    return activeUnifiedSearchService
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  activeUnifiedSearchService = new UnifiedSearchService(libSvc.getStorage().getDatabase())
+  return activeUnifiedSearchService
+}
+
+export function resetUnifiedSearchService(service?: UnifiedSearchService | null): void {
+  activeUnifiedSearchService = service ?? null
+}
+
+let activeRecentActivityService: RecentActivityService | null = null
+
+export function getRecentActivityService(customDataRoot?: string): RecentActivityService {
+  if (activeRecentActivityService) {
+    return activeRecentActivityService
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  activeRecentActivityService = new RecentActivityService(libSvc.getStorage().getDatabase())
+  return activeRecentActivityService
+}
+
+export function resetRecentActivityService(service?: RecentActivityService | null): void {
+  activeRecentActivityService = service ?? null
 }
 
 export let continuityManager = new DesktopContinuityManager({
@@ -1635,10 +1676,18 @@ export function initMainIpc(
   ingestionServiceGetter: (() => DocumentIngestionService) | DocumentIngestionService = () => getDocumentIngestionService(),
   breakerEngineGetter: (() => AssignmentBreakerEngine) | AssignmentBreakerEngine = () => getAssignmentBreakerEngine(),
   tutorEngineGetter: (() => SocraticTutorEngine) | SocraticTutorEngine = () => getSocraticTutorEngine(),
-  libraryServiceGetter: (() => LibraryService) | LibraryService = () => getLibraryService()
+  libraryServiceGetter: (() => LibraryService) | LibraryService = () => getLibraryService(),
+  unifiedSearchGetter: (() => UnifiedSearchService) | UnifiedSearchService = () => getUnifiedSearchService(),
+  recentActivityGetter: (() => RecentActivityService) | RecentActivityService = () => getRecentActivityService()
 ): void {
   const resolveBindingService = (): RepositoryBindingService =>
     typeof bindingServiceGetter === 'function' ? bindingServiceGetter() : bindingServiceGetter
+
+  const resolveUnifiedSearch = (): UnifiedSearchService =>
+    typeof unifiedSearchGetter === 'function' ? unifiedSearchGetter() : unifiedSearchGetter
+
+  const resolveRecentActivity = (): RecentActivityService =>
+    typeof recentActivityGetter === 'function' ? recentActivityGetter() : recentActivityGetter
 
   const authManager = taskOptions?.authManager ?? new TaskExportAuthorizationManager()
 
@@ -3136,12 +3185,66 @@ export function initMainIpc(
     if (!payload || typeof payload !== 'object') {
       throw new Error('INVALID_ARGUMENT: Payload must be an object')
     }
-    const { folderPath, displayName } = payload as Record<string, unknown>
+    const { folderPath, displayName, courseId } = payload as Record<string, unknown>
     if (typeof folderPath !== 'string' || !folderPath.trim()) {
       throw new Error('INVALID_ARGUMENT: folderPath must be a non-empty string')
     }
     const svc = resolveLibraryService()
-    return svc.addFolder(folderPath.trim(), typeof displayName === 'string' ? displayName.trim() : undefined)
+    return svc.addFolder(
+      folderPath.trim(),
+      typeof displayName === 'string' ? displayName.trim() : undefined,
+      typeof courseId === 'string' ? courseId.trim() : undefined
+    )
+  })
+
+  handle('gravitas:library-update-folder-course', async (event, payload: unknown): Promise<boolean> => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('INVALID_ARGUMENT: Payload must be an object')
+    }
+    const { rootId, courseId } = payload as Record<string, unknown>
+    if (typeof rootId !== 'string' || !rootId.trim()) {
+      throw new Error('INVALID_ARGUMENT: rootId must be a non-empty string')
+    }
+    const svc = resolveLibraryService()
+    return svc.updateFolderCourse(rootId.trim(), typeof courseId === 'string' ? courseId.trim() : null)
+  })
+
+  handle('gravitas:library-relink-folder', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('INVALID_ARGUMENT: Payload must be an object')
+    }
+    const { rootId, newPath } = payload as Record<string, unknown>
+    if (typeof rootId !== 'string' || !rootId.trim() || typeof newPath !== 'string' || !newPath.trim()) {
+      throw new Error('INVALID_ARGUMENT: rootId and newPath must be non-empty strings')
+    }
+    const svc = resolveLibraryService()
+    return svc.relinkFolder(rootId.trim(), newPath.trim())
+  })
+
+  handle('gravitas:library-check-integrity', async (event, rootId: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const svc = resolveLibraryService()
+    return svc.checkIntegrity(typeof rootId === 'string' ? rootId.trim() : undefined)
+  })
+
+  handle('gravitas:library-get-duplicates', async (event) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const svc = resolveLibraryService()
+    return svc.getDuplicateFiles()
   })
 
   handle('gravitas:library-remove-folder', async (event, rootId: unknown): Promise<boolean> => {
@@ -3235,6 +3338,50 @@ export function initMainIpc(
     }
     const svc = resolveLibraryService()
     return svc.revealFile(filePath.trim())
+  })
+
+  // ── Unified Search & Recent Learning Activity IPC Handlers (Phases 4 & 5) ──
+
+  handle('gravitas:unified-search', async (event, query: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    if (!query || typeof query !== 'object' || typeof (query as any).query !== 'string') {
+      throw new Error('INVALID_ARGUMENT: query must be an object with query string')
+    }
+    const svc = resolveUnifiedSearch()
+    return svc.search(query as any)
+  })
+
+  handle('gravitas:recent-activity-record', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('INVALID_ARGUMENT: Payload must be an object')
+    }
+    const svc = resolveRecentActivity()
+    return svc.recordActivity(payload as any)
+  })
+
+  handle('gravitas:recent-activity-list', async (event, limit: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const svc = resolveRecentActivity()
+    return svc.listRecentActivity(typeof limit === 'number' ? limit : 20)
+  })
+
+  handle('gravitas:recent-resume-context', async (event) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const svc = resolveRecentActivity()
+    return svc.getResumeContext()
   })
 }
 

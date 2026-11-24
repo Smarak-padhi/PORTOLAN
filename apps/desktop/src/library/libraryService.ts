@@ -83,7 +83,11 @@ export class LibraryService {
   /**
    * Adds a folder root to the library database.
    */
-  public async addFolder(folderPath: string, displayName?: string): Promise<LibraryFolderRoot> {
+  public async addFolder(
+    folderPath: string,
+    displayName?: string,
+    courseId?: string | null
+  ): Promise<LibraryFolderRoot> {
     const resolved = path.resolve(folderPath)
     if (!fs.existsSync(resolved)) {
       throw new Error(`Directory does not exist: ${resolved}`)
@@ -92,7 +96,44 @@ export class LibraryService {
     if (!stat.isDirectory()) {
       throw new Error(`Path is not a directory: ${resolved}`)
     }
-    return this.storage.addFolderRoot({ path: resolved, displayName })
+    return this.storage.addFolderRoot({ path: resolved, displayName, courseId })
+  }
+
+  /**
+   * Updates the course association for a folder root.
+   */
+  public async updateFolderCourse(rootId: string, courseId: string | null): Promise<boolean> {
+    return this.storage.updateFolderRootCourse(rootId, courseId)
+  }
+
+  /**
+   * Relinks a folder root to a new path (e.g. if folder was moved).
+   */
+  public async relinkFolder(
+    rootId: string,
+    newPath: string
+  ): Promise<{ success: boolean; updatedFilesCount: number; error?: string }> {
+    return this.storage.relinkFolderRoot(rootId, newPath)
+  }
+
+  /**
+   * Performs an integrity check on files to detect missing or modified files.
+   */
+  public async checkIntegrity(rootId?: string): Promise<{
+    total: number
+    available: number
+    missing: number
+    changed: number
+    missingFiles: any[]
+  }> {
+    return this.storage.checkFilesIntegrity(rootId)
+  }
+
+  /**
+   * Finds duplicate files by SHA-256 hash.
+   */
+  public async getDuplicateFiles(): Promise<Array<{ sha256: string; files: any[] }>> {
+    return this.storage.findDuplicateFiles()
   }
 
   /**

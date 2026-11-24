@@ -33,10 +33,12 @@ CREATE TABLE IF NOT EXISTS library_folder_roots (
   last_scanned_at TEXT,
   file_count INTEGER NOT NULL DEFAULT 0,
   is_enabled INTEGER NOT NULL DEFAULT 1,
-  error_message TEXT
+  error_message TEXT,
+  course_id TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_lib_roots_status ON library_folder_roots(scan_status);
+CREATE INDEX IF NOT EXISTS idx_lib_roots_course ON library_folder_roots(course_id);
 
 CREATE TABLE IF NOT EXISTS library_files (
   id TEXT PRIMARY KEY,
@@ -52,12 +54,16 @@ CREATE TABLE IF NOT EXISTS library_files (
   file_sha256 TEXT,
   extraction_status TEXT NOT NULL CHECK (extraction_status IN ('pending', 'success', 'failed', 'unsupported')) DEFAULT 'pending',
   error_message TEXT,
-  indexed_at TEXT NOT NULL
+  indexed_at TEXT NOT NULL,
+  course_id TEXT,
+  availability_status TEXT NOT NULL CHECK (availability_status IN ('available', 'missing', 'changed')) DEFAULT 'available'
 );
 
 CREATE INDEX IF NOT EXISTS idx_lib_files_root ON library_files(root_id);
 CREATE INDEX IF NOT EXISTS idx_lib_files_type ON library_files(file_type);
 CREATE INDEX IF NOT EXISTS idx_lib_files_mtime ON library_files(mtime_ms);
+CREATE INDEX IF NOT EXISTS idx_lib_files_course ON library_files(course_id);
+CREATE INDEX IF NOT EXISTS idx_lib_files_sha ON library_files(file_sha256);
 
 CREATE TABLE IF NOT EXISTS library_document_chunks (
   id TEXT PRIMARY KEY,
@@ -139,6 +145,21 @@ export class LibraryStorage {
 
   private initializeSchema(): void {
     this.db.exec(LIBRARY_SCHEMA_DDL)
+    try {
+      this.db.exec('ALTER TABLE library_folder_roots ADD COLUMN course_id TEXT;')
+    } catch {
+      // Column may already exist
+    }
+    try {
+      this.db.exec('ALTER TABLE library_files ADD COLUMN course_id TEXT;')
+    } catch {
+      // Column may already exist
+    }
+    try {
+      this.db.exec("ALTER TABLE library_files ADD COLUMN availability_status TEXT DEFAULT 'available';")
+    } catch {
+      // Column may already exist
+    }
   }
 
   public close(): void {
@@ -149,23 +170,172 @@ export class LibraryStorage {
 
   // ── Folder Root Management ──
 
-  public addFolderRoot(input: { path: string; displayName?: string }): LibraryFolderRoot {
+  public addFolderRoot(input: { path: string; displayName?: string; courseId?: string | null }): LibraryFolderRoot {
     const normalizedPath = path.resolve(input.path)
     const displayName = input.displayName?.trim() || path.basename(normalizedPath) || normalizedPath
     const id = `root_${randomUUID().replace(/-/g, '').slice(0, 16)}`
     const now = new Date().toISOString()
+    const courseId = input.courseId ?? null
 
     const stmt = this.db.prepare(`
-      INSERT INTO library_folder_roots (id, path, display_name, added_at, scan_status, file_count, is_enabled)
-      VALUES (?, ?, ?, ?, 'idle', 0, 1)
+      INSERT INTO library_folder_roots (id, path, display_name, added_at, scan_status, file_count, is_enabled, course_id)
+      VALUES (?, ?, ?, ?, 'idle', 0, 1, ?)
       ON CONFLICT(path) DO UPDATE SET
         display_name = excluded.display_name,
-        is_enabled = 1
+        is_enabled = 1,
+        course_id = coalesce(excluded.course_id, library_folder_roots.course_id)
       RETURNING *;
     `)
 
-    const row = stmt.get(id, normalizedPath, displayName, now) as any
+    const row = stmt.get(id, normalizedPath, displayName, now, courseId) as any
     return this.mapFolderRootRow(row)
+  }
+
+  public updateFolderRootCourse(rootId: string, courseId: string | null): boolean {
+    const stmt = this.db.prepare(`UPDATE library_folder_roots SET course_id = ? WHERE id = ?;`)
+    const result = stmt.run(courseId, rootId)
+    if (Number(result.changes) > 0) {
+      this.db.prepare(`UPDATE library_files SET course_id = ? WHERE root_id = ?;`).run(courseId, rootId)
+      return true
+    }
+    return false
+  }
+
+  public relinkFolderRoot(rootId: string, newPath: string): { success: boolean; updatedFilesCount: number; error?: string } {
+    const resolvedNewPath = path.resolve(newPath)
+    if (!fs.existsSync(resolvedNewPath)) {
+      return { success: false, updatedFilesCount: 0, error: `Target folder does not exist: ${resolvedNewPath}` }
+    }
+    const stat = fs.statSync(resolvedNewPath)
+    if (!stat.isDirectory()) {
+      return { success: false, updatedFilesCount: 0, error: `Target path is not a directory: ${resolvedNewPath}` }
+    }
+
+    const root = this.getFolderRoot(rootId)
+    if (!root) {
+      return { success: false, updatedFilesCount: 0, error: `Folder root not found: ${rootId}` }
+    }
+
+    const filesStmt = this.db.prepare(`SELECT id, relative_path FROM library_files WHERE root_id = ?;`)
+    const files = filesStmt.all(rootId) as any[]
+
+    this.db.exec('BEGIN IMMEDIATE;')
+    try {
+      this.db.prepare(`UPDATE library_folder_roots SET path = ? WHERE id = ?;`).run(resolvedNewPath, rootId)
+
+      const updateFileStmt = this.db.prepare(`
+        UPDATE library_files
+        SET file_path = ?,
+            availability_status = ?
+        WHERE id = ?;
+      `)
+      const updateChunkStmt = this.db.prepare(`
+        UPDATE library_document_chunks
+        SET file_path = ?
+        WHERE file_id = ?;
+      `)
+
+      let updatedCount = 0
+      for (const file of files) {
+        const newFilePath = path.join(resolvedNewPath, file.relative_path)
+        const exists = fs.existsSync(newFilePath)
+        const status = exists ? 'available' : 'missing'
+        updateFileStmt.run(newFilePath, status, file.id)
+        updateChunkStmt.run(newFilePath, file.id)
+        updatedCount++
+      }
+
+      this.db.exec('COMMIT;')
+      return { success: true, updatedFilesCount: updatedCount }
+    } catch (err) {
+      this.db.exec('ROLLBACK;')
+      return { success: false, updatedFilesCount: 0, error: (err as Error).message }
+    }
+  }
+
+  public checkFilesIntegrity(rootId?: string): {
+    total: number
+    available: number
+    missing: number
+    changed: number
+    missingFiles: LibraryFileRecord[]
+  } {
+    const sql = rootId
+      ? `SELECT * FROM library_files WHERE root_id = ?;`
+      : `SELECT * FROM library_files;`
+    const rows = (rootId ? this.db.prepare(sql).all(rootId) : this.db.prepare(sql).all()) as any[]
+
+    let available = 0
+    let missing = 0
+    let changed = 0
+    const missingFiles: LibraryFileRecord[] = []
+
+    const updateStatusStmt = this.db.prepare(`UPDATE library_files SET availability_status = ? WHERE id = ?;`)
+
+    this.db.exec('BEGIN IMMEDIATE;')
+    try {
+      for (const row of rows) {
+        const fileRecord = this.mapFileRecordRow(row)
+        const exists = fs.existsSync(fileRecord.filePath)
+        if (!exists) {
+          missing++
+          missingFiles.push(fileRecord)
+          updateStatusStmt.run('missing', fileRecord.id)
+        } else {
+          try {
+            const stat = fs.statSync(fileRecord.filePath)
+            if (Math.abs(stat.mtimeMs - fileRecord.mtimeMs) > 1000) {
+              changed++
+              updateStatusStmt.run('changed', fileRecord.id)
+            } else {
+              available++
+              updateStatusStmt.run('available', fileRecord.id)
+            }
+          } catch {
+            missing++
+            missingFiles.push(fileRecord)
+            updateStatusStmt.run('missing', fileRecord.id)
+          }
+        }
+      }
+      this.db.exec('COMMIT;')
+    } catch (err) {
+      this.db.exec('ROLLBACK;')
+      throw err
+    }
+
+    return {
+      total: rows.length,
+      available,
+      missing,
+      changed,
+      missingFiles,
+    }
+  }
+
+  public findDuplicateFiles(): Array<{ sha256: string; files: LibraryFileRecord[] }> {
+    const dupsSql = `
+      SELECT file_sha256, COUNT(*) as count
+      FROM library_files
+      WHERE file_sha256 IS NOT NULL AND file_sha256 != ''
+      GROUP BY file_sha256
+      HAVING count > 1;
+    `
+    const dupRows = this.db.prepare(dupsSql).all() as any[]
+    if (dupRows.length === 0) return []
+
+    const fileStmt = this.db.prepare(`SELECT * FROM library_files WHERE file_sha256 = ?;`)
+    const result: Array<{ sha256: string; files: LibraryFileRecord[] }> = []
+
+    for (const dup of dupRows) {
+      const rows = fileStmt.all(dup.file_sha256) as any[]
+      result.push({
+        sha256: dup.file_sha256,
+        files: rows.map((r) => this.mapFileRecordRow(r)),
+      })
+    }
+
+    return result
   }
 
   public listFolderRoots(): LibraryFolderRoot[] {
@@ -255,17 +425,21 @@ export class LibraryStorage {
     fileSha256: string | null
     extractionStatus: 'pending' | 'success' | 'failed' | 'unsupported'
     errorMessage: string | null
+    courseId?: string | null
+    availabilityStatus?: 'available' | 'missing' | 'changed'
   }): LibraryFileRecord {
     const id = input.id || `file_${randomUUID().replace(/-/g, '').slice(0, 16)}`
     const normalizedPath = path.resolve(input.filePath)
     const now = new Date().toISOString()
+    const courseId = input.courseId ?? null
+    const availabilityStatus = input.availabilityStatus ?? 'available'
 
     const stmt = this.db.prepare(`
       INSERT INTO library_files (
         id, root_id, file_path, relative_path, file_name, extension,
         mime_type, file_type, file_size_bytes, mtime_ms, file_sha256,
-        extraction_status, error_message, indexed_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        extraction_status, error_message, indexed_at, course_id, availability_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(file_path) DO UPDATE SET
         root_id = excluded.root_id,
         relative_path = excluded.relative_path,
@@ -278,25 +452,29 @@ export class LibraryStorage {
         file_sha256 = excluded.file_sha256,
         extraction_status = excluded.extraction_status,
         error_message = excluded.error_message,
-        indexed_at = excluded.indexed_at
+        indexed_at = excluded.indexed_at,
+        course_id = coalesce(excluded.course_id, library_files.course_id),
+        availability_status = excluded.availability_status
       RETURNING *;
     `)
 
     const row = stmt.get(
       id,
-      input.rootId,
+      input.rootId ?? '',
       normalizedPath,
-      input.relativePath,
-      input.fileName,
-      input.extension,
-      input.mimeType,
-      input.fileType,
-      input.fileSizeBytes,
-      input.mtimeMs,
-      input.fileSha256,
-      input.extractionStatus,
-      input.errorMessage,
-      now
+      input.relativePath ?? path.basename(normalizedPath),
+      input.fileName ?? path.basename(normalizedPath),
+      input.extension ?? path.extname(normalizedPath).replace(/^\./, ''),
+      input.mimeType ?? 'application/octet-stream',
+      input.fileType ?? 'notes',
+      input.fileSizeBytes ?? 0,
+      input.mtimeMs ?? Date.now(),
+      input.fileSha256 ?? null,
+      input.extractionStatus ?? 'pending',
+      input.errorMessage ?? null,
+      now,
+      courseId,
+      availabilityStatus
     ) as any
 
     return this.mapFileRecordRow(row)
@@ -505,6 +683,7 @@ export class LibraryStorage {
       fileCount: Number(row.file_count ?? 0),
       isEnabled: Boolean(row.is_enabled),
       errorMessage: row.error_message || null,
+      courseId: row.course_id || null,
     }
   }
 
@@ -524,6 +703,8 @@ export class LibraryStorage {
       extractionStatus: row.extraction_status,
       errorMessage: row.error_message || null,
       indexedAt: row.indexed_at,
+      courseId: row.course_id || null,
+      availabilityStatus: (row.availability_status as any) || 'available',
     }
   }
 }

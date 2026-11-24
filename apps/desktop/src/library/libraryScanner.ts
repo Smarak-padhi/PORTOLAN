@@ -71,16 +71,22 @@ export function discoverCandidateFiles(
 ): {
   readonly candidates: readonly DiscoveredFile[]
   readonly ignoredCount: number
+  readonly unsupportedCount: number
+  readonly totalSizeBytes: number
+  readonly sampleFiles: readonly import('./types.js').DiscoveredCandidateFile[]
 } {
   const signal = options?.signal
   const resolvedRoot = path.resolve(rootFolderPath)
   const canonicalRoot = getCanonicalPathSafe(resolvedRoot)
   if (!canonicalRoot) {
-    return { candidates: [], ignoredCount: 0 }
+    return { candidates: [], ignoredCount: 0, unsupportedCount: 0, totalSizeBytes: 0, sampleFiles: [] }
   }
 
   const candidates: DiscoveredFile[] = []
+  const sampleFiles: import('./types.js').DiscoveredCandidateFile[] = []
   let ignoredCount = 0
+  let unsupportedCount = 0
+  let totalSizeBytes = 0
   const visitedRealDirs = new Set<string>()
   visitedRealDirs.add(canonicalRoot)
 
@@ -169,10 +175,17 @@ export function discoverCandidateFiles(
           continue
         }
 
+        let fSize = 0
+        try {
+          fSize = fs.statSync(fullPath).size
+        } catch {}
+
+        const relativePath = path.relative(resolvedRoot, fullPath)
+        const ext = path.extname(entry.name).toLowerCase()
         const fileType = classifyFileType(fullPath)
+
         if (fileType) {
-          const relativePath = path.relative(resolvedRoot, fullPath)
-          const ext = path.extname(entry.name).toLowerCase()
+          totalSizeBytes += fSize
           candidates.push({
             filePath: fullPath,
             relativePath,
@@ -180,15 +193,36 @@ export function discoverCandidateFiles(
             extension: ext,
             fileType,
           })
+
+          if (sampleFiles.length < 20) {
+            sampleFiles.push({
+              fileName: entry.name,
+              relativePath,
+              extension: ext,
+              fileType,
+              isSupported: true,
+              fileSizeBytes: fSize,
+            })
+          }
         } else {
-          ignoredCount++
+          unsupportedCount++
+          if (sampleFiles.length < 20) {
+            sampleFiles.push({
+              fileName: entry.name,
+              relativePath,
+              extension: ext,
+              fileType: 'unsupported',
+              isSupported: false,
+              fileSizeBytes: fSize,
+            })
+          }
         }
       }
     }
   }
 
   walk(resolvedRoot)
-  return { candidates, ignoredCount }
+  return { candidates, ignoredCount, unsupportedCount, totalSizeBytes, sampleFiles }
 }
 
 /**
@@ -223,7 +257,7 @@ export async function previewFolder(
     }
   }
 
-  const { candidates, ignoredCount } = discoverCandidateFiles(resolvedPath)
+  const { candidates, ignoredCount, unsupportedCount, totalSizeBytes, sampleFiles } = discoverCandidateFiles(resolvedPath)
 
   const breakdown: Record<LibraryFileType, number> = {
     pdf: 0,
@@ -239,10 +273,13 @@ export async function previewFolder(
   return {
     rootPath: resolvedPath,
     candidateCount: candidates.length,
+    totalSizeBytes,
     breakdown,
+    unsupportedCount,
     ignoredCount,
     hasOverlappingRoot,
     overlappingRootPath,
+    sampleFiles,
   }
 }
 
@@ -381,6 +418,8 @@ export async function scanFolder(
       fileSha256: extraction.fileSha256 || null,
       extractionStatus: extraction.status,
       errorMessage: extraction.errorMessage,
+      courseId: root.courseId ?? null,
+      availabilityStatus: 'available',
     })
 
     if (extraction.status === 'success' && extraction.chunks.length > 0) {

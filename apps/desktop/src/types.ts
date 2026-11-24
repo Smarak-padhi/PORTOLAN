@@ -90,7 +90,41 @@ import type {
   FolderSelectResult,
   FileActionResult,
   LibraryBridgeApi,
+  IntegrityCheckResult,
+  DuplicateGroup,
+  RelinkFolderResult,
 } from './library/types.js'
+export type {
+  IntegrityCheckResult,
+  DuplicateGroup,
+  RelinkFolderResult,
+} from './library/types.js'
+import type {
+  UnifiedResultType,
+  UnifiedSearchItem,
+  UnifiedSearchResult,
+  UnifiedSearchQuery,
+} from './search/index.js'
+export type {
+  UnifiedResultType,
+  UnifiedSearchItem,
+  UnifiedSearchResult,
+  UnifiedSearchQuery,
+} from './search/index.js'
+import type {
+  ActivityType,
+  RecentActivityItem,
+  IncompleteMilestoneSummary,
+  ResumeLearningContext,
+  RecordActivityInput,
+} from './activity/index.js'
+export type {
+  ActivityType,
+  RecentActivityItem,
+  IncompleteMilestoneSummary,
+  ResumeLearningContext,
+  RecordActivityInput,
+} from './activity/index.js'
 export type {
   DoctorReport,
   PersonaArchetype,
@@ -1542,6 +1576,14 @@ export interface PortolanDesktopBridge {
 
   // Personal Library Subsystem (G3-PERSONAL-LIBRARY-IMPLEMENTATION-001)
   readonly library?: LibraryBridgeApi
+
+  // Unified Search (Phase 4)
+  searchUnified?(query: UnifiedSearchQuery): Promise<UnifiedSearchResult>
+
+  // Recent Activity & Resume Workflow (Phase 5)
+  recordActivity?(input: RecordActivityInput): Promise<RecentActivityItem>
+  listRecentActivity?(limit?: number): Promise<RecentActivityItem[]>
+  getResumeLearningContext?(): Promise<ResumeLearningContext>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

@@ -71,6 +71,14 @@ import type {
   FolderSelectResult,
   FileActionResult,
   LibraryBridgeApi,
+  IntegrityCheckResult,
+  DuplicateGroup,
+  RelinkFolderResult,
+  UnifiedSearchQuery,
+  UnifiedSearchResult,
+  RecordActivityInput,
+  RecentActivityItem,
+  ResumeLearningContext,
 } from '../types.js'
 
 const libraryBridge: LibraryBridgeApi = {
@@ -80,8 +88,20 @@ const libraryBridge: LibraryBridgeApi = {
   previewFolder: async (folderPath: string): Promise<LibraryScanPreview> => {
     return ipcRenderer.invoke('gravitas:library-preview-folder', folderPath)
   },
-  addFolder: async (folderPath: string, displayName?: string): Promise<LibraryFolderRoot> => {
-    return ipcRenderer.invoke('gravitas:library-add-folder', { folderPath, displayName })
+  addFolder: async (folderPath: string, displayName?: string, courseId?: string | null): Promise<LibraryFolderRoot> => {
+    return ipcRenderer.invoke('gravitas:library-add-folder', { folderPath, displayName, courseId })
+  },
+  updateFolderCourse: async (rootId: string, courseId: string | null): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:library-update-folder-course', { rootId, courseId })
+  },
+  relinkFolder: async (rootId: string, newPath: string): Promise<RelinkFolderResult> => {
+    return ipcRenderer.invoke('gravitas:library-relink-folder', { rootId, newPath })
+  },
+  checkIntegrity: async (rootId?: string): Promise<IntegrityCheckResult> => {
+    return ipcRenderer.invoke('gravitas:library-check-integrity', rootId)
+  },
+  getDuplicates: async (): Promise<readonly DuplicateGroup[]> => {
+    return ipcRenderer.invoke('gravitas:library-get-duplicates')
   },
   removeFolder: async (rootId: string): Promise<boolean> => {
     return ipcRenderer.invoke('gravitas:library-remove-folder', rootId)
@@ -595,6 +615,22 @@ const bridge: GravitasDesktopBridge = {
 
   // Personal Library Subsystem (G3-PERSONAL-LIBRARY-IMPLEMENTATION-001)
   library: libraryBridge,
+
+  // Unified Search (Phase 4)
+  searchUnified: async (query: UnifiedSearchQuery): Promise<UnifiedSearchResult> => {
+    return ipcRenderer.invoke('gravitas:unified-search', query)
+  },
+
+  // Recent Activity & Resume Workflow (Phase 5)
+  recordActivity: async (input: RecordActivityInput): Promise<RecentActivityItem> => {
+    return ipcRenderer.invoke('gravitas:recent-activity-record', input)
+  },
+  listRecentActivity: async (limit?: number): Promise<RecentActivityItem[]> => {
+    return ipcRenderer.invoke('gravitas:recent-activity-list', limit)
+  },
+  getResumeLearningContext: async (): Promise<ResumeLearningContext> => {
+    return ipcRenderer.invoke('gravitas:recent-resume-context')
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)
