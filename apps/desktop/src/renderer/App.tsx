@@ -35,6 +35,7 @@ import {
   type CourseFlowView,
 } from './components/courses/index.js'
 import { LibraryView } from './components/library/LibraryView.js'
+import { PortolanCartographicWorkspace } from './components/cartography/index.js'
 import { getDesktopBridge } from './bridge.js'
 
 export const App: React.FC = () => {
@@ -52,6 +53,7 @@ export const App: React.FC = () => {
 
   // Telemetry Codex Surface & Theme State — Defaults to COURSES (G3-REBASE-IMPLEMENTATION-004: DEF-001)
   const [activeSurface, setActiveSurface] = useState<SurfaceMode>('COURSES')
+  const [focusedMapPlaceId, setFocusedMapPlaceId] = useState<string | undefined>(undefined)
   const [folioTheme, setFolioTheme] = useState<FolioTheme>('slate')
   const [isDialogueFlapOpen, setIsDialogueFlapOpen] = useState<boolean>(false)
   const [activeFolioNoteId, setActiveFolioNoteId] = useState<string | undefined>('note_algorithms_core')
@@ -723,6 +725,28 @@ export const App: React.FC = () => {
                   setActiveSurface('ADA_FOLIO')
                 }}
                 onOpenDialogueFlap={() => setIsDialogueFlapOpen(true)}
+              />
+            )}
+
+            {activeSurface === 'MAP' && (
+              <PortolanCartographicWorkspace
+                tokens={currentTokens}
+                initialPlaceId={focusedMapPlaceId}
+                onOpenCourseHub={(courseId) => {
+                  setActiveSurface('COURSES')
+                  if (courseId) {
+                    setCourseFlow({ mode: 'WORKSPACE', courseId })
+                  } else {
+                    setCourseFlow({ mode: 'HUB' })
+                  }
+                }}
+                onOpenStudyFolio={(noteId) => {
+                  if (noteId) setActiveFolioNoteId(noteId)
+                  setActiveSurface('ADA_FOLIO')
+                }}
+                onOpenWorkspaceExplorer={(nodeId) => {
+                  setActiveSurface('PROJECTS')
+                }}
               />
             )}
 

@@ -2,6 +2,7 @@ import React from 'react'
 import { CODEX_LAYOUT, FolioTheme } from './telemetryCodexTokens.js'
 
 export type SurfaceMode =
+  | 'MAP'
   | 'SANCTUARY'
   | 'COURSES'
   | 'LIBRARY'
@@ -68,7 +69,7 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
           marginBottom: '16px',
           cursor: 'pointer',
         }}
-        onClick={() => onSelectSurface('SANCTUARY')}
+        onClick={() => onSelectSurface('MAP')}
       >
         <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
           {/* Outer compass ring */}
@@ -90,6 +91,35 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
 
       {/* ── SURFACE MODE SELECTORS ── */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', alignItems: 'center' }}>
+        {/* Cartographic Knowledge Map: Wayfinding & Topological Chart */}
+        <button
+          id="spine-nav-map"
+          onClick={() => onSelectSurface('MAP')}
+          title="Knowledge Map — Cartographic Wayfinding & Topological Chart"
+          aria-label="Knowledge Map"
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '6px',
+            border: activeSurface === 'MAP' ? '1px solid #D4A373' : '1px solid transparent',
+            backgroundColor: activeSurface === 'MAP' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
+            color: activeSurface === 'MAP' ? '#D4A373' : '#8B949E',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            padding: 0,
+            transition: 'all 0.15s ease',
+          }}
+        >
+          {/* Navigational Map / Rhumb Lines Icon */}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+            <line x1="9" y1="3" x2="9" y2="18" />
+            <line x1="15" y1="6" x2="15" y2="21" />
+          </svg>
+        </button>
+
         {/* Sanctuary Index: Personal Field Journal */}
         <button
           id="spine-nav-sanctuary"
