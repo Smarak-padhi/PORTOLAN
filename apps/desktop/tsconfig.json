@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "rootDir": "src",
+    "outDir": "dist",
+    "paths": {
+      "@gravitas/core": ["../../packages/core/dist/index.d.ts"],
+      "@gravitas/core/*": ["../../packages/core/dist/*"],
+      "@gravitas/gateways": ["../../packages/gateways/dist/index.d.ts"],
+      "@gravitas/gateways/*": ["../../packages/gateways/dist/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/**/*.test.tsx"]
+}

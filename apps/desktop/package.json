@@ -1,0 +1,31 @@
+{
+  "name": "@portolan/desktop",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "node ./build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@gravitas/core": "*",
+    "@gravitas/gateways": "*",
+    "framer-motion": "^12.43.0",
+    "lucide-react": "^1.47.0",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "electron": "^44.5.1",
+    "geist": "^1.7.2",
+    "typescript": "^5.8.3",
+    "vitest": "^5.0.1"
+  }
+}

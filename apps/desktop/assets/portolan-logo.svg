@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="100%" height="100%">
+  <defs>
+    <!-- Ocean gradient -->
+    <radialGradient id="oceanBgLogo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#182026"/>
+      <stop offset="100%" stop-color="#0E1317"/>
+    </radialGradient>
+    <linearGradient id="brassLogo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F2D2A9"/>
+      <stop offset="100%" stop-color="#D4A373"/>
+    </linearGradient>
+    <linearGradient id="brassDarkLogo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#B88656"/>
+      <stop offset="100%" stop-color="#8C5C2E"/>
+    </linearGradient>
+    <linearGradient id="tealLogo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#72CCD7"/>
+      <stop offset="100%" stop-color="#56B6C2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- ── EMBLEM (Left: cx=100, cy=100, r=80) ── -->
+  <g transform="translate(100, 100) scale(0.32)">
+    <circle cx="0" cy="0" r="248" fill="url(#oceanBgLogo)" stroke="#D4A373" stroke-width="6" stroke-opacity="0.5"/>
+    <circle cx="0" cy="0" r="236" fill="none" stroke="#D4A373" stroke-width="1.5" stroke-opacity="0.3" stroke-dasharray="4,8"/>
+    <!-- Rhumb lines -->
+    <line x1="0" y1="-240" x2="0" y2="240" stroke="#D4A373" stroke-width="1.5" stroke-opacity="0.35"/>
+    <line x1="-240" y1="0" x2="240" y2="0" stroke="#D4A373" stroke-width="1.5" stroke-opacity="0.35"/>
+    <line x1="-170" y1="-170" x2="170" y2="170" stroke="#56B6C2" stroke-width="1.2" stroke-opacity="0.3"/>
+    <line x1="170" y1="-170" x2="-170" y2="170" stroke="#56B6C2" stroke-width="1.2" stroke-opacity="0.3"/>
+    <!-- Windrose Star -->
+    <polygon points="0,0 104,-104 0,-36" fill="url(#tealLogo)"/>
+    <polygon points="0,0 104,-104 36,0" fill="#286068"/>
+    <polygon points="0,0 104,104 36,0" fill="url(#tealLogo)"/>
+    <polygon points="0,0 104,104 0,36" fill="#286068"/>
+    <polygon points="0,0 -104,104 0,36" fill="url(#tealLogo)"/>
+    <polygon points="0,0 -104,104 -36,0" fill="#286068"/>
+    <polygon points="0,0 -104,-104 -36,0" fill="url(#tealLogo)"/>
+    <polygon points="0,0 -104,-104 0,-36" fill="#286068"/>
+    <!-- Cardinal Points -->
+    <polygon points="0,0 0,-208 -22,-22" fill="url(#brassLogo)"/>
+    <polygon points="0,0 0,-208 22,-22" fill="url(#brassDarkLogo)"/>
+    <polygon points="0,0 0,208 22,22" fill="url(#brassLogo)"/>
+    <polygon points="0,0 0,208 -22,22" fill="url(#brassDarkLogo)"/>
+    <polygon points="0,0 208,0 22,-22" fill="url(#brassLogo)"/>
+    <polygon points="0,0 208,0 22,22" fill="url(#brassDarkLogo)"/>
+    <polygon points="0,0 -208,0 -22,22" fill="url(#brassLogo)"/>
+    <polygon points="0,0 -208,0 -22,-22" fill="url(#brassDarkLogo)"/>
+    <!-- Center Hub -->
+    <circle cx="0" cy="0" r="32" fill="#14181B" stroke="#D4A373" stroke-width="4"/>
+    <circle cx="0" cy="0" r="10" fill="#D4A373"/>
+  </g>
+
+  <!-- ── WORDMARK ── -->
+  <text x="210" y="115" font-family="'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="58" font-weight="700" letter-spacing="0.12em" fill="#FAF7F2">
+    PORTOLAN
+  </text>
+  
+  <!-- ── SUBTITLE / TAGLINE ── -->
+  <text x="214" y="152" font-family="'JetBrains Mono', 'Segoe UI Mono', monospace" font-size="14.5" font-weight="500" letter-spacing="0.22em" fill="#D4A373">
+    A MAP FOR NAVIGATING WHAT YOU KNOW
+  </text>
+</svg>

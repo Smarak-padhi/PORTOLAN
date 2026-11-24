@@ -1,0 +1,29 @@
+import path from 'node:path'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@gravitas/core/kernel': path.resolve(__dirname, 'packages/core/src/kernel/index.ts'),
+      '@gravitas/core/dependencies': path.resolve(__dirname, 'packages/core/src/dependencies.ts'),
+      '@gravitas/core': path.resolve(__dirname, 'packages/core/src/index.ts'),
+      '@gravitas/gateways': path.resolve(__dirname, 'packages/gateways/src/index.ts'),
+    },
+  },
+  test: {
+    include: [
+      'packages/*/src/**/*.test.ts',
+      'apps/*/src/**/*.test.ts',
+      'apps/*/src/**/*.test.tsx',
+    ],
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      'packages/core/src/kernel/__tests__/**',
+    ],
+    environment: 'node',
+    testTimeout: 30000,
+    hookTimeout: 30000,
+  },
+})
+

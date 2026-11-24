@@ -1,0 +1,601 @@
+/**
+ * GRAVITAS D0/D1 — Preload Bridge
+ *
+ * Exposes a narrow typed API on window.gravitasDesktop via contextBridge.
+ *
+ * Invariants:
+ * - PRELOAD EXPOSES ALLOWLISTED API ONLY
+ * - ZERO DIRECT ACCESS TO IPCRenderer, PROCESS, REQUIRE, FS, CHILD_PROCESS, OR SQLITE
+ * - NO GENERIC DISPATCH / NO EXECUTE STRING / NO RUN PROMPT
+ */
+
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type {
+  GravitasDesktopBridge,
+  HealthProjection,
+  DesktopKernelSnapshot,
+  KernelLifecycleStatus,
+  SafeDesktopError,
+  OverviewProjection,
+  WorkHierarchyProjection,
+  TaskDetailProjection,
+  ExecutionProjection,
+  VerificationProjection,
+  ApprovalQueueProjection,
+  SystemProjection,
+  ActivityProjection,
+  OperatorIntent,
+  IntentResult,
+  DesktopModelDispatchPayload,
+  DesktopModelDispatchResult,
+  SpecialistDispatchPayload,
+  SpecialistDispatchResult,
+  DeepDiscoveryWorkflowPayload,
+  DeepDiscoveryWorkflowResult,
+  PreviewTaskContextInput,
+  PreviewTaskContextResult,
+  ExportTaskBriefInput,
+  ExportTaskBriefResult,
+  OllamaStreamStartRequest,
+  OllamaStreamCancelRequest,
+  OllamaStreamStartResponse,
+  OllamaStreamCancelResponse,
+  OllamaStreamEvent,
+  OllamaBridgeApi,
+  CourseRecord,
+  CourseDocumentRecord,
+  CreateCourseInput,
+  IngestDocumentInput,
+  SearchDocumentsInput,
+  CourseSearchResult,
+  DocumentIngestionResult,
+  AssignmentAnalysis,
+  AnalyzeAssignmentInput,
+  AssignmentAnalysisResult,
+  UpdateCourseInput,
+  CourseWithStats,
+  DocumentChunkRecord,
+  StudentAssignmentPlan,
+  SaveAssignmentPlanInput,
+  FilePickerResult,
+  TutorQueryInput,
+  TutorQueryResult,
+  DiscoveredAcademicSubject,
+  LibraryFolderRoot,
+  LibraryScanPreview,
+  LibraryScanProgress,
+  LibrarySearchQuery,
+  LibrarySearchResult,
+  ListFilesFilter,
+  ListFilesResult,
+  FolderSelectResult,
+  FileActionResult,
+  LibraryBridgeApi,
+} from '../types.js'
+
+const libraryBridge: LibraryBridgeApi = {
+  selectFolder: async (): Promise<FolderSelectResult> => {
+    return ipcRenderer.invoke('gravitas:library-select-folder')
+  },
+  previewFolder: async (folderPath: string): Promise<LibraryScanPreview> => {
+    return ipcRenderer.invoke('gravitas:library-preview-folder', folderPath)
+  },
+  addFolder: async (folderPath: string, displayName?: string): Promise<LibraryFolderRoot> => {
+    return ipcRenderer.invoke('gravitas:library-add-folder', { folderPath, displayName })
+  },
+  removeFolder: async (rootId: string): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:library-remove-folder', rootId)
+  },
+  listFolders: async (): Promise<readonly LibraryFolderRoot[]> => {
+    return ipcRenderer.invoke('gravitas:library-list-folders')
+  },
+  startScan: async (rootId: string): Promise<FileActionResult> => {
+    return ipcRenderer.invoke('gravitas:library-start-scan', rootId)
+  },
+  cancelScan: async (rootId: string): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:library-cancel-scan', rootId)
+  },
+  listFiles: async (filter?: ListFilesFilter): Promise<ListFilesResult> => {
+    return ipcRenderer.invoke('gravitas:library-list-files', filter)
+  },
+  search: async (query: LibrarySearchQuery): Promise<LibrarySearchResult> => {
+    return ipcRenderer.invoke('gravitas:library-search', query)
+  },
+  openFile: async (filePath: string): Promise<FileActionResult> => {
+    return ipcRenderer.invoke('gravitas:library-open-file', filePath)
+  },
+  revealFile: async (filePath: string): Promise<FileActionResult> => {
+    return ipcRenderer.invoke('gravitas:library-reveal-file', filePath)
+  },
+  onScanProgress: (callback: (progress: LibraryScanProgress) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: LibraryScanProgress) => {
+      callback(progress)
+    }
+    ipcRenderer.on('gravitas:library-scan-progress', listener)
+    return () => {
+      ipcRenderer.removeListener('gravitas:library-scan-progress', listener)
+    }
+  },
+}
+
+const ollamaBridge: OllamaBridgeApi = {
+  startStream: async (req: OllamaStreamStartRequest): Promise<OllamaStreamStartResponse> => {
+    return ipcRenderer.invoke('gravitas:ollama-stream-start', req)
+  },
+  cancelStream: async (req: OllamaStreamCancelRequest): Promise<OllamaStreamCancelResponse> => {
+    return ipcRenderer.invoke('gravitas:ollama-stream-cancel', req)
+  },
+  onStreamEvent: (callback: (event: OllamaStreamEvent) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, streamEvent: OllamaStreamEvent) => {
+      callback(streamEvent)
+    }
+    ipcRenderer.on('gravitas:ollama-stream-event', listener)
+    return () => {
+      ipcRenderer.removeListener('gravitas:ollama-stream-event', listener)
+    }
+  },
+}
+
+const bridge: GravitasDesktopBridge = {
+  getHealth: async (): Promise<HealthProjection> => {
+    return ipcRenderer.invoke('gravitas:get-health')
+  },
+
+  getSnapshot: async (): Promise<DesktopKernelSnapshot> => {
+    return ipcRenderer.invoke('gravitas:get-snapshot')
+  },
+
+  getOverview: async (): Promise<OverviewProjection> => {
+    return ipcRenderer.invoke('gravitas:get-overview')
+  },
+
+  getWorkHierarchy: async (): Promise<WorkHierarchyProjection> => {
+    return ipcRenderer.invoke('gravitas:get-work-hierarchy')
+  },
+
+  getTaskDetail: async (taskId: string): Promise<TaskDetailProjection | null> => {
+    return ipcRenderer.invoke('gravitas:get-task-detail', taskId)
+  },
+
+  getExecution: async (): Promise<ExecutionProjection> => {
+    return ipcRenderer.invoke('gravitas:get-execution')
+  },
+
+  getVerification: async (planId?: string): Promise<VerificationProjection | null> => {
+    return ipcRenderer.invoke('gravitas:get-verification', planId)
+  },
+
+  getApprovalQueue: async (): Promise<ApprovalQueueProjection> => {
+    return ipcRenderer.invoke('gravitas:get-approval-queue')
+  },
+
+  getSystem: async (): Promise<SystemProjection> => {
+    return ipcRenderer.invoke('gravitas:get-system')
+  },
+
+  getActivity: async (): Promise<ActivityProjection> => {
+    return ipcRenderer.invoke('gravitas:get-activity')
+  },
+
+  submitIntent: async (intent: OperatorIntent): Promise<IntentResult> => {
+    return ipcRenderer.invoke('gravitas:submit-intent', intent)
+  },
+
+  getOnboarding: async () => {
+    return ipcRenderer.invoke('gravitas:get-onboarding')
+  },
+
+  saveOnboarding: async (payload) => {
+    return ipcRenderer.invoke('gravitas:save-onboarding', payload)
+  },
+
+  runDoctor: async () => {
+    return ipcRenderer.invoke('gravitas:run-doctor')
+  },
+
+  configureProvider: async (payload) => {
+    return ipcRenderer.invoke('gravitas:configure-provider', payload)
+  },
+
+  dispatchModel: async (payload: DesktopModelDispatchPayload): Promise<DesktopModelDispatchResult> => {
+    return ipcRenderer.invoke('gravitas:dispatch-model', payload)
+  },
+
+  dispatchSpecialist: async (payload: SpecialistDispatchPayload): Promise<SpecialistDispatchResult> => {
+    return ipcRenderer.invoke('gravitas:dispatch-specialist', payload)
+  },
+
+  executeDeepDiscoveryWorkflow: async (payload: DeepDiscoveryWorkflowPayload): Promise<DeepDiscoveryWorkflowResult> => {
+    return ipcRenderer.invoke('gravitas:deep-discovery-workflow', payload)
+  },
+
+  restartKernel: async (): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:restart-kernel')
+  },
+
+  requestHideWindow: async (): Promise<void> => {
+    return ipcRenderer.invoke('gravitas:hide-window')
+  },
+
+  requestQuitApplication: async (): Promise<void> => {
+    return ipcRenderer.invoke('gravitas:quit-app')
+  },
+
+  onKernelStatus: (callback: (status: KernelLifecycleStatus) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: KernelLifecycleStatus) => {
+      callback(status)
+    }
+    ipcRenderer.on('gravitas:kernel-status', handler)
+    return () => {
+      ipcRenderer.removeListener('gravitas:kernel-status', handler)
+    }
+  },
+
+  onKernelError: (callback: (err: SafeDesktopError) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, err: SafeDesktopError) => {
+      callback(err)
+    }
+    ipcRenderer.on('gravitas:kernel-error', handler)
+    return () => {
+      ipcRenderer.removeListener('gravitas:kernel-error', handler)
+    }
+  },
+
+  onProjectionUpdate: (callback: (projectionType: string) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, projectionType: string) => {
+      callback(projectionType)
+    }
+    ipcRenderer.on('gravitas:projection-update', handler)
+    return () => {
+      ipcRenderer.removeListener('gravitas:projection-update', handler)
+    }
+  },
+
+  // V1-F-01 / V1-F-02 Floating Companion & Unified Knowledge Hub
+  executeAssistantCommand: async (payload) => {
+    return ipcRenderer.invoke('gravitas:assistant-command', payload)
+  },
+
+  cancelAssistantCommand: async (commandId?: string) => {
+    return ipcRenderer.invoke('gravitas:assistant-cancel', commandId)
+  },
+
+  saveIdea: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-save-idea', input)
+  },
+
+  listIdeas: async (filter) => {
+    return ipcRenderer.invoke('gravitas:vault-list-ideas', filter)
+  },
+
+  searchIdeas: async (query: string) => {
+    return ipcRenderer.invoke('gravitas:vault-search-ideas', query)
+  },
+
+  getIdea: async (id: string) => {
+    return ipcRenderer.invoke('gravitas:vault-get-idea', id)
+  },
+
+  updateIdea: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-update-idea', input)
+  },
+
+  deleteIdea: async (id: string, confirmed: boolean) => {
+    return ipcRenderer.invoke('gravitas:vault-delete-idea', { id, confirmed })
+  },
+
+  completeTask: async (id: string, completed: boolean) => {
+    return ipcRenderer.invoke('gravitas:vault-complete-task', { id, completed })
+  },
+
+  linkKnowledgeItems: async (sourceId: string, targetId: string, relationship?: string) => {
+    return ipcRenderer.invoke('gravitas:vault-link-items', { sourceId, targetId, relationship })
+  },
+
+  unlinkKnowledgeItems: async (sourceId: string, targetId: string) => {
+    return ipcRenderer.invoke('gravitas:vault-unlink-items', { sourceId, targetId })
+  },
+
+  listStudySubjects: async () => {
+    return ipcRenderer.invoke('gravitas:vault-list-subjects')
+  },
+
+  exportKnowledgeMarkdown: async (targetDirectory?: string) => {
+    return ipcRenderer.invoke('gravitas:vault-export-markdown', targetDirectory)
+  },
+
+  importKnowledgeMarkdown: async (markdownContent: string) => {
+    return ipcRenderer.invoke('gravitas:vault-import-markdown', markdownContent)
+  },
+
+  createWorkspaceNode: async (input) => {
+    return ipcRenderer.invoke('gravitas:workspace-create-node', input)
+  },
+
+  getWorkspaceNode: async (id: string) => {
+    return ipcRenderer.invoke('gravitas:workspace-get-node', id)
+  },
+
+  listWorkspaceNodes: async (collection, includeArchived) => {
+    return ipcRenderer.invoke('gravitas:workspace-list-nodes', { collection, includeArchived })
+  },
+
+  updateWorkspaceNode: async (input) => {
+    return ipcRenderer.invoke('gravitas:workspace-update-node', input)
+  },
+
+  moveWorkspaceNode: async (id: string, newParentId: string | null) => {
+    return ipcRenderer.invoke('gravitas:workspace-move-node', { id, newParentId })
+  },
+
+  archiveWorkspaceNode: async (id: string, archived?: boolean) => {
+    return ipcRenderer.invoke('gravitas:workspace-archive-node', { id, archived })
+  },
+
+  deleteWorkspaceNode: async (id: string, confirmed: boolean) => {
+    return ipcRenderer.invoke('gravitas:workspace-delete-node', { id, confirmed })
+  },
+
+  linkFileReference: async (input: any) => {
+    return ipcRenderer.invoke('gravitas:workspace-link-file-reference', input)
+  },
+
+  getFileReference: async (nodeId: string) => {
+    return ipcRenderer.invoke('gravitas:workspace-get-file-reference', nodeId)
+  },
+
+  verifyFileReference: async (nodeId: string) => {
+    return ipcRenderer.invoke('gravitas:workspace-verify-file-reference', nodeId)
+  },
+
+  relinkFileReference: async (nodeId: string, newPath: string) => {
+    return ipcRenderer.invoke('gravitas:workspace-relink-file-reference', { nodeId, newPath })
+  },
+
+  openFileLocation: async (targetPath: string) => {
+    return ipcRenderer.invoke('gravitas:workspace-open-file-location', targetPath)
+  },
+
+  resolveWorkspaceContext: async (nodeId: string) => {
+    return ipcRenderer.invoke('gravitas:workspace-resolve-context', nodeId)
+  },
+
+  getPathForFile: (file: File) => {
+    try {
+      if (webUtils && typeof webUtils.getPathForFile === 'function') {
+        return webUtils.getPathForFile(file)
+      }
+    } catch {}
+    return (file as any).path || ''
+  },
+
+  getVoiceSttStatus: async () => {
+    return ipcRenderer.invoke('gravitas:voice-ptt-status')
+  },
+
+  startPushToTalk: async (userInitiated: boolean) => {
+    return ipcRenderer.invoke('gravitas:voice-ptt-start', userInitiated)
+  },
+
+  stopPushToTalk: async (pttSessionId: string, audioSampleBase64?: string) => {
+    return ipcRenderer.invoke('gravitas:voice-ptt-stop', { pttSessionId, audioSampleBase64 })
+  },
+
+  cancelPushToTalk: async () => {
+    return ipcRenderer.invoke('gravitas:voice-ptt-cancel')
+  },
+
+  getAssistantCapabilities: async () => {
+    return ipcRenderer.invoke('gravitas:assistant-capabilities')
+  },
+
+  submitCapabilityFeedback: async (capabilityId: string, rating: 'POSITIVE' | 'NEGATIVE', comment: string) => {
+    return ipcRenderer.invoke('gravitas:assistant-feedback', { capabilityId, rating, comment })
+  },
+
+  executeStudyGuardianOperation: async (payload) => {
+    return ipcRenderer.invoke('gravitas:study-guardian-op', payload)
+  },
+
+  selectInboxFolder: async () => {
+    return ipcRenderer.invoke('gravitas:select-inbox-folder')
+  },
+
+  toggleCompanionWindow: async () => {
+    return ipcRenderer.invoke('gravitas:toggle-companion')
+  },
+
+  hideCompanionWindow: async () => {
+    return ipcRenderer.invoke('gravitas:hide-companion')
+  },
+
+  showMainWindow: async (target?: { surface: string; targetId?: string; tab?: string; assignmentId?: string }) => {
+    return ipcRenderer.invoke('gravitas:show-main-window', target)
+  },
+
+  onNavigateTarget: (callback: (target: { surface: string; targetId?: string; tab?: string; assignmentId?: string }) => void) => {
+    const sub = (_event: any, target: { surface: string; targetId?: string; tab?: string; assignmentId?: string }) => callback(target)
+    ipcRenderer.on('gravitas:navigate-target', sub)
+    return () => {
+      ipcRenderer.removeListener('gravitas:navigate-target', sub)
+    }
+  },
+
+  setTheme: async (theme: 'light' | 'dark') => {
+    return ipcRenderer.invoke('gravitas:set-theme', theme)
+  },
+
+  onThemeChanged: (callback: (theme: 'light' | 'dark') => void) => {
+    const sub = (_event: any, theme: 'light' | 'dark') => callback(theme)
+    ipcRenderer.on('gravitas:theme-changed', sub)
+    return () => {
+      ipcRenderer.removeListener('gravitas:theme-changed', sub)
+    }
+  },
+
+  openApprovedExternal: async (url: string) => {
+    return ipcRenderer.invoke('gravitas:open-approved-external', url)
+  },
+
+  // Project Memory Vault (M1-A3)
+  saveVaultDocument: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-save-document', input)
+  },
+  getVaultDocument: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-get-document', input)
+  },
+  listVaultDocuments: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-list-documents', input)
+  },
+  listVaultRevisions: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-list-revisions', input)
+  },
+  getVaultRevision: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-get-revision', input)
+  },
+  restoreVaultRevision: async (input) => {
+    return ipcRenderer.invoke('gravitas:vault-restore-revision', input)
+  },
+
+  // Multi-Agent Continuity & Assisted Fallback (M2-F1)
+  prepareHandoffPreview: async (input) => {
+    return ipcRenderer.invoke('gravitas:continuity-prepare-preview', input)
+  },
+  exportHandoffBundle: async (input) => {
+    return ipcRenderer.invoke('gravitas:continuity-export-bundle', input)
+  },
+  reconcileHandoff: async (input) => {
+    return ipcRenderer.invoke('gravitas:continuity-reconcile', input)
+  },
+  getContinuityStatus: async (input) => {
+    return ipcRenderer.invoke('gravitas:continuity-get-status', input)
+  },
+  getContinuityDiff: async (input) => {
+    return ipcRenderer.invoke('gravitas:continuity-get-diff', input)
+  },
+  acceptContinuation: async (input) => {
+    return ipcRenderer.invoke('gravitas:continuity-accept-continuation', input)
+  },
+  discardContinuation: async (input) => {
+    return ipcRenderer.invoke('gravitas:continuity-discard-continuation', input)
+  },
+
+  // Multi-Repository Workspace Discovery & Repository Binding (M3-A2)
+  getWorkspaceRepositoryBinding: async (input) => {
+    return ipcRenderer.invoke('gravitas:workspace-get-repository-binding', input)
+  },
+  getWorkspaceRepositoryStatus: async (input) => {
+    return ipcRenderer.invoke('gravitas:workspace-get-repository-status', input)
+  },
+  selectRepositoryFolder: async () => {
+    return ipcRenderer.invoke('gravitas:workspace-select-repository-folder', {})
+  },
+  bindWorkspaceRepository: async (input) => {
+    return ipcRenderer.invoke('gravitas:workspace-bind-repository', input)
+  },
+  relinkWorkspaceRepository: async (input) => {
+    return ipcRenderer.invoke('gravitas:workspace-relink-repository', input)
+  },
+  unbindWorkspaceRepository: async (input) => {
+    return ipcRenderer.invoke('gravitas:workspace-unbind-repository', input)
+  },
+
+  // Task Context Preview & Export (M3-C2-B1)
+  previewTaskContext: async (input: PreviewTaskContextInput): Promise<PreviewTaskContextResult> => {
+    return ipcRenderer.invoke('gravitas:task-preview-context', input)
+  },
+  exportTaskBrief: async (input: ExportTaskBriefInput): Promise<ExportTaskBriefResult> => {
+    return ipcRenderer.invoke('gravitas:task-export-brief', input)
+  },
+
+  // Local Ollama Streaming (Review 008 / 009)
+  ollama: ollamaBridge,
+
+  // Course Document Ingestion & Search Foundation (REBASE-IMPLEMENTATION-001)
+  createCourse: async (input: CreateCourseInput): Promise<CourseRecord> => {
+    return ipcRenderer.invoke('gravitas:courses-create', input)
+  },
+  listCourses: async (): Promise<CourseRecord[]> => {
+    return ipcRenderer.invoke('gravitas:courses-list')
+  },
+  getCourse: async (id: string): Promise<CourseRecord | null> => {
+    return ipcRenderer.invoke('gravitas:courses-get', id)
+  },
+  deleteCourse: async (id: string): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:courses-delete', id)
+  },
+  ingestCourseDocument: async (input: IngestDocumentInput): Promise<DocumentIngestionResult> => {
+    return ipcRenderer.invoke('gravitas:documents-ingest', input)
+  },
+  listCourseDocuments: async (courseId?: string): Promise<CourseDocumentRecord[]> => {
+    return ipcRenderer.invoke('gravitas:documents-list', courseId)
+  },
+  getCourseDocument: async (id: string): Promise<CourseDocumentRecord | null> => {
+    return ipcRenderer.invoke('gravitas:documents-get', id)
+  },
+  deleteCourseDocument: async (id: string): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:documents-delete', id)
+  },
+  searchCourseDocuments: async (input: SearchDocumentsInput): Promise<CourseSearchResult> => {
+    return ipcRenderer.invoke('gravitas:documents-search', input)
+  },
+
+  // Assignment Breaker Engine & Grounded Analysis (REBASE-IMPLEMENTATION-002)
+  analyzeAssignment: async (input: AnalyzeAssignmentInput): Promise<AssignmentAnalysisResult> => {
+    return ipcRenderer.invoke('gravitas:assignment-analyze', input)
+  },
+  getAssignmentAnalysis: async (documentId: string): Promise<AssignmentAnalysis | null> => {
+    return ipcRenderer.invoke('gravitas:assignment-get-analysis', documentId)
+  },
+  deleteAssignmentAnalysis: async (documentId: string): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:assignment-delete-analysis', documentId)
+  },
+
+  // First Student Workflow — Courses, Assignment Breakdown & Milestones (REBASE-IMPLEMENTATION-003)
+  updateCourse: async (id: string, updates: UpdateCourseInput): Promise<CourseRecord> => {
+    return ipcRenderer.invoke('gravitas:courses-update', { id, updates })
+  },
+  listCoursesWithStats: async (): Promise<CourseWithStats[]> => {
+    return ipcRenderer.invoke('gravitas:courses-list-with-stats')
+  },
+  pickPdfFile: async (): Promise<FilePickerResult> => {
+    return ipcRenderer.invoke('gravitas:documents-pick-file')
+  },
+  getDocumentChunks: async (documentId: string): Promise<DocumentChunkRecord[]> => {
+    return ipcRenderer.invoke('gravitas:documents-get-chunks', documentId)
+  },
+  saveAssignmentPlan: async (input: SaveAssignmentPlanInput): Promise<StudentAssignmentPlan> => {
+    return ipcRenderer.invoke('gravitas:assignment-plan-save', input)
+  },
+  getAssignmentPlan: async (documentId: string): Promise<StudentAssignmentPlan | null> => {
+    return ipcRenderer.invoke('gravitas:assignment-plan-get', documentId)
+  },
+  deleteAssignmentPlan: async (documentId: string): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:assignment-plan-delete', documentId)
+  },
+
+  // Socratic Tutor & Contextual Progressive Assistance (REBASE-IMPLEMENTATION-005)
+  queryTutor: async (input: TutorQueryInput): Promise<TutorQueryResult> => {
+    return ipcRenderer.invoke('gravitas:tutor-query', input)
+  },
+  cancelTutorQuery: async (requestId: string): Promise<boolean> => {
+    return ipcRenderer.invoke('gravitas:tutor-cancel', { requestId })
+  },
+
+  // Personal Academic Environment (G3-PERSONAL-ACADEMIC-ENVIRONMENT-001)
+  discoverAcademicSubjects: async (customRoots?: string[]): Promise<DiscoveredAcademicSubject[]> => {
+    return ipcRenderer.invoke('gravitas:courses-discover-subjects', customRoots)
+  },
+  linkCourseFolder: async (courseId: string, folderPath: string): Promise<CourseRecord> => {
+    return ipcRenderer.invoke('gravitas:courses-link-folder', { courseId, folderPath })
+  },
+
+  // Personal Library Subsystem (G3-PERSONAL-LIBRARY-IMPLEMENTATION-001)
+  library: libraryBridge,
+}
+
+contextBridge.exposeInMainWorld('portolanDesktop', bridge)
+contextBridge.exposeInMainWorld('gravitasDesktop', bridge)
+contextBridge.exposeInMainWorld('electronAPI', {
+  ollama: ollamaBridge,
+})

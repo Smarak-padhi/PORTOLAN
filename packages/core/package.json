@@ -1,0 +1,27 @@
+{
+  "name": "@gravitas/core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Portolan Core Domain Model & Persistence Contracts",
+  "main": "dist/index.js",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./kernel": {
+      "import": "./dist/kernel/index.js",
+      "types": "./dist/kernel/index.d.ts"
+    },
+    "./dependencies": {
+      "import": "./dist/dependencies.js",
+      "types": "./dist/dependencies.d.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  }
+}

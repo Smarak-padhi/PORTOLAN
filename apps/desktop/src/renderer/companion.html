@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self';">
+  <title>Portolan Companion — Knowledge Hub</title>
+  <style>
+    @font-face {
+      font-family: 'Geist';
+      src: url('assets/fonts/Geist-Variable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Geist Mono';
+      src: url('assets/fonts/GeistMono-Variable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-app: #121518;
+      --bg-primary: #121518;
+      --bg-surface: #1C2025;
+      --bg-surface-hover: #262B31;
+      --bg-card: #262B31;
+      --border: #2E3339;
+      --border-subtle: #24282D;
+      --border-hover: #3E454D;
+      --border-focus: #4A89C8;
+      --text-primary: #F0EEE8;
+      --text-main: #F0EEE8;
+      --text-secondary: #9FA4A8;
+      --text-muted: #9FA4A8;
+      --text-tertiary: #686E74;
+      --accent: #4A89C8;
+      --accent-hover: #5D9BD8;
+      --accent-blue: #4A89C8;
+      --accent-blue-hover: #5D9BD8;
+      --accent-blue-subtle: rgba(74, 137, 200, 0.14);
+      --accent-sage: #8EA89D;
+      --accent-sage-hover: #A1BAAF;
+      --accent-sage-subtle: rgba(142, 168, 157, 0.12);
+      --accent-sage-text: #121518;
+      --success: #7DA684;
+      --warning: #C79D5E;
+      --danger: #C96B61;
+      --font-stack: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
+    }
+
+    body.light-theme, [data-theme="light"] {
+      --bg-app: #F5F4F0;
+      --bg-primary: #F5F4F0;
+      --bg-surface: #FCFBF9;
+      --bg-surface-hover: #EFECE4;
+      --bg-card: #EFECE4;
+      --border: #E2DFD8;
+      --border-subtle: #EBE8E1;
+      --border-hover: #D4D0C7;
+      --border-focus: #1D548F;
+      --text-primary: #1C2024;
+      --text-main: #1C2024;
+      --text-secondary: #60666D;
+      --text-muted: #60666D;
+      --text-tertiary: #8E959E;
+      --accent: #1D548F;
+      --accent-hover: #164373;
+      --accent-blue: #1D548F;
+      --accent-blue-hover: #164373;
+      --accent-blue-subtle: rgba(29, 84, 143, 0.10);
+      --accent-sage: #3C6E52;
+      --accent-sage-hover: #2F5942;
+      --accent-sage-subtle: rgba(60, 110, 82, 0.12);
+      --accent-sage-text: #FFFFFF;
+      --success: #2D6A4F;
+      --warning: #9C6A1D;
+      --danger: #A83A32;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
+    }
+
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--border-hover);
+    }
+
+    @keyframes surfaceFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(3px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    body {
+      font-family: var(--font-stack);
+      background: var(--bg-primary);
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Draggable Top Titlebar */
+    .companion-header {
+      -webkit-app-region: drag;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .companion-brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .companion-logo {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-main);
+    }
+
+    .brand-divider {
+      color: var(--text-muted);
+      opacity: 0.5;
+      font-size: 11px;
+    }
+
+    .companion-subtitle {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .companion-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+    }
+
+    .header-controls {
+      -webkit-app-region: no-drag;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .state-badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-family: var(--font-stack);
+      letter-spacing: 0.02em;
+    }
+    .state-IDLE { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border); }
+    .state-LISTENING { background: rgba(199, 157, 94, 0.15); color: var(--warning); border: 1px solid rgba(199, 157, 94, 0.3); }
+    .state-PROCESSING { background: rgba(74, 137, 200, 0.15); color: var(--accent); border: 1px solid rgba(74, 137, 200, 0.3); }
+    .state-SUCCESS { background: rgba(125, 166, 132, 0.15); color: var(--success); border: 1px solid rgba(125, 166, 132, 0.3); }
+    .state-ERROR { background: rgba(201, 107, 97, 0.15); color: var(--danger); border: 1px solid rgba(201, 107, 97, 0.3); }
+    .state-CANCELLED { background: rgba(140, 120, 180, 0.15); color: #B0A4D6; border: 1px solid rgba(140, 120, 180, 0.3); }
+
+    .btn {
+      -webkit-app-region: no-drag;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 550;
+      cursor: pointer;
+      font-family: var(--font-stack);
+      transition: background-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+                  color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.08s ease,
+                  box-shadow 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+    .btn:hover { background: var(--bg-surface-hover); border-color: var(--border-hover); }
+    .btn:active { transform: scale(0.98); box-shadow: none; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; transform: none; box-shadow: none; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-ptt { background: var(--accent-sage-subtle); border-color: var(--accent-sage); color: var(--accent-sage); }
+    .btn-ptt:hover { background: var(--accent-sage); color: var(--accent-sage-text); }
+    .btn-ptt:active { transform: scale(0.98); }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--text-muted); box-shadow: none; }
+    .btn-ghost:hover { background: var(--bg-surface-hover); color: var(--text-main); }
+    .btn-ghost:active { transform: scale(0.98); }
+    .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; transform: none; }
+    .btn-danger { background: rgba(201, 107, 97, 0.15); border-color: var(--danger); color: var(--danger); }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-danger:active { transform: scale(0.98); }
+    .btn-warning { background: rgba(199, 157, 94, 0.15); border-color: var(--warning); color: var(--warning); }
+    .btn-sm { padding: 4px 8px; font-size: 11.5px; }
+
+    .command-section {
+      background: var(--bg-surface);
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .command-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .command-input {
+      flex: 1;
+      background: var(--bg-primary);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13.5px;
+      font-family: var(--font-stack);
+      transition: border-color 0.15s;
+    }
+    .command-input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+    }
+
+    .ptt-banner {
+      display: none;
+      background: rgba(199, 157, 94, 0.15);
+      border: 1px solid var(--warning);
+      color: var(--warning);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      align-items: center;
+      gap: 8px;
+    }
+    .ptt-banner.active { display: flex; }
+
+    .pulse-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+      display: inline-block;
+      animation: pulseAnim 1.2s infinite ease-in-out;
+    }
+    @keyframes pulseAnim {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+
+    .approval-banner {
+      display: none;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .approval-banner.active { display: block; }
+
+    .status-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--text-main);
+      min-height: 40px;
+      line-height: 1.45;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: var(--font-stack);
+      transition: all 0.14s ease;
+    }
+    .chip:hover {
+      border-color: var(--border-hover);
+      color: var(--text-main);
+      background: var(--bg-surface-hover);
+    }
+    .chip:active {
+      transform: scale(0.97);
+    }
+    .chip.active {
+      border-color: var(--accent-sage);
+      color: var(--text-main);
+      background: var(--accent-sage-subtle);
+      font-weight: 600;
+    }
+
+    .tabs-bar {
+      display: flex;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      gap: 6px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 550;
+      cursor: pointer;
+      font-family: var(--font-stack);
+      transition: color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+    .tab-btn:hover { color: var(--text-main); }
+    .tab-btn:active { transform: scale(0.98); }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .companion-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active {
+      display: block;
+      animation: surfaceFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .collection-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .collection-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .collection-badge {
+      font-size: 9px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .col-IDEA { background: rgba(74, 137, 200, 0.15); color: #7DB5EA; border: 1px solid rgba(74, 137, 200, 0.35); }
+    .col-STUDY_NOTE { background: rgba(125, 166, 132, 0.15); color: #9ECBA3; border: 1px solid rgba(125, 166, 132, 0.35); }
+    .col-PROJECT { background: rgba(160, 140, 200, 0.15); color: #C5B8EA; border: 1px solid rgba(160, 140, 200, 0.35); }
+    .col-PLAN_TASK { background: rgba(199, 157, 94, 0.15); color: #E5BE82; border: 1px solid rgba(199, 157, 94, 0.35); }
+
+    body.light-theme .col-IDEA, [data-theme="light"] .col-IDEA { background: #E8F0F8; color: #1D548F; border-color: #BED4EB; }
+    body.light-theme .col-STUDY_NOTE, [data-theme="light"] .col-STUDY_NOTE { background: #EAF4EE; color: #2D6A4F; border-color: #B8DFCA; }
+    body.light-theme .col-PROJECT, [data-theme="light"] .col-PROJECT { background: #F1EDF8; color: #5B3F8A; border-color: #D6CAE9; }
+    body.light-theme .col-PLAN_TASK, [data-theme="light"] .col-PLAN_TASK { background: #F8F3EA; color: #8A5B1D; border-color: #E8D6B8; }
+
+    .idea-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+    .idea-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .idea-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin: 0;
+    }
+    .idea-original {
+      font-size: 12px;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      padding: 6px 8px;
+      border-radius: 4px;
+      border-left: 3px solid var(--accent);
+      margin: 5px 0;
+      white-space: pre-wrap;
+    }
+    .idea-summary {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 4px 0;
+    }
+    .idea-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .tag-pill {
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      margin-right: 4px;
+    }
+    .subject-pill {
+      background: rgba(125, 166, 132, 0.15);
+      color: #9ECBA3;
+      border: 1px solid rgba(125, 166, 132, 0.35);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      margin-right: 4px;
+    }
+    body.light-theme .subject-pill, [data-theme="light"] .subject-pill {
+      background: #EAF4EE;
+      color: #2D6A4F;
+      border-color: #B8DFCA;
+    }
+    .due-pill {
+      background: rgba(199, 157, 94, 0.15);
+      color: #E5BE82;
+      border: 1px solid rgba(199, 157, 94, 0.35);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      margin-right: 4px;
+    }
+    body.light-theme .due-pill, [data-theme="light"] .due-pill {
+      background: #F8F3EA;
+      color: #8A5B1D;
+      border-color: #E8D6B8;
+    }
+    .link-pill {
+      background: rgba(160, 140, 200, 0.15);
+      color: #C5B8EA;
+      border: 1px solid rgba(160, 140, 200, 0.35);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      margin-right: 4px;
+    }
+    body.light-theme .link-pill, [data-theme="light"] .link-pill {
+      background: #F1EDF8;
+      color: #5B3F8A;
+      border-color: #D6CAE9;
+    }
+
+    .detail-panel {
+      display: none;
+      background: var(--bg-surface);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .detail-panel.active {
+      display: block;
+      animation: surfaceFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .field-group {
+      margin-bottom: 8px;
+    }
+    .field-group label {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+      font-weight: 700;
+    }
+    .field-group input, .field-group textarea, .field-group select {
+      width: 100%;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 9px;
+      font-size: 12.5px;
+      font-family: inherit;
+      transition: border-color 0.14s ease;
+    }
+    .field-group input:focus, .field-group textarea:focus, .field-group select:focus {
+      outline: none;
+      border-color: var(--border-focus);
+    }
+    .confirm-delete-bar {
+      display: none;
+      background: rgba(201, 107, 97, 0.12);
+      border: 1px solid var(--danger);
+      border-radius: 5px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--danger);
+    }
+    .confirm-delete-bar.active { display: block; }
+
+    /* Tactile animated checkbox */
+    .tactile-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      background: var(--bg-surface);
+      margin-top: 2px;
+      flex-shrink: 0;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.14s ease;
+    }
+    .tactile-checkbox:hover {
+      border-color: var(--accent-sage);
+      background: var(--bg-surface-hover);
+    }
+    .tactile-checkbox:focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--accent-sage-subtle);
+    }
+    .tactile-checkbox:active {
+      transform: scale(0.92);
+    }
+    .tactile-checkbox:checked {
+      background: var(--accent-sage);
+      border-color: var(--accent-sage);
+      animation: checkmarkPop 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tactile-checkbox:checked::before {
+      content: "";
+      width: 8px;
+      height: 4px;
+      border-left: 1.8px solid #fff;
+      border-bottom: 1.8px solid #fff;
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+      animation: checkmarkDraw 0.14s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- Draggable Header -->
+  <header class="companion-header" id="companion-drag-header">
+    <div class="companion-brand">
+      <span class="companion-logo">PORTOLAN</span>
+      <span class="brand-divider">·</span>
+      <span class="companion-subtitle">Companion</span>
+      <span id="companion-state-badge" class="state-badge state-IDLE">IDLE</span>
+    </div>
+    <div class="header-controls">
+      <button id="companion-theme-btn" class="btn btn-ghost btn-sm" title="Toggle Theme (Light / Dark)">Theme</button>
+      <button id="companion-stop-btn" class="btn btn-ghost btn-sm" title="Immediately stop or cancel active action">STOP</button>
+      <button id="companion-close-btn" class="btn btn-ghost btn-sm" title="Hide Floating Companion (Ctrl+Shift+Space)">✕</button>
+    </div>
+  </header>
+
+  <!-- Command & Voice Bar -->
+  <section class="command-section" aria-label="Assistant Command Entry">
+    <div class="command-row">
+      <input
+        id="companion-command-input"
+        class="command-input"
+        type="text"
+        placeholder="Ask a question, dictate a note, or add a task..."
+        aria-label="Natural language command input"
+      />
+      <button id="companion-send-btn" class="btn btn-primary">Run</button>
+      <button id="companion-ptt-btn" class="btn btn-ptt" title="Push-to-Talk (User-Initiated Offline Voice)">Mic PTT</button>
+    </div>
+
+    <div id="companion-ptt-banner" class="ptt-banner" role="status">
+      <span class="pulse-indicator"></span>
+      <span>LISTENING — Microphone active. Click "Mic PTT" again to finish or "STOP" to cancel.</span>
+    </div>
+
+    <div id="notepad-approval-bar" class="approval-banner" role="region" aria-label="Notepad Save Approval">
+      <div id="notepad-approval-text" style="margin-bottom:6px; font-weight:600;">
+        Approve saving note file and opening in Windows Notepad?
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="notepad-approval-confirm-btn" class="btn btn-primary btn-sm">Approve &amp; Save in Notepad</button>
+        <button id="notepad-approval-cancel-btn" class="btn btn-sm">Cancel</button>
+      </div>
+    </div>
+
+    <div id="assignment-clarification-bar" class="approval-banner" role="region" aria-label="Assignment Clarification">
+      <div id="assignment-clarification-text" style="margin-bottom:6px; font-weight:600;">
+        Multiple assignments matched. Select which assignment to update:
+      </div>
+      <div id="assignment-clarification-options" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+    </div>
+
+    <div id="companion-status-box" class="status-box" role="status" aria-live="polite">
+      Ready. Enter a voice/text command, dictate a note, or choose a suggestion below.
+    </div>
+
+    <div class="quick-chips">
+      <button class="chip" data-quick-cmd="Save this idea: ">+ Save Note</button>
+      <button class="chip" data-quick-cmd="Remind me to revise chapter 3 tomorrow.">+ Study Task</button>
+      <button class="chip" data-quick-cmd="What's due this week?">Due This Week</button>
+      <button class="chip" data-quick-cmd="Show my assignments.">Assignments</button>
+    </div>
+  </section>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs-bar" aria-label="Companion Views">
+    <button class="tab-btn active" data-tab="panel-vault" id="tab-btn-vault">Knowledge Hub (<span id="vault-count-badge">0</span>)</button>
+    <button class="tab-btn" data-tab="panel-study-guardian" id="tab-btn-study-guardian">Study Guardian (<span id="guardian-count-badge">0</span>)</button>
+    <button class="tab-btn" data-tab="panel-capabilities" id="tab-btn-capabilities">Voice &amp; Capabilities</button>
+  </nav>
+
+  <!-- Main Scrollable Body -->
+  <main class="companion-body">
+    <!-- Panel 1: Unified Local Knowledge Hub -->
+    <div id="panel-vault" class="tab-panel active">
+      <div class="search-row">
+        <input
+          id="vault-search-input"
+          class="command-input"
+          type="text"
+          placeholder="Search ideas, study notes, subjects, projects, or tasks..."
+          aria-label="Search saved knowledge items"
+        />
+        <button id="vault-search-btn" class="btn btn-sm">Search</button>
+        <button id="vault-reset-btn" class="btn btn-sm">All</button>
+      </div>
+
+      <div class="collection-bar">
+        <div class="collection-pills" id="collection-filter-bar">
+          <button class="chip active" data-collection-filter="ALL">All</button>
+          <button class="chip" data-collection-filter="IDEA">Ideas</button>
+          <button class="chip" data-collection-filter="STUDY_NOTE">Study Notes</button>
+          <button class="chip" data-collection-filter="PROJECT">Projects</button>
+          <button class="chip" data-collection-filter="PLAN_TASK">Plans/Tasks</button>
+          <button class="chip" data-collection-filter="UNFINISHED_TASKS">Unfinished</button>
+        </div>
+        <div style="display:flex; gap:4px;">
+          <button id="knowledge-export-md-btn" class="btn btn-sm" title="Export Knowledge Hub to Obsidian-compatible Markdown files">Export MD</button>
+          <button id="knowledge-import-md-toggle-btn" class="btn btn-sm" title="Import a Markdown note into Knowledge Hub">Import MD</button>
+        </div>
+      </div>
+
+      <div class="companion-filter-row" style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+        <label for="companion-subject-select" style="font-size:11px; font-weight:600; color:var(--text-muted); white-space:nowrap;">Subject:</label>
+        <select id="companion-subject-select" class="command-input" style="padding:3px 8px; font-size:11.5px; height:28px; width:auto; flex:1;" aria-label="Filter notes by subject">
+          <option value="">All Subjects</option>
+        </select>
+        <div id="knowledge-subjects-bar" style="display:none;"></div>
+      </div>
+
+      <!-- Markdown Import Drawer -->
+      <div id="knowledge-import-md-panel" class="detail-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:11px; color:var(--accent);">Import Markdown Note (Obsidian Frontmatter Supported)</strong>
+          <button id="knowledge-import-md-close-btn" class="btn btn-sm">Close</button>
+        </div>
+        <div class="field-group">
+          <textarea id="knowledge-import-md-textarea" rows="4" placeholder="---&#10;title: Quantum Notes&#10;collection: STUDY_NOTE&#10;subject: Physics&#10;---&#10;Wave-particle duality notes..."></textarea>
+        </div>
+        <button id="knowledge-import-md-submit-btn" class="btn btn-primary btn-sm">Import into Knowledge Hub</button>
+      </div>
+
+      <!-- Item Edit, Links & Delete Confirmation Drawer -->
+      <div id="idea-detail-panel" class="detail-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12px; color:var(--accent);">Inspect / Edit Knowledge Item</strong>
+          <button id="detail-close-btn" class="btn btn-sm">Close</button>
+        </div>
+        <input type="hidden" id="detail-idea-id" />
+        <div class="field-group">
+          <label>Original User Text / Transcript (Preserved Verbatim)</label>
+          <div id="detail-original-text" class="idea-original" style="margin:0;"></div>
+        </div>
+        <div class="field-group" style="display:flex; gap:6px;">
+          <div style="flex:1;">
+            <label for="detail-title-input">Title</label>
+            <input id="detail-title-input" type="text" />
+          </div>
+          <div style="width:130px;">
+            <label for="detail-collection-select">Collection</label>
+            <select id="detail-collection-select">
+              <option value="IDEA">IDEA</option>
+              <option value="STUDY_NOTE">STUDY_NOTE</option>
+              <option value="PROJECT">PROJECT</option>
+              <option value="PLAN_TASK">PLAN_TASK</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="detail-summary-input">Cleaned-Up Summary / Notes</label>
+          <textarea id="detail-summary-input" rows="2"></textarea>
+        </div>
+        <div class="field-group" style="display:flex; gap:6px;">
+          <div style="flex:1;">
+            <label for="detail-subject-input">Study Subject</label>
+            <input id="detail-subject-input" type="text" placeholder="e.g. Physics, CS" />
+          </div>
+          <div style="flex:1;">
+            <label for="detail-topic-input">Topic / Chapter</label>
+            <input id="detail-topic-input" type="text" placeholder="e.g. Chapter 3" />
+          </div>
+        </div>
+        <div class="field-group" style="display:flex; gap:6px; align-items:center;">
+          <div style="flex:1;">
+            <label for="detail-duedate-input">Due Date (Optional)</label>
+            <input id="detail-duedate-input" type="text" placeholder="YYYY-MM-DD" />
+          </div>
+          <div style="flex:1; padding-top:14px;">
+            <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; color:var(--text-main);">
+              <input id="detail-completed-checkbox" class="tactile-checkbox" type="checkbox" />
+              <span>Task Completed</span>
+            </label>
+          </div>
+        </div>
+        <div class="field-group" style="display:flex; gap:6px;">
+          <div style="flex:1;">
+            <label for="detail-category-input">Category</label>
+            <input id="detail-category-input" type="text" />
+          </div>
+          <div style="flex:1;">
+            <label for="detail-tags-input">Tags (comma-separated)</label>
+            <input id="detail-tags-input" type="text" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="detail-link-target-select">Linked Items (Ideas, Notes, Projects, Tasks)</label>
+          <div style="display:flex; gap:6px; margin-bottom:4px;">
+            <select id="detail-link-target-select" style="flex:1;"></select>
+            <button id="detail-link-add-btn" class="btn btn-sm" type="button">Link Item</button>
+          </div>
+          <div id="detail-linked-items-list" style="display:flex; flex-wrap:wrap; gap:4px;"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+          <button id="detail-save-btn" class="btn btn-primary btn-sm">Save Edits</button>
+          <button id="detail-delete-request-btn" class="btn btn-danger btn-sm">Delete Item...</button>
+        </div>
+        <div id="detail-delete-confirm-bar" class="confirm-delete-bar">
+          <div style="margin-bottom:6px; font-weight:600;">Confirm permanent deletion of this item from Local Knowledge Hub?</div>
+          <div style="display:flex; gap:6px;">
+            <button id="detail-delete-confirm-btn" class="btn btn-danger btn-sm">Confirm Delete</button>
+            <button id="detail-delete-cancel-btn" class="btn btn-sm">Keep Item</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="vault-ideas-list" aria-live="polite">
+        <div style="color:var(--text-muted); font-size:12px;">Loading Local Knowledge Hub...</div>
+      </div>
+    </div>
+
+    <!-- Panel 2: V1-G-01 Study Guardian & iCloud Drive Assignment Inbox -->
+    <div id="panel-study-guardian" class="tab-panel">
+      <!-- Startup / Active Session Unfinished Assignment Briefing -->
+      <div id="study-guardian-briefing-box" class="idea-card" style="border-color:var(--accent); margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:11px; color:var(--accent);">STUDY GUARDIAN SESSION BRIEFING</strong>
+          <button id="guardian-eval-reminders-btn" class="btn btn-sm" type="button">Check Reminders</button>
+        </div>
+        <div id="study-guardian-briefing-text" style="font-size:11px; color:var(--text-main); margin-top:4px;">
+          Loading unfinished semester assignments...
+        </div>
+      </div>
+
+      <!-- iCloud Drive Inbox Controls -->
+      <div class="idea-card" style="margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:11px; color:var(--accent);">iCloud Drive Assignment Inbox (iPhone → Windows → Portolan)</strong>
+          <div style="display:flex; gap:4px;">
+            <button id="inbox-pick-folder-btn" class="btn btn-sm" type="button">Select Inbox Folder</button>
+            <button id="inbox-import-now-btn" class="btn btn-primary btn-sm" type="button">Import now</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:4px;">
+          <input
+            id="inbox-folder-input"
+            class="command-input"
+            type="text"
+            placeholder="Path to iCloud Drive\Portolan\Inbox..."
+            aria-label="iCloud Drive Inbox Folder Path"
+          />
+          <button id="inbox-set-folder-btn" class="btn btn-sm" type="button">Save Folder</button>
+        </div>
+        <div id="inbox-folder-status" style="font-size:10px; color:var(--text-muted);">
+          No iCloud Inbox folder configured yet.
+        </div>
+      </div>
+
+      <!-- Extracted Assignment Drafts Queue & Confirmation Panel -->
+      <div id="confirm-draft-panel" class="detail-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:12px; color:var(--warning);">Confirm Extracted Assignment Draft</strong>
+          <button id="confirm-draft-close-btn" class="btn btn-sm" type="button">Close</button>
+        </div>
+        <input type="hidden" id="confirm-draft-id" />
+        <div class="field-group">
+          <label for="confirm-title-input">Assignment Title</label>
+          <input id="confirm-title-input" type="text" />
+        </div>
+        <div class="field-group" style="display:flex; gap:6px;">
+          <div style="flex:1;">
+            <label for="confirm-subject-select">Confirm Semester Subject (7 Real Subjects)</label>
+            <select id="confirm-subject-select"></select>
+          </div>
+          <div style="width:140px;">
+            <label for="confirm-duedate-input">Confirmed Due Date</label>
+            <input id="confirm-duedate-input" type="text" placeholder="YYYY-MM-DD" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="confirm-instructions-textarea">Teacher Instructions (Preserved)</label>
+          <textarea id="confirm-instructions-textarea" rows="3"></textarea>
+        </div>
+        <div class="field-group" style="display:flex; gap:6px;">
+          <div style="flex:1;">
+            <label for="confirm-interval-input">Reminder Interval (min)</label>
+            <input id="confirm-interval-input" type="number" value="180" />
+          </div>
+          <div style="flex:1;">
+            <label for="confirm-quiet-start-input">Quiet Start</label>
+            <input id="confirm-quiet-start-input" type="text" value="22:00" />
+          </div>
+          <div style="flex:1;">
+            <label for="confirm-quiet-end-input">Quiet End</label>
+            <input id="confirm-quiet-end-input" type="text" value="07:00" />
+          </div>
+        </div>
+        <button id="confirm-assignment-submit-btn" class="btn btn-primary btn-sm" type="button">Confirm &amp; Activate Guardian</button>
+      </div>
+
+      <!-- Study Answers Drawer ("Prepare answer draft" + "Copy for ChatGPT/Claude" + Paste-Back) -->
+      <div id="study-answer-panel" class="detail-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:12px; color:var(--success);">Study Answers Workspace (Teacher Material Separated)</strong>
+          <button id="study-answer-close-btn" class="btn btn-sm" type="button">Close</button>
+        </div>
+        <input type="hidden" id="study-answer-assignment-id" />
+        <div class="field-group">
+          <label>Original Teacher Instructions (Strictly Separate from Drafted Answers)</label>
+          <div id="answer-teacher-verbatim" class="idea-original" style="margin:0;"></div>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <button id="answer-prepare-btn" class="btn btn-primary btn-sm" type="button">Prepare answer draft</button>
+          <button id="answer-copy-prompt-btn" class="btn btn-sm" type="button">Copy for ChatGPT/Claude</button>
+        </div>
+        <div class="field-group">
+          <label for="answer-external-prompt-textarea">Prompt for External AI (ChatGPT / Claude)</label>
+          <textarea id="answer-external-prompt-textarea" rows="3" readonly></textarea>
+        </div>
+        <div class="field-group">
+          <label for="answer-paste-textarea">Drafted / Pasted Study Answer (Saved Under Subject → Answers)</label>
+          <textarea id="answer-paste-textarea" rows="4" placeholder="Paste or write your study answer draft here... (Saving an answer never marks the assignment completed)"></textarea>
+        </div>
+        <button id="answer-save-btn" class="btn btn-primary btn-sm" type="button">Save Answer Draft</button>
+        <div id="study-answers-list" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- Extracted Drafts List -->
+      <div style="font-size:11px; font-weight:700; color:var(--warning); margin:6px 0 4px 0;">
+        Inbox Assignment Drafts Awaiting Confirmation (<span id="inbox-drafts-count">0</span>)
+      </div>
+      <div id="inbox-drafts-list"></div>
+
+      <!-- Active Study Guardian Assignments -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin:8px 0 4px 0;">
+        <span style="font-size:11px; font-weight:700; color:var(--accent);">Study Guardian Assignments</span>
+        <div class="quick-chips">
+          <button class="chip active" data-guardian-filter="ALL" type="button">All</button>
+          <button class="chip" data-guardian-filter="UNFINISHED" type="button">Unfinished</button>
+          <button class="chip" data-guardian-filter="DUE_WEEK" type="button">Due This Week</button>
+        </div>
+      </div>
+      <div id="study-assignments-list"></div>
+
+      <!-- 7 Real Semester Subjects Overview -->
+      <div style="font-size:11px; font-weight:700; color:var(--success); margin:10px 0 4px 0;">
+        7 Semester Subjects (Notes · Assignments · Answers · Resources · Revision Tasks)
+      </div>
+      <div id="semester-subjects-list"></div>
+    </div>
+
+    <!-- Panel 3: Offline Voice & Supervised Capabilities -->
+    <div id="panel-capabilities" class="tab-panel">
+      <div class="idea-card" id="stt-status-card">
+        <div class="idea-title" style="margin-bottom:4px;">Offline Speech-to-Text (Push-to-Talk)</div>
+        <div id="stt-status-summary" class="idea-summary" style="color:var(--text-muted);">Checking local STT setup...</div>
+      </div>
+
+      <div style="font-size:12px; font-weight:700; color:var(--accent); margin:10px 0 6px 0;">
+        Supervised Capability Registry
+      </div>
+      <div id="capabilities-list"></div>
+
+      <div style="font-size:12px; font-weight:700; color:var(--warning); margin:10px 0 6px 0;">
+        Supervised Improvement Proposals
+      </div>
+      <div id="proposals-list"></div>
+    </div>
+  </main>
+
+  <script type="module" src="./companion.js"></script>
+</body>
+</html>

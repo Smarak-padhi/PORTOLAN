@@ -1,0 +1,33 @@
+{
+  "name": "portolan",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Portolan — A map for navigating what you know",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:core": "vitest run packages/core",
+    "test:desktop": "vitest run apps/desktop",
+    "test:academic": "vitest run apps/desktop/src/analyzer apps/desktop/src/ingestion apps/desktop/src/library apps/desktop/src/tutor",
+    "test:watch": "vitest",
+    "start": "npm run start --workspace=@portolan/desktop",
+    "package:windows": "node scripts/package-windows.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "electron": "^44.5.1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.3",
+    "vitest": "^5.0.1"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}

@@ -1,0 +1,3460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self';">
+  <title>Portolan — Personal Academic & Knowledge Environment</title>
+  <link rel="stylesheet" href="assets/katex.min.css">
+  <style>
+    /* ─── Telemetry Codex Typography: Newsreader, Plus Jakarta Sans, JetBrains Mono ────────────────── */
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('assets/fonts/Newsreader-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('assets/fonts/Newsreader-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('assets/fonts/Newsreader-700.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('assets/fonts/Newsreader-400-italic.woff2') format('woff2');
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('assets/fonts/PlusJakartaSans-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('assets/fonts/PlusJakartaSans-500.woff2') format('woff2');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('assets/fonts/PlusJakartaSans-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('assets/fonts/PlusJakartaSans-700.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('assets/fonts/JetBrainsMono-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('assets/fonts/JetBrainsMono-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('assets/fonts/JetBrainsMono-700.woff2') format('woff2');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* ─── Variable Fonts: Geist and Geist Mono Fallbacks ────────────────── */
+    @font-face {
+      font-family: 'Geist';
+      src: url('assets/fonts/Geist-Variable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: 'Geist Mono';
+      src: url('assets/fonts/GeistMono-Variable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* ─── Telemetry Codex Literary Reading Typography ─── */
+    .folio-reading-content,
+    .journal-entry-body {
+      font-family: 'Newsreader', Georgia, 'Iowan Old Style', serif;
+      font-size: 15.5px;
+      line-height: 1.75;
+      letter-spacing: -0.003em;
+      max-width: 68ch;
+      margin: 0 auto;
+      color: inherit;
+    }
+
+    .folio-reading-content h1,
+    .journal-entry-body h1 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      margin: 28px 0 16px 0;
+      color: inherit;
+    }
+
+    .folio-reading-content h2,
+    .journal-entry-body h2 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      margin: 24px 0 12px 0;
+      color: inherit;
+    }
+
+    .folio-reading-content h3,
+    .journal-entry-body h3 {
+      font-family: 'Plus Jakarta Sans', 'Geist', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: -0.005em;
+      margin: 20px 0 8px 0;
+      color: inherit;
+    }
+
+    .folio-reading-content p,
+    .journal-entry-body p {
+      margin: 0 0 16px 0;
+      color: inherit;
+    }
+
+    .folio-reading-content p:last-child,
+    .journal-entry-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .folio-reading-content code,
+    .journal-entry-body code {
+      font-family: 'JetBrains Mono', 'Geist Mono', ui-monospace, Consolas, monospace;
+      font-size: 13px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background-color: rgba(212, 163, 115, 0.08);
+      border: 1px solid rgba(212, 163, 115, 0.15);
+      color: inherit;
+    }
+
+    .folio-reading-content pre,
+    .journal-entry-body pre {
+      font-family: 'JetBrains Mono', 'Geist Mono', ui-monospace, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      padding: 14px 16px;
+      border-radius: 6px;
+      overflow-x: auto;
+      margin: 16px 0;
+      background-color: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .folio-reading-content blockquote,
+    .journal-entry-body blockquote {
+      margin: 18px 0;
+      padding: 8px 18px;
+      border-left: 3px solid #D4A373;
+      background-color: rgba(212, 163, 115, 0.06);
+      border-radius: 0 6px 6px 0;
+      font-style: italic;
+    }
+
+    .folio-reading-content ul,
+    .folio-reading-content ol,
+    .journal-entry-body ul,
+    .journal-entry-body ol {
+      margin: 0 0 16px 0;
+      padding-left: 24px;
+    }
+
+    .folio-reading-content li,
+    .journal-entry-body li {
+      margin-bottom: 6px;
+    }
+
+    .katex-display-math {
+      margin: 20px 0 !important;
+      text-align: center;
+      overflow-x: auto;
+      padding: 8px 0;
+    }
+
+    .katex-inline-math {
+      padding: 0 2px;
+      font-size: 1.02em;
+    }
+
+    /* ─── Warm Graphite Design Tokens (Dark Theme) ────────────────────────── */
+    :root {
+      --bg-app: #121518;
+      --bg-surface: #1C2025;
+      --bg-surface-hover: #262B31;
+      --bg-surface-subtle: #16191D;
+      --border: #2E3339;
+      --border-subtle: #24282D;
+      --border-focus: #4A89C8;
+      --text-primary: #F0EEE8;
+      --text-secondary: #9FA4A8;
+      --text-tertiary: #686E74;
+      --accent-sage: #8EA89D;
+      --accent-sage-hover: #A1BAAF;
+      --accent-sage-subtle: rgba(142, 168, 157, 0.12);
+      --accent-sage-text: #121518;
+      --accent-blue: #4A89C8;
+      --accent-blue-hover: #5D9BD8;
+      --accent-blue-subtle: rgba(74, 137, 200, 0.14);
+      --success: #7DA684;
+      --warning: #C79D5E;
+      --danger: #C96B61;
+      --badge-ready: #7DA684;
+      --badge-waiting: #C79D5E;
+      --badge-offline: #C96B61;
+      --font-stack: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
+    }
+
+    /* ─── Reimagined Warm Architectural Light Mode ─────────────────────────── */
+    body.light-theme, [data-theme="light"] {
+      --bg-app: #F5F4F0;
+      --bg-surface: #FCFBF9;
+      --bg-surface-hover: #EFECE4;
+      --bg-surface-subtle: #F6F5F0;
+      --border: #E2DFD8;
+      --border-subtle: #EBE8E1;
+      --border-focus: #1D548F;
+      --text-primary: #1C2024;
+      --text-secondary: #60666D;
+      --text-tertiary: #8E959E;
+      --accent-sage: #3C6E52;
+      --accent-sage-hover: #2F5942;
+      --accent-sage-subtle: rgba(60, 110, 82, 0.12);
+      --accent-sage-text: #FFFFFF;
+      --accent-blue: #1D548F;
+      --accent-blue-hover: #164373;
+      --accent-blue-subtle: rgba(29, 84, 143, 0.10);
+      --success: #2D6A4F;
+      --warning: #9C6A1D;
+      --danger: #A83A32;
+      --badge-ready: #2D6A4F;
+      --badge-waiting: #9C6A1D;
+      --badge-offline: #A83A32;
+    }
+
+    /* ─── Global Reset & Typography ────────────────────────────────────────── */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-stack);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.55;
+      font-size: 14px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--border-hover);
+    }
+
+    @keyframes surfaceFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(3px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ─── Header Navigation ────────────────────────────────────────────────── */
+    header[role="banner"] {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      font-weight: 500;
+      font-family: var(--font-stack);
+    }
+    .badge-ready { background: rgba(143, 166, 147, 0.15); color: var(--badge-ready); border: 1px solid rgba(143, 166, 147, 0.3); }
+    .badge-offline { background: rgba(199, 115, 105, 0.15); color: var(--badge-offline); border: 1px solid rgba(199, 115, 105, 0.3); }
+    .badge-starting { background: rgba(194, 159, 108, 0.15); color: var(--badge-waiting); border: 1px solid rgba(194, 159, 108, 0.3); }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: var(--font-stack);
+      transition: color 0.14s ease, background-color 0.14s ease, transform 0.08s ease;
+    }
+    .nav-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+    .nav-btn:active {
+      transform: scale(0.98);
+    }
+    .nav-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+      transform: none;
+    }
+    .nav-btn.active {
+      color: var(--text-primary);
+      background: var(--accent-sage-subtle);
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-meta-text {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* ─── Buttons & Inputs ─────────────────────────────────────────────────── */
+    .btn {
+      background: var(--accent-sage);
+      color: var(--accent-sage-text);
+      border: 1px solid var(--accent-sage);
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-stack);
+      transition: background-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+                  color 0.14s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.08s ease,
+                  box-shadow 0.14s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+    .btn:hover {
+      background: var(--accent-sage-hover);
+      border-color: var(--accent-sage-hover);
+    }
+    .btn:active {
+      transform: scale(0.98);
+      box-shadow: none;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+      transform: none;
+      box-shadow: none;
+    }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      box-shadow: none;
+    }
+    .btn-secondary:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border-hover);
+    }
+    .btn-secondary:active {
+      transform: scale(0.98);
+    }
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+      transform: none;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      padding: 6px 12px;
+      box-shadow: none;
+    }
+    .btn-ghost:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+    .btn-ghost:active {
+      transform: scale(0.98);
+    }
+    .btn-ghost:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+      transform: none;
+    }
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+      border: 1px solid var(--danger);
+    }
+    .btn-danger:hover {
+      opacity: 0.92;
+    }
+    .btn-danger:active {
+      transform: scale(0.98);
+    }
+    .btn-danger:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+      transform: none;
+    }
+
+    input[type="text"], input[type="time"], input[type="date"], select, textarea {
+      background: var(--bg-surface-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: var(--font-stack);
+      transition: border-color 0.15s;
+    }
+    input[type="text"]:focus, select:focus, textarea:focus {
+      border-color: var(--border-focus);
+      outline: none;
+    }
+
+    kbd {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    /* ─── Developer Tools Sub-Navigation ───────────────────────────────────── */
+    #devtools-subnav {
+      background: var(--bg-surface-subtle);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      height: 42px;
+      flex-shrink: 0;
+    }
+    .subnav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: var(--font-stack);
+      transition: color 0.14s ease, background-color 0.14s ease, transform 0.08s ease;
+    }
+    .subnav-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-hover);
+    }
+    .subnav-btn:active {
+      transform: scale(0.98);
+    }
+    .subnav-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      pointer-events: none;
+      transform: none;
+    }
+    .subnav-btn.active {
+      color: var(--text-primary);
+      background: var(--bg-surface);
+      font-weight: 600;
+    }
+
+    /* ─── Main Content Container ───────────────────────────────────────────── */
+    main#cc-main {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .surface { display: none; }
+    .surface.active {
+      display: block;
+      animation: surfaceFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ─── Home Workspace Styles ────────────────────────────────────────────── */
+    .workspace-wrapper {
+      max-width: 1160px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 36px 32px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* ─── Editorial Workspace Hero Header ───────────────────────────────────── */
+    .workspace-hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 4px;
+    }
+
+    .workspace-greeting-title {
+      font-size: 30px;
+      font-weight: 500;
+      color: var(--text-primary);
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+
+    .workspace-greeting-subtitle {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: var(--font-stack);
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--badge-ready);
+    }
+
+    /* ─── Sleek Quick Capture Bar ───────────────────────────────────────────── */
+    .workspace-capture-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px 7px 16px;
+      box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.2);
+      transition: border-color 0.15s;
+    }
+    body.light-theme .workspace-capture-bar {
+      box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.05);
+    }
+    .workspace-capture-bar:focus-within {
+      border-color: var(--border-focus);
+    }
+
+    .capture-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .capture-icon {
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+
+    .workspace-capture-input {
+      flex: 1;
+      background: transparent !important;
+      border: none !important;
+      outline: none !important;
+      font-family: var(--font-stack);
+      font-size: 14.5px;
+      color: var(--text-primary);
+      padding: 4px 0;
+    }
+    .workspace-capture-input::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .capture-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .capture-btn {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: var(--font-stack);
+      padding: 6px 13px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .capture-btn:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+
+    .capture-btn-accent {
+      background: var(--accent-blue-subtle);
+      color: var(--accent-blue);
+      border-color: rgba(74, 137, 200, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    body.light-theme .capture-btn-accent {
+      border-color: rgba(29, 84, 143, 0.3);
+    }
+    .capture-btn-accent kbd {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+
+    /* ─── Asymmetric Layout: Primary Stream (1.65fr) & Secondary Rail (1fr) ── */
+    .workspace-layout {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workspace-layout {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+    }
+
+    .workspace-primary-stream {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .workspace-stream-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-editorial-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .section-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .section-editorial-title {
+      font-size: 16px;
+      font-weight: 550;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      font-family: var(--font-stack);
+    }
+
+    .section-count-chip {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      font-family: var(--font-stack);
+    }
+
+    .section-action-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      font-family: var(--font-stack);
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .section-action-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .task-stream-list, .notes-stream-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .empty-state-editorial {
+      padding: 24px 16px;
+      text-align: center;
+      font-size: 13.5px;
+      color: var(--text-tertiary);
+      background: var(--bg-surface-subtle);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+
+    /* ─── Secondary Rail Cards ─────────────────────────────────────────────── */
+    .workspace-secondary-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .rail-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      transition: border-color 0.15s;
+    }
+    .rail-card-subtle {
+      background: var(--bg-surface-subtle);
+    }
+
+    .rail-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .rail-card-title {
+      font-size: 14px;
+      font-weight: 550;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .rail-count-chip {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 9px;
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .rail-card-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .rail-code-path {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      color: var(--text-tertiary);
+      background: var(--bg-surface-subtle);
+      padding: 5px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+      word-break: break-all;
+    }
+
+    .rail-btn-action {
+      width: 100%;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: var(--font-stack);
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+    .rail-btn-action:hover {
+      background: var(--bg-surface-hover);
+    }
+
+    .rail-btn-outline {
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: var(--font-stack);
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .rail-btn-outline:hover {
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+
+    .rail-subtle-title {
+      font-size: 13.5px;
+      font-weight: 550;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .rail-subjects-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* ─── Editorial Sub-Views (Notes, Tasks, Subjects) ───────────────────────── */
+    .subview-editorial-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 20px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .subview-editorial-title {
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--text-primary);
+      letter-spacing: -0.025em;
+      margin-bottom: 4px;
+      line-height: 1.2;
+    }
+
+    .subview-editorial-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .subview-editorial-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .subview-search-input {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-family: var(--font-stack);
+      width: 240px;
+      transition: border-color 0.15s;
+    }
+    .subview-search-input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+    }
+
+    .btn-primary-action {
+      background: var(--text-primary);
+      color: var(--bg-app);
+      border: 1px solid transparent;
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      font-family: var(--font-stack);
+      transition: opacity 0.15s;
+    }
+    .btn-primary-action:hover {
+      opacity: 0.9;
+    }
+
+    .subjects-stream-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 14px;
+    }
+
+    .subject-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .subject-card:hover {
+      border-color: var(--border-hover);
+    }
+    .subject-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .subject-card-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-sage);
+      background: var(--accent-sage-subtle);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .subject-card-credits {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-stack);
+    }
+    .subject-card-title {
+      font-size: 15px;
+      font-weight: 550;
+      color: var(--text-primary);
+      margin: 0;
+      line-height: 1.35;
+    }
+    .subject-card-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .subject-stat-pill {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-subtle);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .subject-card.clickable {
+      cursor: pointer;
+    }
+    .subject-card.clickable:hover {
+      border-color: var(--accent-sage);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .subject-card-action-btn {
+      margin-top: auto;
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 4px;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      cursor: pointer;
+      font-family: var(--font-stack);
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .subject-card-action-btn:hover {
+      background: var(--accent-sage-subtle);
+      border-color: var(--accent-sage);
+      color: var(--accent-sage);
+    }
+
+    /* Tactile animated checkbox */
+    .tactile-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border: 1.5px solid var(--border);
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      background: var(--bg-surface);
+      margin-top: 2px;
+      flex-shrink: 0;
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.14s ease;
+    }
+    .tactile-checkbox:hover {
+      border-color: var(--accent-sage);
+      background: var(--bg-surface-hover);
+    }
+    .tactile-checkbox:focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--accent-sage-subtle);
+    }
+    .tactile-checkbox:active {
+      transform: scale(0.92);
+    }
+    .tactile-checkbox:checked {
+      background: var(--accent-sage);
+      border-color: var(--accent-sage);
+      animation: checkmarkPop 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .tactile-checkbox:checked::before {
+      content: "";
+      width: 8px;
+      height: 4px;
+      border-left: 1.8px solid #fff;
+      border-bottom: 1.8px solid #fff;
+      transform: rotate(-45deg) translate(0.5px, -0.5px);
+      animation: checkmarkDraw 0.14s ease-out;
+    }
+    @keyframes checkmarkPop {
+      0% { transform: scale(0.88); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    @keyframes checkmarkDraw {
+      from { opacity: 0; transform: rotate(-45deg) scale(0.7) translate(0.5px, -0.5px); }
+      to { opacity: 1; transform: rotate(-45deg) scale(1) translate(0.5px, -0.5px); }
+    }
+
+    /* Compact Enrolled Subjects sidebar */
+    .rail-compact-subjects {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .rail-compact-chip {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .rail-compact-chip:hover {
+      background: var(--accent-sage-subtle);
+      color: var(--accent-sage);
+      border-color: var(--accent-sage);
+    }
+    .rail-compact-chip.has-activity {
+      border-color: rgba(125, 166, 132, 0.4);
+      background: rgba(125, 166, 132, 0.08);
+      color: var(--accent-sage);
+      font-weight: 550;
+    }
+
+    /* Subjects Groups & Detail View */
+    .subjects-group-header {
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .subjects-group-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+    .subjects-group-desc {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .subject-detail-top-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .subject-detail-hero {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 22px;
+      margin-bottom: 16px;
+    }
+    .subject-detail-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .subject-detail-title {
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .subject-detail-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0;
+      line-height: 1.45;
+    }
+    .subject-detail-tabs-row {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0;
+      margin-bottom: 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .subject-detail-tabs-row::-webkit-scrollbar {
+      display: none;
+    }
+    .subject-nav-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: var(--font-stack);
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .subject-nav-tab:hover {
+      color: var(--text-primary);
+    }
+    .subject-nav-tab.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--accent-sage);
+      font-weight: 600;
+    }
+    .subject-detail-panel-content {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 220px;
+    }
+    .subject-stat-pill.active {
+      color: var(--accent-sage);
+      background: var(--accent-sage-subtle);
+      border-color: rgba(125, 166, 132, 0.4);
+    }
+    .subject-stat-pill.subtle {
+      color: var(--text-tertiary);
+      border: 1px dashed var(--border-subtle);
+      background: transparent;
+    }
+    .subject-entry-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s;
+    }
+    .subject-entry-card:hover {
+      border-color: var(--border-hover);
+    }
+    .subject-entry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .subject-entry-title {
+      font-size: 14px;
+      font-weight: 550;
+      color: var(--text-primary);
+      margin: 0;
+    }
+    .subject-entry-content {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .subject-entry-meta {
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Quick capture subject selector */
+    .capture-subject-select {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: var(--font-stack);
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .capture-subject-select:focus {
+      border-color: var(--accent-sage);
+    }
+
+    /* ─── Generic Cards (for full sub-views) ─────────────────────────────────── */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+    }
+    .card:last-child {
+      margin-bottom: 0;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-count-badge {
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 12px;
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    /* Tasks list */
+    .task-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      margin-bottom: 8px;
+      transition: background-color 0.14s ease, opacity 0.2s ease, border-color 0.14s ease;
+    }
+    .task-item:hover {
+      background: var(--bg-surface-hover);
+    }
+    .task-item.completed {
+      opacity: 0.55;
+    }
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: var(--text-tertiary);
+      transition: color 0.18s ease;
+    }
+    .task-checkbox {
+      margin-top: 3px;
+      cursor: pointer;
+      accent-color: var(--accent-sage);
+      width: 16px;
+      height: 16px;
+    }
+    .task-content {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .task-text {
+      font-size: 13.5px;
+      color: var(--text-primary);
+    }
+    .task-tag {
+      font-size: 11px;
+      color: var(--accent-sage);
+      background: var(--accent-sage-subtle);
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    /* Notes list */
+    .note-item {
+      padding: 12px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+    .note-item:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border);
+    }
+    .note-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .note-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .note-date {
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+    .note-preview {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Subjects grid */
+    .subjects-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .subject-pill {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+    }
+    .subject-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .subject-code {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .subject-name {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .subject-credits {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* Empty state */
+    .empty-state {
+      padding: 24px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* ─── Developer Surfaces & Diagnostics ─────────────────────────────────── */
+    .dev-surface-content {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 32px;
+      width: 100%;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .metric-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .metric-value {
+      font-size: 22px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    td { font-family: var(--font-mono); font-size: 12px; }
+
+    pre.untrusted-data {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent-sage);
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .timeline {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .timeline-item {
+      padding: 8px 12px;
+      border-left: 2px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .invariant-banner {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+
+    /* ─── Onboarding Modal Dialog ─────────────────────────────────────────── */
+    dialog#onboarding-dialog {
+      max-width: 680px;
+      width: 92%;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      padding: 32px;
+      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.7);
+      margin: auto;
+      position: relative;
+      overflow: hidden;
+      transition: max-width 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background-color 0.2s ease;
+    }
+    dialog#onboarding-dialog.is-welcome {
+      max-width: 960px;
+      padding: 40px 44px;
+      background-color: var(--bg-surface);
+      background-image: none;
+      border-color: var(--border);
+      box-shadow: 0 32px 80px -16px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+    body.light-theme dialog#onboarding-dialog.is-welcome {
+      background-color: var(--bg-surface);
+      background-image: none;
+      border-color: var(--border);
+      box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    dialog::backdrop {
+      background: rgba(10, 13, 16, 0.8);
+      backdrop-filter: blur(8px);
+    }
+    body.light-theme dialog::backdrop {
+      background: rgba(40, 44, 50, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    /* ─── Composed Welcome Screen (2-Column) ──────────────────────────────── */
+    .welcome-composed {
+      display: grid;
+      grid-template-columns: 1.18fr 0.92fr;
+      gap: 36px;
+      align-items: center;
+      position: relative;
+    }
+    @media (max-width: 820px) {
+      .welcome-composed {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .welcome-right-col {
+        display: none;
+      }
+      dialog#onboarding-dialog.is-welcome {
+        max-width: 94%;
+        padding: 28px 24px;
+      }
+    }
+
+    .welcome-left-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      z-index: 1;
+    }
+
+    .welcome-brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+      text-transform: uppercase;
+    }
+    .welcome-badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+    }
+
+    .welcome-hero-title {
+      font-family: var(--font-stack);
+      font-size: 34px;
+      font-weight: 550;
+      line-height: 1.18;
+      letter-spacing: -0.035em;
+      color: var(--text-primary);
+      margin-bottom: 14px;
+    }
+    @media (min-width: 1100px) {
+      .welcome-hero-title {
+        font-size: 38px;
+      }
+    }
+
+    .welcome-hero-desc {
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin-bottom: 28px;
+      max-width: 440px;
+    }
+
+    .welcome-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .btn-primary-hero {
+      background: var(--text-primary);
+      color: var(--bg-app);
+      font-weight: 550;
+      font-size: 14px;
+      padding: 10px 22px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.15s;
+      font-family: var(--font-stack);
+    }
+    .btn-primary-hero:hover {
+      opacity: 0.92;
+    }
+
+    .btn-secondary-hero {
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 13.5px;
+      padding: 10px 18px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+      font-family: var(--font-stack);
+    }
+    .btn-secondary-hero:hover {
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+
+    .welcome-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    .welcome-meta-sep {
+      opacity: 0.4;
+    }
+
+    .welcome-right-col {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .welcome-art-frame {
+      position: relative;
+      width: 100%;
+      height: 380px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #040608;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.7), 0 16px 36px -12px rgba(0, 0, 0, 0.5);
+    }
+    body.light-theme .welcome-art-frame {
+      border: 1px solid var(--border);
+      background: #0A1017;
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.18);
+    }
+
+    #welcome-art-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .ob-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .ob-progress-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 24px;
+    }
+    .ob-dot {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      transition: background-color 0.2s;
+    }
+
+    .ob-persona-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .ob-persona-card {
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+      background: var(--bg-surface-subtle);
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .ob-persona-card:hover {
+      border-color: var(--border-hover);
+      background: var(--bg-surface-hover);
+    }
+    .ob-persona-card.selected {
+      border: 1.5px solid var(--accent-sage);
+      background: var(--accent-sage-subtle);
+    }
+
+    .ob-details {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      background: var(--bg-surface-subtle);
+      margin-bottom: 16px;
+    }
+    .ob-details summary {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .ob-feature-card {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+
+    .ob-actions-footer {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Live status announcer */
+    .sr-live {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+
+    /* Living HQ spatial outline */
+    #living-hq { flex: 1; overflow: auto; padding: 16px 24px; }
+    #living-hq[hidden], #cc-nav[hidden], #cc-main[hidden] { display: none; }
+    .world-heading { font-size: 16px; margin-bottom: 12px; color: var(--text-primary); font-weight: 600; }
+    .world-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+    .world-layout { display: grid; grid-template-columns: minmax(320px, 1.4fr) minmax(300px, 1fr); gap: 16px; min-height: 420px; }
+    #world-canvas-host { background: var(--bg-app); border: 1px solid var(--border); border-radius: 8px; min-height: 420px; height: 60vh; position: relative; }
+    #world-canvas-host[hidden] { display: none; }
+    .world-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    #world-outline { max-height: 40vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--bg-surface); }
+    .world-outline-btn { width: 100%; text-align: left; background: transparent; color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; margin-bottom: 4px; font-family: var(--font-mono); font-size: 12px; cursor: pointer; }
+    .world-outline-btn[aria-pressed="true"] { border-color: var(--accent-sage); background: var(--accent-sage-subtle); }
+    #world-inspector { border: 1px solid var(--accent-sage); border-radius: 8px; padding: 14px; background: var(--bg-surface-subtle); font-size: 13px; max-height: 40vh; overflow: auto; }
+    #world-inspector[hidden] { display: none; }
+    .world-inspector-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-family: var(--font-mono); font-size: 12px; margin-bottom: 10px; }
+    .world-inspector-dl dt { color: var(--text-secondary); }
+    .world-inspector-dl dd { margin: 0; word-break: break-all; }
+
+    /* ─── Notes & Knowledge Hub Master-Detail Workspace ────────────────────── */
+    #surface-notes.surface.active {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .notes-workspace-shell {
+      display: grid;
+      grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      background: var(--bg-app);
+    }
+
+    @media (max-width: 860px) {
+      .notes-workspace-shell {
+        grid-template-columns: 1fr;
+      }
+      .notes-master-pane.hide-on-mobile {
+        display: none !important;
+      }
+      .notes-detail-pane.hide-on-mobile {
+        display: none !important;
+      }
+    }
+
+    /* Master Pane (Sidebar) */
+    .notes-master-pane {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      border-right: 1px solid var(--border);
+      background: var(--bg-surface-subtle);
+    }
+
+    .notes-master-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--bg-surface);
+    }
+
+    .notes-master-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .notes-master-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .notes-search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .notes-search-box input {
+      width: 100%;
+      padding-left: 32px;
+      padding-right: 12px;
+      font-size: 13px;
+      border-radius: 6px;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .notes-search-box svg {
+      position: absolute;
+      left: 10px;
+      color: var(--text-tertiary);
+      pointer-events: none;
+    }
+
+    .notes-filter-chips {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding-bottom: 2px;
+      flex-wrap: nowrap;
+    }
+
+    .notes-filter-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .notes-chip {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .notes-chip:hover {
+      background: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    .notes-chip.active {
+      background: var(--accent-sage-subtle);
+      color: var(--accent-sage);
+      border-color: var(--accent-sage);
+      font-weight: 600;
+    }
+
+    .notes-master-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .note-card-item {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: background-color 0.15s, border-color 0.15s;
+      user-select: none;
+    }
+
+    .note-card-item:hover {
+      background: var(--bg-surface-hover);
+      border-color: var(--border);
+    }
+
+    .note-card-item.selected {
+      background: var(--accent-sage-subtle);
+      border-color: var(--accent-sage);
+      box-shadow: 0 0 0 1px var(--accent-sage);
+    }
+
+    .note-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .note-card-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+      word-break: break-word;
+    }
+
+    .note-card-time {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .note-card-snippet {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .note-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .note-collection-badge {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .note-subject-badge {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--accent-blue-subtle);
+      color: var(--accent-blue);
+      border: 1px solid rgba(74, 137, 200, 0.25);
+    }
+
+    .notes-master-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-surface);
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Detail / Editor Pane */
+    .notes-detail-pane {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      background: var(--bg-surface);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .notes-empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      padding: 32px;
+      color: var(--text-secondary);
+      text-align: center;
+      gap: 16px;
+    }
+
+    .notes-empty-state-icon {
+      width: 48px;
+      height: 48px;
+      color: var(--text-tertiary);
+      opacity: 0.6;
+    }
+
+    .notes-editor-header {
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+      background: var(--bg-surface);
+    }
+
+    .notes-editor-title-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .notes-title-input {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      padding: 6px 10px !important;
+      width: 100%;
+      color: var(--text-primary);
+      border-radius: 6px;
+      font-family: inherit;
+    }
+
+    .notes-title-input:hover {
+      border-color: var(--border-subtle) !important;
+      background: var(--bg-surface-subtle) !important;
+    }
+
+    .notes-title-input:focus {
+      border-color: var(--border-focus) !important;
+      background: var(--bg-surface-subtle) !important;
+    }
+
+    .notes-dirty-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .notes-dirty-indicator.dirty {
+      background: rgba(199, 157, 94, 0.15);
+      color: var(--warning);
+      border: 1px solid rgba(199, 157, 94, 0.3);
+    }
+
+    .notes-dirty-indicator.clean {
+      background: rgba(125, 166, 132, 0.12);
+      color: var(--success);
+      border: 1px solid rgba(125, 166, 132, 0.25);
+    }
+
+    .notes-editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Metadata Bar */
+    .notes-metadata-bar {
+      padding: 8px 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .notes-meta-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .notes-meta-label {
+      color: var(--text-tertiary);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 500;
+    }
+
+    .notes-meta-field select,
+    .notes-meta-field input {
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      transition: border-color 0.15s;
+    }
+
+    .notes-meta-field select:focus,
+    .notes-meta-field input:focus {
+      border-color: var(--accent-sage);
+      outline: none;
+    }
+
+    .notes-tabs-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 24px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      flex-shrink: 0;
+    }
+
+    .notes-view-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .notes-tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 6px 14px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-family: var(--font-stack);
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .notes-tab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .notes-tab-btn.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--accent-sage);
+      font-weight: 600;
+    }
+
+    /* Editor and Preview Area */
+    .notes-body-container {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .notes-textarea-editor {
+      width: 100%;
+      height: 100%;
+      padding: 20px 28px;
+      border: none !important;
+      outline: none !important;
+      resize: none;
+      background: var(--bg-surface) !important;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      line-height: 1.65;
+      tab-size: 2;
+      overflow-y: auto;
+      overflow-x: hidden;
+      word-wrap: break-word;
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    .notes-markdown-preview {
+      width: 100%;
+      height: 100%;
+      padding: 24px 32px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      color: var(--text-primary);
+      line-height: 1.7;
+      font-size: 14.5px;
+      background: var(--bg-surface);
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    .notes-markdown-preview > * {
+      max-width: 780px;
+    }
+
+    .notes-markdown-preview h1 { font-size: 22px; font-weight: 600; margin-bottom: 14px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 6px; }
+    .notes-markdown-preview h2 { font-size: 18px; font-weight: 600; margin-top: 18px; margin-bottom: 10px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 4px; }
+    .notes-markdown-preview h3 { font-size: 15px; font-weight: 600; margin-top: 14px; margin-bottom: 8px; }
+    .notes-markdown-preview p { margin-bottom: 12px; }
+    .notes-markdown-preview ul, .notes-markdown-preview ol { margin-left: 24px; margin-bottom: 12px; }
+    .notes-markdown-preview li { margin-bottom: 4px; }
+    .notes-markdown-preview code { font-family: var(--font-mono); font-size: 12.5px; background: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); padding: 2px 5px; border-radius: 4px; color: var(--accent-sage); word-break: break-word; }
+    .notes-markdown-preview pre {
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      max-width: 780px;
+      box-sizing: border-box;
+      scrollbar-width: thin;
+    }
+    .notes-markdown-preview pre code { background: transparent; border: none; padding: 0; color: inherit; white-space: pre; word-break: normal; }
+    .notes-markdown-preview blockquote { border-left: 3px solid var(--accent-sage); padding-left: 12px; margin-left: 0; margin-bottom: 12px; color: var(--text-secondary); }
+    .notes-markdown-preview hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+    /* Footer status */
+    .notes-editor-footer {
+      padding: 8px 24px;
+      border-top: 1px solid var(--border-subtle);
+      background: var(--bg-surface-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="legacy-template-fixtures" style="display: none;" aria-hidden="true">
+  <!-- Accessible live status announcement -->
+  <div id="status-announcer" class="sr-live" aria-live="polite"></div>
+
+  <!-- Header Landmark -->
+  <header role="banner">
+    <div class="brand">
+      <h1 class="brand-title">PORTOLAN</h1>
+      <span id="kernel-status-badge" class="badge badge-starting" role="status">Starting</span>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" role="navigation" aria-label="Main Navigation">
+      <button class="nav-btn active" data-surface="surface-workspace" role="tab" aria-selected="true" id="tab-workspace">Workspace</button>
+      <button class="nav-btn" data-surface="surface-notes" role="tab" aria-selected="false" id="tab-notes">Notes & Ideas</button>
+      <button class="nav-btn" data-surface="surface-tasks" role="tab" aria-selected="false" id="tab-tasks">Tasks</button>
+      <button class="nav-btn" data-surface="surface-subjects" role="tab" aria-selected="false" id="tab-subjects">Subjects</button>
+      <button class="nav-btn" data-surface="surface-settings" role="tab" aria-selected="false" id="tab-settings">Settings</button>
+      <button class="nav-btn" data-surface="surface-devtools" role="tab" aria-selected="false" id="tab-devtools">Developer Tools</button>
+    </nav>
+
+    <div class="header-actions">
+      <span id="protocol-version-text" class="header-meta-text" style="display:none;">d1.0</span>
+      <span id="pids-text" class="header-meta-text" style="display:none;">Main: - / Kernel: -</span>
+      <button id="btn-toggle-companion" class="btn btn-secondary" aria-label="Summon Floating Companion (Alt+Space)">Companion <kbd>Alt+Space</kbd></button>
+      <button id="btn-refresh-all" class="btn btn-ghost" aria-label="Refresh Projections">Refresh</button>
+      <button id="btn-header-theme" class="btn btn-ghost" aria-label="Toggle Theme">Theme</button>
+      <button id="btn-header-onboarding" class="btn btn-ghost" aria-label="First-Run Setup">Setup</button>
+      <div role="group" aria-label="Switch 3D View" style="display:none;">
+        <button id="btn-view-command" class="btn btn-secondary" aria-pressed="true">Command</button>
+        <button id="btn-view-world" class="btn btn-secondary" aria-pressed="false">3D</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Developer Tools Sub-Navigation (Visible only when tab-devtools is active) -->
+  <nav id="devtools-subnav" style="display: none;" role="navigation" aria-label="Developer Tools Sub-Surfaces">
+    <button class="subnav-btn active" data-surface="surface-overview" id="tab-overview">Overview</button>
+    <button class="subnav-btn" data-surface="surface-work" id="tab-work">Work Hierarchy</button>
+    <button class="subnav-btn" data-surface="surface-execution" id="tab-execution">Execution</button>
+    <button class="subnav-btn" data-surface="surface-verification" id="tab-verification">Verification</button>
+    <button class="subnav-btn" data-surface="surface-approvals" id="tab-approvals">Approvals (<span id="approvals-badge-count">0</span>)</button>
+    <button class="subnav-btn" data-surface="surface-system" id="tab-system">System & Doctor</button>
+  </nav>
+
+  <!-- Main Content Landmark -->
+  <main id="cc-main" role="main">
+
+    <!-- SURFACE 0: HOME WORKSPACE (Default Active View) -->
+    <section id="surface-workspace" class="surface active" role="tabpanel" aria-labelledby="tab-workspace">
+      <div class="workspace-wrapper">
+
+        <!-- Editorial Greeting Header -->
+        <div class="workspace-hero">
+          <div>
+            <h1 id="workspace-greeting" class="workspace-greeting-title">Good afternoon</h1>
+            <p id="workspace-greeting-subtitle" class="workspace-greeting-subtitle">Loading daily overview...</p>
+          </div>
+          <div>
+            <span id="workspace-status-pill" class="status-pill">
+              <span id="workspace-status-dot" class="status-dot"></span>
+              <span id="workspace-status-text">Local Engine Ready</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Sleek Quick Capture Bar -->
+        <div class="workspace-capture-bar">
+          <div class="capture-input-wrap">
+            <svg class="capture-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <input type="text" id="workspace-quick-input" class="workspace-capture-input" placeholder="Capture note, task, or #subject... (Press Enter)" aria-label="Quick capture" />
+          </div>
+          <div class="capture-actions">
+            <select id="workspace-quick-subject" class="capture-subject-select" title="Link to subject (optional)">
+              <option value="">No subject</option>
+            </select>
+            <button id="workspace-btn-quick-note" class="capture-btn">+ Note</button>
+            <button id="workspace-btn-quick-task" class="capture-btn">+ Task</button>
+            <button id="workspace-btn-companion" class="capture-btn capture-btn-accent">
+              <span>Companion</span>
+              <kbd>Alt+Space</kbd>
+            </button>
+          </div>
+        </div>
+        <div id="workspace-capture-feedback" style="display: none; font-size: 12px; color: var(--accent-sage); margin-top: -10px; margin-bottom: 12px; padding-left: 4px;"></div>
+
+        <!-- Asymmetric Content Architecture -->
+        <div class="workspace-layout">
+          <!-- Primary Stream: Priorities, Tasks & Thoughts (1.65fr) -->
+          <div class="workspace-primary-stream">
+
+            <!-- Priorities & Tasks Section -->
+            <section class="workspace-stream-section">
+              <div class="section-editorial-header">
+                <div class="section-title-wrap">
+                  <h2 class="section-editorial-title">Upcoming Tasks & Revisions</h2>
+                  <span id="workspace-tasks-count" class="section-count-chip">0</span>
+                </div>
+                <button id="workspace-btn-add-task-modal" class="section-action-btn">+ Add Task</button>
+              </div>
+              <div id="workspace-tasks-list" class="task-stream-list">
+                <div class="empty-state-editorial">No pending tasks. You are all caught up!</div>
+              </div>
+            </section>
+
+            <!-- Recent Thoughts & Notes Section -->
+            <section class="workspace-stream-section">
+              <div class="section-editorial-header">
+                <div class="section-title-wrap">
+                  <h2 class="section-editorial-title">Recent Notes & Ideas</h2>
+                  <span id="workspace-notes-count" class="section-count-chip">0</span>
+                </div>
+                <button id="workspace-btn-add-note-modal" class="section-action-btn">+ New Note</button>
+              </div>
+              <div id="workspace-notes-list" class="notes-stream-list">
+                <div class="empty-state-editorial">No recent notes. Use the capture bar above to write one.</div>
+              </div>
+            </section>
+
+          </div>
+
+          <!-- Secondary Rail: Curricula, Sync & Companion (1fr) -->
+          <aside class="workspace-secondary-rail">
+
+            <!-- Compact Enrolled Subjects Summary -->
+            <div class="rail-card">
+              <div class="rail-card-header">
+                <h3 class="rail-card-title">Enrolled Subjects</h3>
+                <span id="workspace-subjects-count" class="rail-count-chip">10</span>
+              </div>
+              <div style="font-size: 12.5px; color: var(--text-secondary); margin-bottom: 10px;">
+                <strong>7</strong> Semester 3 courses · <strong>3</strong> Foundational
+              </div>
+              <div id="workspace-subjects-compact-list" class="rail-compact-subjects">
+                <div class="empty-state-editorial" style="padding: 6px; font-size: 12px;">Loading subjects...</div>
+              </div>
+              <button id="workspace-btn-view-all-subjects" class="rail-btn-action" style="margin-top: 6px;">
+                View All Subjects (10) →
+              </button>
+            </div>
+
+            <!-- Phone & Inbox Sync -->
+            <div class="rail-card">
+              <div class="rail-card-header">
+                <h3 class="rail-card-title">Phone Inbox</h3>
+                <span id="workspace-inbox-status-pill" class="badge badge-waiting">Not Configured</span>
+              </div>
+              <p class="rail-card-desc" id="workspace-inbox-desc">
+                Select an iCloud Drive or local folder to automatically ingest homework assignments and notes from your phone.
+              </p>
+              <div class="rail-code-path" id="workspace-inbox-path">
+                No folder selected
+              </div>
+              <button id="workspace-btn-check-inbox" class="rail-btn-action">Configure Inbox Folder</button>
+            </div>
+
+            <!-- Desktop Companion -->
+            <div class="rail-card rail-card-subtle">
+              <h4 class="rail-subtle-title">Floating Companion</h4>
+              <p class="rail-card-desc">
+                Summon your companion anywhere on Windows with <kbd>Alt+Space</kbd>. Dictate notes or issue system commands offline.
+              </p>
+              <button id="workspace-btn-summon-assistant" class="rail-btn-outline">Open Companion Window</button>
+            </div>
+
+          </aside>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- SURFACE 0B: FULL NOTES VIEW (MASTER-DETAIL WORKSPACE) -->
+    <section id="surface-notes" class="surface" role="tabpanel" aria-labelledby="tab-notes">
+      <div class="notes-workspace-shell">
+        <!-- Master Column: Searchable, Filterable Note List -->
+        <aside class="notes-master-pane" id="notes-master-pane">
+          <div class="notes-master-header">
+            <div class="notes-master-title-row">
+              <span class="notes-master-title">Knowledge Hub</span>
+              <span id="notes-master-count" class="badge" style="background: var(--bg-surface-subtle); color: var(--text-secondary); border: 1px solid var(--border);">0 notes</span>
+            </div>
+            <div class="notes-search-box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="notes-search-input" placeholder="Search notes and tags..." aria-label="Search notes" />
+            </div>
+            <div class="notes-filter-chips">
+              <button class="notes-chip active" data-filter="ALL">All</button>
+              <button class="notes-chip" data-filter="IDEA">Ideas</button>
+              <button class="notes-chip" data-filter="STUDY_NOTE">Study Notes</button>
+              <button class="notes-chip" data-filter="PROJECT">Projects</button>
+              <button class="notes-chip" data-filter="PLAN_TASK">Tasks</button>
+            </div>
+          </div>
+
+          <div id="notes-master-list" class="notes-master-list" role="listbox" aria-label="Notes list">
+            <div class="empty-state-editorial">Loading notes...</div>
+          </div>
+
+          <div class="notes-master-footer">
+            <button id="notes-btn-create" class="btn" style="flex: 1;">+ New Note</button>
+            <button id="notes-btn-import" class="btn btn-secondary" title="Import Markdown">Import</button>
+            <button id="notes-btn-export" class="btn btn-secondary" title="Export Markdown">Export</button>
+          </div>
+        </aside>
+
+        <!-- Detail Column: Note Editor and Markdown Viewer -->
+        <main class="notes-detail-pane" id="notes-detail-pane">
+          <!-- Empty State (Shown when no note is selected) -->
+          <div id="notes-empty-state" class="notes-empty-state">
+            <svg class="notes-empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <polyline points="10 9 9 9 8 9"></polyline>
+            </svg>
+            <div>
+              <div style="font-weight: 550; font-size: 15px; color: var(--text-primary); margin-bottom: 4px;">Select a note or create one</div>
+              <div style="font-size: 13px; color: var(--text-secondary); max-width: 340px;">Choose a note from the left to read and edit its SQLite-persisted Markdown content.</div>
+            </div>
+            <button id="notes-empty-create-btn" class="btn">+ Create New Note</button>
+          </div>
+
+          <!-- Active Note Editor (Hidden until note is selected/new) -->
+          <div id="notes-editor-wrapper" style="display: none; height: 100%; flex-direction: column; min-height: 0;">
+            <!-- Editor Top Action Bar -->
+            <div class="notes-editor-header">
+              <div class="notes-editor-title-container">
+                <input type="text" id="notes-input-title" class="notes-title-input" placeholder="Untitled Note" aria-label="Note title" />
+                <span id="notes-dirty-indicator" class="notes-dirty-indicator clean">Saved</span>
+              </div>
+              <div class="notes-editor-actions">
+                <button id="notes-btn-cancel" class="btn btn-ghost" title="Revert unsaved changes" style="display: none;">Cancel</button>
+                <button id="notes-btn-save" class="btn" title="Save changes to SQLite">Save</button>
+                <button id="notes-btn-delete" class="btn btn-secondary" title="Delete note" style="color: var(--danger); border-color: rgba(201, 107, 97, 0.4);">Delete</button>
+              </div>
+            </div>
+
+            <!-- Metadata Row -->
+            <div class="notes-metadata-bar">
+              <div class="notes-meta-field">
+                <span class="notes-meta-label">Collection</span>
+                <select id="notes-select-collection">
+                  <option value="IDEA">Idea</option>
+                  <option value="STUDY_NOTE">Study Note</option>
+                  <option value="PROJECT">Project</option>
+                  <option value="PLAN_TASK">Plan Task</option>
+                </select>
+              </div>
+              <div class="notes-meta-field">
+                <span class="notes-meta-label">Subject</span>
+                <input type="text" id="notes-input-subject" placeholder="e.g. Mathematics" list="notes-subject-datalist" style="width: 140px;" />
+                <datalist id="notes-subject-datalist"></datalist>
+              </div>
+              <div class="notes-meta-field">
+                <span class="notes-meta-label">Topic</span>
+                <input type="text" id="notes-input-topic" placeholder="e.g. Calculus" style="width: 120px;" />
+              </div>
+              <div class="notes-meta-field">
+                <span class="notes-meta-label">Tags</span>
+                <input type="text" id="notes-input-tags" placeholder="comma, separated, tags" style="width: 160px;" />
+              </div>
+            </div>
+
+            <!-- View Mode Tabs (Write / Preview / Side-by-side) -->
+            <div class="notes-tabs-row">
+              <div class="notes-view-tabs">
+                <button class="notes-tab-btn active" id="notes-tab-write">Write</button>
+                <button class="notes-tab-btn" id="notes-tab-preview">Preview</button>
+                <button class="notes-tab-btn" id="notes-tab-split">Split</button>
+              </div>
+              <div id="notes-feedback-banner" style="font-size: 12px; color: var(--accent-sage);"></div>
+            </div>
+
+            <!-- Editor / Preview Area -->
+            <div class="notes-body-container" id="notes-body-container">
+              <textarea id="notes-textarea-content" class="notes-textarea-editor" placeholder="Write in Markdown... Supports headers, lists, code blocks, blockquotes, and bold/italic." spellcheck="false"></textarea>
+              <div id="notes-markdown-preview" class="notes-markdown-preview" style="display: none;"></div>
+            </div>
+
+            <!-- Status Footer -->
+            <div class="notes-editor-footer">
+              <div>
+                <span id="notes-stat-words">0 words</span> · <span id="notes-stat-chars">0 characters</span>
+              </div>
+              <div>
+                <span id="notes-stat-updated">Updated just now</span> · <span>SQLite (ideas_vault)</span>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- SURFACE 0C: FULL TASKS VIEW -->
+    <section id="surface-tasks" class="surface" role="tabpanel" aria-labelledby="tab-tasks">
+      <div class="workspace-wrapper">
+        <header class="subview-editorial-header">
+          <div>
+            <h1 class="subview-editorial-title">Tasks & Revisions</h1>
+            <p class="subview-editorial-subtitle">Organized checklist, study assignments, and planned milestones.</p>
+          </div>
+          <div class="subview-editorial-actions">
+            <button id="tasks-btn-create" class="btn-primary-action">+ Add Task</button>
+          </div>
+        </header>
+        <div id="tasks-full-list"></div>
+      </div>
+    </section>
+
+    <!-- SURFACE 0D: FULL SUBJECTS VIEW -->
+    <section id="surface-subjects" class="surface" role="tabpanel" aria-labelledby="tab-subjects">
+      <div class="workspace-wrapper">
+
+        <!-- 1. All Subjects Overview View -->
+        <div id="subjects-overview-view">
+          <header class="subview-editorial-header">
+            <div>
+              <h1 class="subview-editorial-title">Curricula & Subjects</h1>
+              <p class="subview-editorial-subtitle">Enrolled semester courses and foundational study disciplines.</p>
+            </div>
+            <div class="subview-editorial-actions">
+              <input type="text" id="subjects-search-input" class="subview-search-input" placeholder="Filter courses or topics..." aria-label="Filter subjects" />
+              <button id="subjects-btn-refresh" class="btn btn-secondary">Refresh</button>
+            </div>
+          </header>
+
+          <!-- Group 1: Semester 3 Courses -->
+          <div style="margin-bottom: 28px;">
+            <div class="subjects-group-header">
+              <h2 class="subjects-group-title">Semester 3 Courses</h2>
+              <span class="subjects-group-desc">7 curriculum modules with scheduled lecture topics and coursework</span>
+            </div>
+            <div id="subjects-semester-grid" class="subjects-stream-grid">
+              <div class="empty-state-editorial">Loading semester courses...</div>
+            </div>
+          </div>
+
+          <!-- Group 2: Foundational Disciplines -->
+          <div style="margin-bottom: 24px;">
+            <div class="subjects-group-header">
+              <h2 class="subjects-group-title">Foundational Disciplines</h2>
+              <span class="subjects-group-desc">3 core academic domains for self-study, reference, and cross-course practice</span>
+            </div>
+            <div id="subjects-generic-grid" class="subjects-stream-grid">
+              <div class="empty-state-editorial">Loading foundational disciplines...</div>
+            </div>
+          </div>
+
+          <!-- Hidden legacy container to maintain backward compatibility -->
+          <div id="subjects-full-list" style="display: none;"></div>
+        </div>
+
+        <!-- 2. Dedicated Subject Detail View (Hidden until a subject is opened) -->
+        <div id="subject-detail-view" style="display: none;">
+          <div class="subject-detail-top-nav">
+            <button id="subject-detail-back-btn" class="btn btn-secondary">← Back to All Subjects</button>
+            <div style="display: flex; gap: 8px;">
+              <button id="subject-detail-btn-new-note" class="btn btn-secondary">+ Note for Subject</button>
+              <button id="subject-detail-btn-new-task" class="btn btn-secondary">+ Revision Task</button>
+            </div>
+          </div>
+
+          <!-- Subject Hero Banner -->
+          <div class="subject-detail-hero">
+            <div class="subject-detail-title-wrap">
+              <span id="subject-detail-code" class="subject-card-code" style="font-size: 13px; padding: 4px 10px;">CSE 2195</span>
+              <h1 id="subject-detail-title" class="subject-detail-title">Data Science Workshop 1</h1>
+              <span id="subject-detail-credits" class="subject-card-credits" style="font-size: 13px; font-weight: 500;">4 Credits</span>
+            </div>
+            <p id="subject-detail-desc" class="subject-detail-desc">Subject workspace overview and course materials.</p>
+            <div class="subject-card-stats" style="margin-top: 12px;" id="subject-detail-stats-bar">
+              <span id="subject-stat-chip-notes" class="subject-stat-pill"><strong>0</strong> notes</span>
+              <span id="subject-stat-chip-assignments" class="subject-stat-pill"><strong>0</strong> assignments</span>
+              <span id="subject-stat-chip-answers" class="subject-stat-pill"><strong>0</strong> answers</span>
+              <span id="subject-stat-chip-resources" class="subject-stat-pill"><strong>0</strong> resources</span>
+              <span id="subject-stat-chip-tasks" class="subject-stat-pill"><strong>0</strong> revisions</span>
+            </div>
+          </div>
+
+          <!-- 5 Bucket Navigation Tabs -->
+          <div class="subject-detail-tabs-row" role="tablist" aria-label="Subject workspace sections">
+            <button class="subject-nav-tab active" data-subject-tab="NOTES" role="tab" aria-selected="true" id="subtab-notes">
+              Notes & Ideas (<span id="subject-tab-notes-count">0</span>)
+            </button>
+            <button class="subject-nav-tab" data-subject-tab="ASSIGNMENTS" role="tab" aria-selected="false" id="subtab-assignments">
+              Assignments (<span id="subject-tab-assignments-count">0</span>)
+            </button>
+            <button class="subject-nav-tab" data-subject-tab="ANSWERS" role="tab" aria-selected="false" id="subtab-answers">
+              Answers (<span id="subject-tab-answers-count">0</span>)
+            </button>
+            <button class="subject-nav-tab" data-subject-tab="RESOURCES" role="tab" aria-selected="false" id="subtab-resources">
+              Resources (<span id="subject-tab-resources-count">0</span>)
+            </button>
+            <button class="subject-nav-tab" data-subject-tab="REVISION_TASKS" role="tab" aria-selected="false" id="subtab-tasks">
+              Revision Tasks (<span id="subject-tab-tasks-count">0</span>)
+            </button>
+          </div>
+
+          <!-- Bucket Content Container -->
+          <div id="subject-detail-panel-content" class="subject-detail-panel-content" role="tabpanel">
+            <div class="empty-state-editorial">Select a tab above to inspect subject materials.</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- DEVELOPER SURFACES (Preserved under Developer Tools) -->
+    <!-- SURFACE 1: OVERVIEW -->
+    <section id="surface-overview" class="surface" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="dev-surface-content">
+        <div class="metric-grid">
+          <div class="metric-card">
+            <div class="metric-label">Active WorkSessions</div>
+            <div class="metric-value" id="metric-sessions">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Active Runs</div>
+            <div class="metric-value" id="metric-runs">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Active Tasks</div>
+            <div class="metric-value" id="metric-tasks">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Waiting Approval</div>
+            <div class="metric-value" id="metric-approvals" style="color: var(--badge-waiting)">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Failed / Recovery</div>
+            <div class="metric-value" id="metric-failed" style="color: var(--badge-offline)">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Canonical Revision</div>
+            <div class="metric-value" id="metric-revision">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Recent Canonical Activity</h2>
+          <ul id="overview-activity-list" class="timeline">
+            <li class="timeline-item">Awaiting canonical kernel activity...</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SURFACE 2: WORK HIERARCHY -->
+    <section id="surface-work" class="surface" role="tabpanel" aria-labelledby="tab-work">
+      <div class="dev-surface-content">
+        <div class="card">
+          <h2 class="card-title">WorkSessions ➔ Runs ➔ Tasks</h2>
+          <div id="work-hierarchy-tree" style="font-family: var(--font-mono); font-size: 13px;">Loading work hierarchy...</div>
+        </div>
+        <div class="card" id="task-detail-panel" style="display: none;">
+          <h3 class="card-title">Task Inspector: <span id="task-detail-title">-</span></h3>
+          <div style="margin-bottom: 12px;">
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Causal Chain</span>
+            <div id="task-causal-chain" style="font-family: var(--font-mono); font-size: 12px; margin-top: 4px;"></div>
+          </div>
+          <div>
+            <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Worker Output</span>
+            <pre id="task-worker-output" class="untrusted-data" style="margin-top: 4px;"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SURFACE 3: EXECUTION -->
+    <section id="surface-execution" class="surface" role="tabpanel" aria-labelledby="tab-execution">
+      <div class="dev-surface-content">
+        <div class="card" id="card-model-dispatch">
+          <h2 class="card-title">Model Selection & Dispatch (NVIDIA NIM)</h2>
+          <div style="display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 220px;">
+              <label for="select-dispatch-model" style="display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px;">Model Router Selection</label>
+              <select id="select-dispatch-model" style="width: 100%;">
+                <option value="meta/llama-3.1-8b-instruct">meta/llama-3.1-8b-instruct (Fast Tier)</option>
+                <option value="meta/llama-3.1-70b-instruct">meta/llama-3.1-70b-instruct (Frontier Tier)</option>
+                <option value="mistralai/mixtral-8x7b-instruct-v0.1">mistralai/mixtral-8x7b-instruct-v0.1 (MoE)</option>
+              </select>
+            </div>
+            <div style="flex: 2; min-width: 280px;">
+              <label for="input-dispatch-prompt" style="display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px;">Task Prompt</label>
+              <input type="text" id="input-dispatch-prompt" value="Explain cryptographic signatures vs hashes." style="width: 100%;" />
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <button id="btn-dispatch-model" class="btn btn-secondary">Dispatch via ModelRouter</button>
+            <span id="dispatch-status-indicator" style="font-size: 12px; font-family: var(--font-mono); color: var(--text-secondary);">Ready</span>
+          </div>
+          <div id="dispatch-result-container" style="display: none; margin-top: 14px;">
+            <div style="font-size: 12px; color: var(--accent-sage); margin-bottom: 4px;" id="dispatch-result-meta"></div>
+            <pre class="untrusted-data" id="dispatch-result-output"></pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Execution Registry (K1 / K2 / K3 Projections)</h2>
+          <table aria-label="Execution Registry">
+            <thead>
+              <tr>
+                <th>Execution ID</th>
+                <th>Role</th>
+                <th>Executor</th>
+                <th>Harness</th>
+                <th>Model / Provider</th>
+                <th>Cost</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="execution-table-body">
+              <tr><td colspan="8">No active executions.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SURFACE 4: VERIFICATION -->
+    <section id="surface-verification" class="surface" role="tabpanel" aria-labelledby="tab-verification">
+      <div class="dev-surface-content">
+        <div class="card" id="verification-card">
+          <h2 class="card-title">Verification Report (K5 Projection)</h2>
+          <div id="verification-content" style="font-size: 13px;">Loading verification state...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SURFACE 5: APPROVALS -->
+    <section id="surface-approvals" class="surface" role="tabpanel" aria-labelledby="tab-approvals">
+      <div class="dev-surface-content">
+        <div class="card">
+          <h2 class="card-title">Human Decision Gate Inbox</h2>
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
+            Operator queue. Approvals recorded here never automatically merge, push, or deploy.
+          </p>
+          <div id="approval-queue-container" style="font-size: 13px;">No pending approval gates.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SURFACE 6: SYSTEM & DOCTOR -->
+    <section id="surface-system" class="surface" role="tabpanel" aria-labelledby="tab-system">
+      <div class="dev-surface-content">
+        <div class="card">
+          <h2 class="card-title">System Diagnostics</h2>
+          <div id="system-diagnostics-container" style="font-size: 13px;">Loading system diagnostics...</div>
+          <div style="margin-top: 16px; display: flex; gap: 10px;">
+            <button id="btn-run-setup-wizard" class="btn btn-secondary">Open First-Run Setup Wizard</button>
+            <button id="btn-run-doctor" class="btn btn-secondary">Run System Doctor</button>
+          </div>
+        </div>
+        <div class="card" id="card-doctor-results" style="display: none; margin-top: 16px;">
+          <h2 class="card-title">Doctor Diagnostic Report</h2>
+          <div id="doctor-results-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SURFACE: SETTINGS -->
+    <section id="surface-settings" class="surface" role="tabpanel" aria-labelledby="tab-settings">
+      <div class="settings-surface-content" style="max-width: 900px; margin: 0 auto; padding: 32px 24px; display: flex; flex-direction: column; gap: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--border); padding-bottom: 16px;">
+          <div>
+            <h1 style="font-size: 24px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.02em;">Settings &amp; Preferences</h1>
+            <p style="font-size: 13.5px; color: var(--text-secondary); margin-top: 4px;">
+              Manage keyboard shortcuts, study quiet hours, mobile synchronization, and local inference routing.
+            </p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span id="settings-save-feedback" style="display: none; font-size: 13px; font-weight: 600; color: var(--success);">✓ Settings saved</span>
+            <button id="settings-btn-save" class="btn btn-primary" style="padding: 8px 18px;">Save Changes</button>
+          </div>
+        </div>
+
+        <!-- Section 1: Shortcuts & Floating Companion -->
+        <div class="card" style="padding: 20px;">
+          <h2 class="card-title" style="margin-bottom: 6px;">1. Shortcuts &amp; Floating Companion</h2>
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+            Global system hotkeys and companion window behavior across Windows applications.
+          </p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+              <label for="settings-shortcut-input" style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Summon Companion Shortcut</label>
+              <input type="text" id="settings-shortcut-input" value="Alt+Space" style="width: 100%; font-family: var(--font-mono); font-size: 13px;" />
+              <div style="font-size: 12px; color: var(--text-tertiary); margin-top: 4px;">Press to summon or hide floating companion from any window.</div>
+            </div>
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Quick Capture Hotkey (In-App)</label>
+              <div style="padding: 9px 12px; background: var(--bg-surface-subtle); border: 1px solid var(--border); border-radius: 6px; font-size: 13px;">
+                <kbd>/</kbd> or <kbd>Ctrl+K</kbd> to focus Quick Capture
+              </div>
+              <div style="font-size: 12px; color: var(--text-tertiary); margin-top: 4px;">Instantly focus the workspace quick capture bar.</div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border-subtle); padding-top: 14px;">
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer;">
+              <input type="checkbox" id="settings-companion-always-on-top" class="tactile-checkbox" checked />
+              <span>Keep Floating Companion always on top of other windows</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer;">
+              <input type="checkbox" id="settings-companion-compact-mode" class="tactile-checkbox" checked />
+              <span>Use compact subject dropdown in companion (hides full chip wall)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Section 2: Study Guardian & Quiet Hours -->
+        <div class="card" style="padding: 20px;">
+          <h2 class="card-title" style="margin-bottom: 6px;">2. Study Guardian &amp; Quiet Hours</h2>
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+            Schedule notifications for assignments and avoid interruptions during focus or sleep.
+          </p>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+              <label for="settings-quiet-start" style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Quiet Hours Start</label>
+              <input type="time" id="settings-quiet-start" value="22:00" style="width: 100%;" />
+            </div>
+            <div>
+              <label for="settings-quiet-end" style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Quiet Hours End</label>
+              <input type="time" id="settings-quiet-end" value="07:00" style="width: 100%;" />
+            </div>
+            <div>
+              <label for="settings-reminder-interval" style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Reminder Interval</label>
+              <select id="settings-reminder-interval" style="width: 100%;">
+                <option value="30">Every 30 minutes</option>
+                <option value="60">Every 60 minutes</option>
+                <option value="120">Every 2 hours</option>
+                <option value="180" selected>Every 3 hours (Default)</option>
+                <option value="240">Every 4 hours</option>
+              </select>
+            </div>
+          </div>
+          <div style="border-top: 1px solid var(--border-subtle); padding-top: 14px;">
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer;">
+              <input type="checkbox" id="settings-notifications-enabled" class="tactile-checkbox" checked />
+              <span>Enable native Windows desktop notifications for upcoming assignments</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Section 3: Startup & Desktop Continuity -->
+        <div class="card" style="padding: 20px;">
+          <h2 class="card-title" style="margin-bottom: 6px;">3. Startup &amp; Desktop Continuity</h2>
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+            Control app launch and tray minimization behaviors.
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer;">
+              <input type="checkbox" id="settings-start-with-windows" class="tactile-checkbox" />
+              <span>Launch Portolan minimized on Windows startup</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer;">
+              <input type="checkbox" id="settings-minimize-to-tray" class="tactile-checkbox" checked />
+              <span>Minimize to system tray when main window is closed</span>
+            </label>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid var(--border-subtle); padding-top: 14px;">
+            <div>
+              <label for="settings-theme-select" style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Interface Theme</label>
+              <select id="settings-theme-select" style="width: 100%;">
+                <option value="dark">Dark Graphite (#121518)</option>
+                <option value="light">Warm Stone Light (#F5F4F0)</option>
+              </select>
+            </div>
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Re-run Setup</label>
+              <button id="settings-btn-reopen-onboarding" class="btn btn-secondary" style="width: 100%;">Open Setup Wizard</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Phone Inbox (Mobile Ingestion & Sync) -->
+        <div class="card" style="padding: 20px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+            <div>
+              <h2 class="card-title">4. Phone Inbox (iCloud Drive / Mobile Ingestion)</h2>
+              <p style="font-size: 13px; color: var(--text-secondary); margin-top: 2px;">
+                Ingest assignment PDFs, lecture notes, and study prompts dropped from mobile devices.
+              </p>
+            </div>
+            <span id="settings-inbox-status-pill" class="badge badge-waiting">Not Configured</span>
+          </div>
+
+          <div style="margin: 16px 0;">
+            <label for="settings-inbox-folder" style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Monitored Inbox Folder Path</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="settings-inbox-folder" readonly placeholder="No folder selected — pick local iCloud Drive folder" style="flex: 1; font-family: var(--font-mono); font-size: 12px;" />
+              <button id="settings-btn-pick-inbox" class="btn btn-secondary">Browse Folder...</button>
+              <button id="settings-btn-test-inbox" class="btn">Test &amp; Scan</button>
+            </div>
+            <div id="settings-inbox-message" style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;">
+              Folder watcher scans for newly dropped files and drafts them into your study guardian inbox.
+            </div>
+          </div>
+
+          <div style="padding: 12px 14px; background: var(--bg-surface-subtle); border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.5;">
+            <strong>Hardware &amp; Sync Transparency:</strong> Uses standard Windows local folder watching. No cloud service or proprietary phone daemon is required or claimed. Device sync operates through standard folder sync clients (Apple iCloud Drive for Windows, Syncthing, or local network file transfer).
+          </div>
+        </div>
+
+        <!-- Section 5: AI Model & Inference Configuration -->
+        <div class="card" style="padding: 20px;">
+          <h2 class="card-title" style="margin-bottom: 6px;">5. AI Model &amp; Inference Routing</h2>
+          <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+            Strict offline-first local intelligence with optional cloud hybrid fallback.
+          </p>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
+            <div>
+              <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Primary Engine (Local Kernel)</label>
+              <div style="padding: 9px 12px; background: var(--bg-surface-subtle); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-weight: 500;">
+                Deterministic SQLite Kernel (100% Offline)
+              </div>
+              <div style="font-size: 12px; color: var(--text-tertiary); margin-top: 4px;">Runs locally on device with zero telemetry or tracking.</div>
+            </div>
+            <div>
+              <label for="settings-model-router-select" style="display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Hybrid Cloud Model Tier (Optional)</label>
+              <select id="settings-model-router-select" style="width: 100%;">
+                <option value="meta/llama-3.1-8b-instruct" selected>meta/llama-3.1-8b-instruct (Fast Tier)</option>
+                <option value="meta/llama-3.1-70b-instruct">meta/llama-3.1-70b-instruct (Frontier Tier)</option>
+                <option value="mistralai/mixtral-8x7b-instruct-v0.1">mistralai/mixtral-8x7b-instruct-v0.1 (MoE)</option>
+              </select>
+              <div style="font-size: 12px; color: var(--text-tertiary); margin-top: 4px;">Used only when explicitly dispatching via model router.</div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border-subtle); padding-top: 14px;">
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer;">
+              <input type="checkbox" id="settings-deny-cloud-egress" class="tactile-checkbox" checked />
+              <span>Default Deny Cloud Egress (Prevent automatic background transmission of notes or study data)</span>
+            </label>
+            <div style="font-size: 12.5px; color: var(--text-tertiary); margin-top: 4px;">
+              <strong>Voice / STT Hardware Status:</strong> Microphone Push-to-Talk operates strictly user-initiated. Audio egress: NONE. Audio transcription requires verified local audio hardware and Vosk/Whisper models.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- D3 LIVING HQ (Spatial projection) -->
+  <section id="living-hq" hidden aria-label="Living HQ">
+    <h2 id="world-heading" tabindex="-1" class="world-heading">Living HQ Spatial Projection</h2>
+    <div id="world-banner" role="status" aria-live="polite" class="invariant-banner"></div>
+    <div class="world-controls" role="group" aria-label="Living HQ controls">
+      <button id="world-btn-refresh" class="btn btn-secondary">Refresh</button>
+      <button id="world-btn-reset" class="btn btn-secondary">Reset Camera</button>
+      <button id="world-btn-zoom-in" class="btn btn-secondary">Zoom In</button>
+      <button id="world-btn-zoom-out" class="btn btn-secondary">Zoom Out</button>
+      <label style="font-size: 12px; color: var(--text-secondary);">Quality
+        <select id="world-quality">
+          <option value="FULL_3D">Full 3D</option>
+          <option value="REDUCED_3D">Reduced 3D</option>
+          <option value="SEMANTIC_ONLY">Semantic Only</option>
+        </select>
+      </label>
+      <button id="world-btn-retry3d" class="btn btn-secondary" hidden>Retry 3D</button>
+    </div>
+    <div class="world-layout">
+      <div id="world-canvas-host" aria-hidden="true"></div>
+      <div class="world-side">
+        <nav id="world-outline" aria-label="World Outline"></nav>
+        <aside id="world-inspector" role="region" aria-label="Spatial Inspector" tabindex="-1" hidden></aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- Approval Confirmation Dialog -->
+  <dialog id="approval-dialog" aria-labelledby="dialog-heading" style="border-radius: 8px; border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-primary); padding: 24px; max-width: 480px;">
+    <h3 id="dialog-heading" style="margin-bottom: 14px; font-size: 16px;">Record Human Decision</h3>
+    <div style="margin-bottom: 10px;">
+      <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Plan ID</span>
+      <div id="dialog-target-id" style="font-family: var(--font-mono); font-size: 13px;"></div>
+    </div>
+    <div style="margin-bottom: 10px;">
+      <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Revision</span>
+      <div id="dialog-revision" style="font-family: var(--font-mono); font-size: 13px;"></div>
+    </div>
+    <div style="margin-bottom: 12px;">
+      <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Outcome</span>
+      <div id="dialog-outcome" style="font-size: 13px;"></div>
+    </div>
+    <div style="margin-bottom: 12px;">
+      <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Operator ID</span>
+      <input type="text" id="dialog-operator-id" value="operator-human-01" style="width: 100%; margin-top: 4px;" />
+    </div>
+    <div style="margin-bottom: 18px;">
+      <span style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Rationale</span>
+      <input type="text" id="dialog-rationale" placeholder="Reason for decision" style="width: 100%; margin-top: 4px;" />
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+      <button id="dialog-btn-cancel" class="btn btn-secondary">Cancel</button>
+      <button id="dialog-btn-reject" class="btn btn-danger">Reject</button>
+      <button id="dialog-btn-approve" class="btn">Approve</button>
+    </div>
+  </dialog>
+
+  <!-- ─── Premium First-Run Setup Wizard (Wave V1-G-02 R2) ────────────────── -->
+  <dialog id="onboarding-dialog" aria-labelledby="onboarding-heading">
+    <!-- Wizard Header -->
+    <div class="ob-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span style="font-size: 16px; font-weight: 600; color: var(--text-primary); letter-spacing: -0.01em;">PORTOLAN</span>
+        <span id="onboarding-heading" style="font-size: 13px; color: var(--text-secondary);">Setup</span>
+      </div>
+      <div class="ob-header-right" style="display: flex; align-items: center; gap: 12px;">
+        <button id="ob-btn-theme-toggle" class="btn btn-ghost" style="font-size: 12px;">Theme</button>
+        <span id="onboarding-step-indicator" style="font-size: 12px; color: var(--text-secondary);">1 of 5</span>
+      </div>
+    </div>
+
+    <!-- Progress Indicator -->
+    <div class="ob-progress-bar" id="onboarding-dots-bar" aria-label="Setup progress">
+      <div class="ob-dot" data-step="1" style="background: var(--accent-sage);"></div>
+      <div class="ob-dot" data-step="2"></div>
+      <div class="ob-dot" data-step="3"></div>
+      <div class="ob-dot" data-step="4"></div>
+      <div class="ob-dot" data-step="5"></div>
+    </div>
+
+    <!-- SCREEN 1: Welcome (Composed 2-Column with Organic Shader Art) -->
+    <div id="onboarding-screen-1" class="onboarding-screen welcome-composed" data-screen="1">
+      <div class="welcome-left-col">
+        <div class="welcome-brand-badge">
+          <span class="welcome-badge-dot"></span>
+          <span class="welcome-badge-text">PORTOLAN DESKTOP</span>
+        </div>
+        <h1 class="welcome-hero-title">A calm space for your thoughts, studies & daily focus.</h1>
+        <p class="welcome-hero-desc">
+          Local-first intelligence designed to keep you in flow. Notes, semester curriculums, and tasks stay entirely on your computer — private, offline, and subscription-free.
+        </p>
+        <div class="welcome-actions-row">
+          <button id="ob-btn-get-started" class="btn-primary-hero">Get started</button>
+          <button id="ob-btn-explore-demo" class="btn-secondary-hero">Explore sample</button>
+        </div>
+        <div class="welcome-meta-row">
+          <span>Private SQLite storage</span>
+          <span class="welcome-meta-sep">•</span>
+          <span>Offline transcription</span>
+          <span class="welcome-meta-sep">•</span>
+          <span>Zero telemetry</span>
+        </div>
+      </div>
+      <div class="welcome-right-col">
+        <div class="welcome-art-frame">
+          <canvas id="welcome-art-canvas" width="480" height="380"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: Personalize -->
+    <div id="onboarding-screen-2" class="onboarding-screen" data-screen="2" style="display: none;">
+      <h3 style="font-size: 18px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">Choose your primary focus</h3>
+      <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;">
+        Select a starting template for your workspace. You can customize collections anytime.
+      </p>
+
+      <div class="ob-persona-grid">
+        <label class="ob-persona-card selected" style="cursor: pointer;">
+          <input type="radio" name="ob-persona" value="STUDENT" checked style="margin-right: 8px; accent-color: var(--accent-sage);" />
+          <strong style="font-size: 14px; color: var(--text-primary);">Student</strong>
+          <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45;">Semester subjects, lecture notes, assignments, solution drafts, and revision tasks.</div>
+        </label>
+        <label class="ob-persona-card" style="cursor: pointer;">
+          <input type="radio" name="ob-persona" value="WORK" style="margin-right: 8px; accent-color: var(--accent-sage);" />
+          <strong style="font-size: 14px; color: var(--text-primary);">Work</strong>
+          <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45;">Projects, sprint tasks, meeting agendas, architecture decisions, and documents.</div>
+        </label>
+        <label class="ob-persona-card" style="cursor: pointer;">
+          <input type="radio" name="ob-persona" value="PERSONAL" style="margin-right: 8px; accent-color: var(--accent-sage);" />
+          <strong style="font-size: 14px; color: var(--text-primary);">Personal</strong>
+          <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45;">Daily ideas, habit trackers, reading notes, and personal tasks.</div>
+        </label>
+        <label class="ob-persona-card" style="cursor: pointer;">
+          <input type="radio" name="ob-persona" value="EVERYTHING" style="margin-right: 8px; accent-color: var(--accent-sage);" />
+          <strong style="font-size: 14px; color: var(--text-primary);">Everything</strong>
+          <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45;">Unified Knowledge Hub connecting study, work, and personal collections.</div>
+        </label>
+      </div>
+
+      <!-- Progressive disclosure for custom subjects -->
+      <details id="ob-student-details" class="ob-details">
+        <summary>Customize semester subjects (optional)</summary>
+        <div style="margin-top: 12px;">
+          <label for="ob-custom-subjects-input" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Your subjects (comma-separated)</label>
+          <input type="text" id="ob-custom-subjects-input" placeholder="e.g. Mathematics, Systems, Economics" style="width: 100%; margin-bottom: 10px;" />
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); cursor: pointer;">
+            <input type="checkbox" id="ob-use-7-subject-template" style="accent-color: var(--accent-sage);" />
+            <span>Optional: Include Semester 3 curriculum template (7 subjects)</span>
+          </label>
+        </div>
+      </details>
+
+      <div id="ob-persona-status" style="font-size: 13px; color: var(--accent-sage); min-height: 20px;"></div>
+    </div>
+
+    <!-- SCREEN 3: Phone Setup -->
+    <div id="onboarding-screen-3" class="onboarding-screen" data-screen="3" style="display: none;">
+      <h3 style="font-size: 18px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">Connect your phone</h3>
+      <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 18px;">
+        Import notes and assignment PDFs seamlessly from your mobile device using local folders.
+      </p>
+
+      <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
+        <button class="btn btn-secondary ob-phone-tab active" data-platform="IPHONE">iPhone</button>
+        <button class="btn btn-secondary ob-phone-tab" data-platform="ANDROID">Android</button>
+        <button class="btn btn-secondary ob-phone-tab" data-platform="BOTH">Both</button>
+        <button class="btn btn-secondary ob-phone-tab" data-platform="NONE">Local only</button>
+      </div>
+
+      <!-- Dynamic phone instructions -->
+      <div id="ob-phone-instructions" class="card" style="padding: 16px; font-size: 13px; line-height: 1.6; margin-bottom: 16px; background: var(--bg-surface-subtle);"></div>
+
+      <!-- Progressive disclosure for custom inbox folder -->
+      <details class="ob-details">
+        <summary>Inbox folder location</summary>
+        <div style="margin-top: 10px;">
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="ob-inbox-folder-input" readonly placeholder="Select Inbox directory..." style="flex: 1; font-family: var(--font-mono); font-size: 12px;" />
+            <button id="ob-btn-browse-inbox" class="btn btn-secondary" style="font-size: 12px;">Browse</button>
+          </div>
+        </div>
+      </details>
+
+      <div style="display: flex; gap: 12px; align-items: center; margin-top: 14px;">
+        <button id="ob-btn-test-inbox" class="btn btn-secondary" style="font-size: 13px;">Test connection</button>
+        <span id="ob-inbox-status-badge" class="badge" style="display: none;"></span>
+        <span id="ob-inbox-test-message" style="font-size: 13px; color: var(--text-secondary);"></span>
+      </div>
+    </div>
+
+    <!-- SCREEN 4: Assistant Preferences -->
+    <div id="onboarding-screen-4" class="onboarding-screen" data-screen="4" style="display: none;">
+      <h3 style="font-size: 18px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">Companion & quiet hours</h3>
+      <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;">
+        Configure your assistant shortcut, reminder schedules, and quiet hours.
+      </p>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">
+        <div>
+          <label for="ob-shortcut-input" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Summon shortcut</label>
+          <input type="text" id="ob-shortcut-input" value="Alt+Space" style="width: 100%; font-family: var(--font-mono);" />
+          <div style="font-size: 12px; color: var(--text-tertiary); margin-top: 4px;">Summon companion from any application.</div>
+        </div>
+        <div>
+          <label for="ob-reminder-frequency-select" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Briefing interval</label>
+          <select id="ob-reminder-frequency-select" style="width: 100%;">
+            <option value="30">Every 30 minutes</option>
+            <option value="60" selected>Every 60 minutes (Default)</option>
+            <option value="120">Every 2 hours</option>
+            <option value="240">Every 4 hours</option>
+          </select>
+          <div style="font-size: 12px; color: var(--text-tertiary); margin-top: 4px;">Frequency of task and assignment checks.</div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+        <div>
+          <label for="ob-quiet-start" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Quiet hours start</label>
+          <input type="time" id="ob-quiet-start" value="22:00" style="width: 100%;" />
+        </div>
+        <div>
+          <label for="ob-quiet-end" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Quiet hours end</label>
+          <input type="time" id="ob-quiet-end" value="08:00" style="width: 100%;" />
+        </div>
+      </div>
+
+      <div class="card" style="padding: 14px 16px; background: var(--bg-surface-subtle); margin-bottom: 0;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 10px;">
+          <input type="checkbox" id="ob-notifications-enabled" checked style="accent-color: var(--accent-sage);" />
+          <span>Enable desktop notifications</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer;">
+          <input type="checkbox" id="ob-start-with-windows" style="accent-color: var(--accent-sage);" />
+          <span>Launch companion minimized on Windows startup</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- SCREEN 5: First Action -->
+    <div id="onboarding-screen-5" class="onboarding-screen" data-screen="5" style="display: none;">
+      <h3 style="font-size: 18px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px;">Take your first step</h3>
+      <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 18px;">
+        Save an idea, create a task, or explore your new workspace.
+      </p>
+
+      <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
+        <button class="btn btn-secondary ob-first-action-tab active" data-action="SAVE_IDEA">1. Save Idea</button>
+        <button class="btn btn-secondary ob-first-action-tab" data-action="CREATE_TASK">2. Create Task</button>
+        <button class="btn btn-secondary ob-first-action-tab" data-action="IMPORT_ASSIGNMENT">3. Import Assignment</button>
+        <button class="btn btn-secondary ob-first-action-tab" data-action="EXPLORE_SAMPLE">4. Explore Sample</button>
+      </div>
+
+      <div class="card" style="padding: 16px; background: var(--bg-surface-subtle); margin-bottom: 16px;">
+        <div id="ob-input-row-title" style="margin-bottom: 10px;">
+          <label for="ob-action-title" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Title</label>
+          <input type="text" id="ob-action-title" value="My first note in Portolan" style="width: 100%;" />
+        </div>
+        <div id="ob-input-row-text" style="margin-bottom: 10px;">
+          <label for="ob-action-text" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Details</label>
+          <input type="text" id="ob-action-text" value="Testing local knowledge hub persistence and workspace." style="width: 100%;" />
+        </div>
+        <div id="ob-input-row-extra" style="display: none; margin-bottom: 10px;">
+          <label for="ob-action-extra" style="display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;">Due date</label>
+          <input type="date" id="ob-action-extra" style="width: 100%;" />
+        </div>
+        <button id="ob-btn-do-action" class="btn" style="margin-top: 6px;">Save to workspace</button>
+      </div>
+
+      <!-- Friendly Persistence Confirmation Card (No raw UUID or SQLite technical text) -->
+      <div id="ob-persistence-card" style="display: none; background: var(--bg-surface-subtle); border: 1px solid var(--accent-sage); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+          <span style="color: var(--accent-sage); font-weight: 600; font-size: 13px;">✓ Saved to workspace</span>
+          <span id="ob-persistence-type-pill" class="task-tag">Idea</span>
+        </div>
+        <div id="ob-persistence-detail" style="font-size: 13px; color: var(--text-secondary); line-height: 1.45;"></div>
+      </div>
+
+      <div style="padding: 12px 14px; border-radius: 6px; background: var(--bg-surface-subtle); border: 1px solid var(--border); font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
+        <strong>Companion Ready:</strong> Press <kbd>Alt+Space</kbd> anytime to open the floating companion. Type or hold mic to dictate.
+      </div>
+    </div>
+
+    <!-- Wizard Navigation Footer -->
+    <div class="ob-actions-footer">
+      <div>
+        <button id="onboarding-btn-close" class="btn btn-ghost" style="font-size: 13px;">Close</button>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button id="onboarding-btn-prev" class="btn btn-secondary" style="display: none; font-size: 13px;">Back</button>
+        <button id="onboarding-btn-next" class="btn" style="font-size: 13px;">Continue</button>
+        <button id="onboarding-btn-finish" class="btn" style="display: none; font-size: 13px;">Open my workspace</button>
+      </div>
+    </div>
+  </dialog>
+  </div>
+
+  <script type="module" src="renderer.js"></script>
+</body>
+</html>
