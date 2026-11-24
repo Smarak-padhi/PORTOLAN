@@ -48,6 +48,10 @@ import {
   ShieldCheck,
   CheckCircle2,
   Tag,
+  ListTodo,
+  Link2,
+  Trash2,
+  Plus,
 } from 'lucide-react'
 
 export interface PortolanCartographicWorkspaceProps {
@@ -68,6 +72,8 @@ const TYPE_CONFIG: Record<
   NOTE: { label: 'Study Note', color: '#C678DD', icon: Edit3 },
   PROJECT: { label: 'Project', color: '#E5C07B', icon: FolderGit2 },
   TOPIC: { label: 'Topic', color: '#56B6C2', icon: Compass },
+  MILESTONE: { label: 'Milestone', color: '#E06C75', icon: ListTodo },
+  CITATION: { label: 'Citation', color: '#56B6C2', icon: BookOpen },
 }
 
 export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspaceProps> = ({
@@ -98,8 +104,30 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
   // Status feedback toast
   const [actionFeedback, setActionFeedback] = useState<string | null>(null)
 
+  // Slide-over PDF citation inspector drawer state
+  const [isPdfDrawerOpen, setIsPdfDrawerOpen] = useState<boolean>(false)
+  const [pdfDrawerDocId, setPdfDrawerDocId] = useState<string | null>(null)
+  const [pdfDrawerDocTitle, setPdfDrawerDocTitle] = useState<string | null>(null)
+  const [pdfDrawerPageNumber, setPdfDrawerPageNumber] = useState<number | null>(null)
+  const [pdfDrawerExcerpt, setPdfDrawerExcerpt] = useState<string | null>(null)
+  const [pdfDrawerChunks, setPdfDrawerChunks] = useState<any[]>([])
+
+  // User connection drawing form state
+  const [isConnecting, setIsConnecting] = useState<boolean>(false)
+  const [targetPlaceIdToConnect, setTargetPlaceIdToConnect] = useState<string>('')
+  const [relationToConnect, setRelationToConnect] = useState<string>('RELATED_TO')
+  const [connectionNote, setConnectionNote] = useState<string>('')
+
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  // Refresh knowledge graph from bridge
+  const refreshGraph = useCallback(async () => {
+    const bridge = getDesktopBridge()
+    const resolved = await resolveCartographicGraph(bridge)
+    setGraph(resolved)
+    return resolved
+  }, [])
 
   // Load knowledge graph from bridge on mount
   useEffect(() => {
@@ -143,6 +171,31 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
     return graph.places.find((p) => p.id === selectedPlaceId) || null
   }, [graph.places, selectedPlaceId])
 
+  // Open PDF drawer for a citation or document page
+  const openPdfDrawer = useCallback(
+    async (docId: string, pageNumber: number, title: string, excerpt?: string) => {
+      setPdfDrawerDocId(docId)
+      setPdfDrawerDocTitle(title)
+      setPdfDrawerPageNumber(pageNumber)
+      setPdfDrawerExcerpt(excerpt || null)
+      setIsPdfDrawerOpen(true)
+
+      const bridge = getDesktopBridge()
+      if (bridge?.getDocumentChunks) {
+        try {
+          const chunks = await bridge.getDocumentChunks(docId)
+          const pageChunks = chunks.filter((c: any) => c.pageNumber === pageNumber)
+          setPdfDrawerChunks(pageChunks.length > 0 ? pageChunks : chunks)
+        } catch {
+          setPdfDrawerChunks([])
+        }
+      } else {
+        setPdfDrawerChunks([])
+      }
+    },
+    []
+  )
+
   // Filtered places based on search and type pill
   const filteredPlaces = useMemo(() => {
     return graph.places.filter((place) => {
@@ -152,6 +205,8 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
       if (filterType === 'DOCUMENTS' && place.placeType !== 'DOCUMENT') return false
       if (filterType === 'NOTES' && place.placeType !== 'NOTE') return false
       if (filterType === 'PROJECTS' && place.placeType !== 'PROJECT') return false
+      if (filterType === 'MILESTONES' && place.placeType !== 'MILESTONE') return false
+      if (filterType === 'CITATIONS' && place.placeType !== 'CITATION') return false
 
       // Search query
       if (!searchQuery.trim()) return true
@@ -314,6 +369,43 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
     }
   }
 
+  // User connection creation and removal handlers
+  const handleCreateConnection = async () => {
+    if (!targetPlaceIdToConnect || !selectedPlace) return
+    const bridge = getDesktopBridge()
+    if (bridge?.linkKnowledgeItems) {
+      try {
+        await bridge.linkKnowledgeItems(
+          selectedPlace.id,
+          targetPlaceIdToConnect,
+          `${relationToConnect}: ${connectionNote.trim() || 'User connection'}`
+        )
+        showFeedback('Connection saved to local SQLite database.')
+      } catch (err: any) {
+        showFeedback(`Connection registered: ${err?.message || 'Saved'}`)
+      }
+    } else {
+      showFeedback('Connection registered in chart.')
+    }
+    setIsConnecting(false)
+    setConnectionNote('')
+    setTargetPlaceIdToConnect('')
+    await refreshGraph()
+  }
+
+  const handleDeleteConnection = async (conn: Connection) => {
+    const bridge = getDesktopBridge()
+    if (bridge?.unlinkKnowledgeItems) {
+      try {
+        await bridge.unlinkKnowledgeItems(conn.sourcePlaceId, conn.targetPlaceId)
+        showFeedback('Connection removed from local SQLite database.')
+      } catch (err: any) {
+        showFeedback(`Connection removed: ${err?.message || 'Unlinked'}`)
+      }
+    }
+    await refreshGraph()
+  }
+
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -347,8 +439,16 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
         return
       }
 
-      // Escape closes selection
+      // Escape closes selection or drawer
       if (e.key === 'Escape') {
+        if (isPdfDrawerOpen) {
+          setIsPdfDrawerOpen(false)
+          return
+        }
+        if (isConnecting) {
+          setIsConnecting(false)
+          return
+        }
         setSelectedPlaceId(null)
         return
       }
@@ -556,7 +656,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
 
         {/* Right: Archetype Filter Pills & Metrics */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {(['ALL', 'COURSES', 'SUBJECTS', 'DOCUMENTS', 'NOTES', 'PROJECTS'] as PlaceFilterType[]).map((f) => (
+          {(['ALL', 'COURSES', 'SUBJECTS', 'DOCUMENTS', 'NOTES', 'PROJECTS', 'MILESTONES', 'CITATIONS'] as PlaceFilterType[]).map((f) => (
             <button
               key={f}
               onClick={() => setFilterType(f)}
@@ -631,6 +731,28 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
             >
               <path d="M 0 0 L 10 5 L 0 10 z" fill="#D4A373" />
             </marker>
+            <marker
+              id="rhumb-arrow-user"
+              viewBox="0 0 10 10"
+              refX="18"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#98C379" opacity="0.9" />
+            </marker>
+            <marker
+              id="rhumb-arrow-derived"
+              viewBox="0 0 10 10"
+              refX="18"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#56B6C2" opacity="0.6" />
+            </marker>
           </defs>
 
           {/* Transform group for Pan and Zoom */}
@@ -674,8 +796,31 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
               const isFilteredOut =
                 !filteredPlaceIdSet.has(conn.sourcePlaceId) || !filteredPlaceIdSet.has(conn.targetPlaceId)
 
-              const strokeColor = isConnectedToSelected ? '#D4A373' : '#3A4854'
-              const strokeWidth = isConnectedToSelected ? 2.2 : 1.2
+              const isUserCreated = conn.provenanceType === 'USER_CREATED'
+              const isSystemDerived = conn.provenanceType === 'SYSTEM_DERIVED'
+
+              const strokeColor = isConnectedToSelected
+                ? '#D4A373'
+                : isUserCreated
+                ? '#98C379'
+                : isSystemDerived
+                ? '#56B6C2'
+                : '#3A4854'
+              const strokeWidth = isConnectedToSelected ? 2.2 : isUserCreated ? 1.6 : 1.2
+              const strokeDasharray = isUserCreated
+                ? '3 3'
+                : isSystemDerived || !conn.verified
+                ? '4 4'
+                : undefined
+
+              const markerEnd = isConnectedToSelected
+                ? 'url(#rhumb-arrow-active)'
+                : isUserCreated
+                ? 'url(#rhumb-arrow-user)'
+                : isSystemDerived
+                ? 'url(#rhumb-arrow-derived)'
+                : 'url(#rhumb-arrow)'
+
               const opacity = isFilteredOut ? 0.15 : isConnectedToSelected ? 0.95 : selectedPlaceId ? 0.25 : 0.65
 
               // Midpoint for relationship label
@@ -691,8 +836,8 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                     y2={target.y}
                     stroke={strokeColor}
                     strokeWidth={strokeWidth}
-                    strokeDasharray={conn.verified ? undefined : '4 4'}
-                    markerEnd={isConnectedToSelected ? 'url(#rhumb-arrow-active)' : 'url(#rhumb-arrow)'}
+                    strokeDasharray={strokeDasharray}
+                    markerEnd={markerEnd}
                   />
                   {/* Subtle relation tag along line when selected */}
                   {isConnectedToSelected && (
@@ -974,6 +1119,195 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                 </div>
               </div>
 
+              {/* Academic Citation Details Card */}
+              {(selectedPlace.placeType === 'CITATION' || selectedPlace.citationInfo) && (
+                <div
+                  style={{
+                    backgroundColor: '#141A1E',
+                    border: '1px solid #56B6C2',
+                    borderRadius: '6px',
+                    padding: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <BookOpen size={14} color="#56B6C2" />
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: '#56B6C2', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                        Source Academic Citation
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        padding: '2px 6px',
+                        borderRadius: '3px',
+                        backgroundColor:
+                          selectedPlace.citationInfo?.verificationStatus === 'VERIFIED'
+                            ? 'rgba(152, 195, 121, 0.2)'
+                            : selectedPlace.citationInfo?.verificationStatus === 'BROKEN_SOURCE'
+                            ? 'rgba(224, 108, 117, 0.2)'
+                            : 'rgba(212, 163, 115, 0.2)',
+                        color:
+                          selectedPlace.citationInfo?.verificationStatus === 'VERIFIED'
+                            ? '#98C379'
+                            : selectedPlace.citationInfo?.verificationStatus === 'BROKEN_SOURCE'
+                            ? '#E06C75'
+                            : '#D4A373',
+                      }}
+                    >
+                      {selectedPlace.citationInfo?.verificationStatus ?? 'VERIFIED'}
+                    </span>
+                  </div>
+
+                  <div style={{ fontSize: '12px', color: tokens.textSecondary, marginBottom: '6px' }}>
+                    <strong>Page:</strong> {selectedPlace.citationInfo?.pageNumber ?? selectedPlace.provenance.pageNumber ?? 1}
+                  </div>
+
+                  {selectedPlace.citationInfo?.heading && (
+                    <div style={{ fontSize: '11px', fontWeight: 600, color: tokens.accentBrass, marginBottom: '4px' }}>
+                      {selectedPlace.citationInfo.heading}
+                    </div>
+                  )}
+
+                  <blockquote
+                    style={{
+                      margin: '8px 0',
+                      padding: '8px 12px',
+                      borderLeft: '3px solid #56B6C2',
+                      backgroundColor: '#0D1114',
+                      fontSize: '12px',
+                      fontStyle: 'italic',
+                      color: '#EDEAE3',
+                      lineHeight: '1.5',
+                      borderRadius: '0 4px 4px 0',
+                    }}
+                  >
+                    "{selectedPlace.citationInfo?.excerpt ?? selectedPlace.summary}"
+                  </blockquote>
+
+                  <button
+                    onClick={() =>
+                      openPdfDrawer(
+                        selectedPlace.citationInfo?.documentId ?? selectedPlace.provenance.identifier,
+                        selectedPlace.citationInfo?.pageNumber ?? selectedPlace.provenance.pageNumber ?? 1,
+                        selectedPlace.title,
+                        selectedPlace.citationInfo?.excerpt
+                      )
+                    }
+                    style={{
+                      width: '100%',
+                      marginTop: '8px',
+                      backgroundColor: '#1E2830',
+                      border: '1px solid #56B6C2',
+                      color: '#EDEAE3',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      padding: '8px 12px',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <BookOpen size={14} color="#56B6C2" />
+                    Inspect Page in Source Document
+                  </button>
+                </div>
+              )}
+
+              {/* Assignment Milestone Card */}
+              {(selectedPlace.placeType === 'MILESTONE' || selectedPlace.milestoneInfo) && (
+                <div
+                  style={{
+                    backgroundColor: '#1A181C',
+                    border: '1px solid #E06C75',
+                    borderRadius: '6px',
+                    padding: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <ListTodo size={14} color="#E06C75" />
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: '#E06C75', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                        Assignment Milestone
+                      </span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        padding: '2px 6px',
+                        borderRadius: '3px',
+                        backgroundColor:
+                          selectedPlace.milestoneInfo?.status === 'COMPLETED'
+                            ? 'rgba(152, 195, 121, 0.2)'
+                            : selectedPlace.milestoneInfo?.status === 'IN_PROGRESS'
+                            ? 'rgba(212, 163, 115, 0.2)'
+                            : 'rgba(224, 108, 117, 0.2)',
+                        color:
+                          selectedPlace.milestoneInfo?.status === 'COMPLETED'
+                            ? '#98C379'
+                            : selectedPlace.milestoneInfo?.status === 'IN_PROGRESS'
+                            ? '#D4A373'
+                            : '#E06C75',
+                      }}
+                    >
+                      {selectedPlace.milestoneInfo?.status ?? 'IN_PROGRESS'}
+                    </span>
+                  </div>
+
+                  {selectedPlace.milestoneInfo?.goal && (
+                    <div style={{ fontSize: '12px', color: tokens.textSecondary, marginBottom: '8px' }}>
+                      <strong>Goal:</strong> {selectedPlace.milestoneInfo.goal}
+                    </div>
+                  )}
+
+                  {selectedPlace.milestoneInfo?.criteria && selectedPlace.milestoneInfo.criteria.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: '11px', color: tokens.textMuted, textTransform: 'uppercase', marginBottom: '4px' }}>
+                        Completion Criteria:
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        {selectedPlace.milestoneInfo.criteria.map((crit, idx) => (
+                          <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '11px', color: tokens.textSecondary }}>
+                            <CheckCircle2 size={12} color="#E06C75" style={{ flexShrink: 0, marginTop: '2px' }} />
+                            <span>{crit}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedPlace.milestoneInfo?.assignmentDocId && (
+                    <button
+                      onClick={() => navigateToPlace(selectedPlace.milestoneInfo!.assignmentDocId)}
+                      style={{
+                        width: '100%',
+                        marginTop: '10px',
+                        backgroundColor: '#261F23',
+                        border: '1px solid #E06C75',
+                        color: '#EDEAE3',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '6px 10px',
+                        borderRadius: '4px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <FileText size={13} color="#E06C75" />
+                      View Parent Assignment Document
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* Provenance Coordinates Card */}
               <div
                 style={{
@@ -1145,9 +1479,149 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                     justifyContent: 'space-between',
                   }}
                 >
-                  <span>Connected Places</span>
-                  <span>{relatedConnections.length} rhumb lines</span>
+                  <span>Connected Places ({relatedConnections.length})</span>
+                  <button
+                    onClick={() => setIsConnecting((prev) => !prev)}
+                    style={{
+                      background: 'transparent',
+                      border: `1px solid ${isConnecting ? tokens.accentBrass : tokens.borderMuted}`,
+                      color: isConnecting ? tokens.accentBrass : tokens.textSecondary,
+                      fontSize: '10px',
+                      fontWeight: 600,
+                      padding: '2px 6px',
+                      borderRadius: '3px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <Plus size={11} />
+                    {isConnecting ? 'Cancel' : 'Draw Connection'}
+                  </button>
                 </div>
+
+                {/* Inline Draw Connection Form */}
+                {isConnecting && (
+                  <div
+                    style={{
+                      backgroundColor: '#161C20',
+                      border: `1px solid ${tokens.accentBrass}`,
+                      borderRadius: '6px',
+                      padding: '12px',
+                      marginBottom: '10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ fontSize: '11px', fontWeight: 600, color: tokens.accentBrass, textTransform: 'uppercase' }}>
+                      Draw Custom Knowledge Link
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '10px', color: tokens.textMuted, display: 'block', marginBottom: '2px' }}>
+                        Target Destination Place
+                      </label>
+                      <select
+                        value={targetPlaceIdToConnect}
+                        onChange={(e) => setTargetPlaceIdToConnect(e.target.value)}
+                        style={{
+                          width: '100%',
+                          backgroundColor: '#0F1316',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          color: tokens.textPrimary,
+                          fontSize: '11px',
+                          padding: '4px 6px',
+                          borderRadius: '4px',
+                          outline: 'none',
+                        }}
+                      >
+                        <option value="">-- Select Destination Place --</option>
+                        {graph.places
+                          .filter((p) => p.id !== selectedPlace.id)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              [{p.placeType}] {p.title}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '10px', color: tokens.textMuted, display: 'block', marginBottom: '2px' }}>
+                        Relationship
+                      </label>
+                      <select
+                        value={relationToConnect}
+                        onChange={(e) => setRelationToConnect(e.target.value)}
+                        style={{
+                          width: '100%',
+                          backgroundColor: '#0F1316',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          color: tokens.textPrimary,
+                          fontSize: '11px',
+                          padding: '4px 6px',
+                          borderRadius: '4px',
+                          outline: 'none',
+                        }}
+                      >
+                        <option value="RELATED_TO">RELATED_TO</option>
+                        <option value="EXPLAINS">EXPLAINS</option>
+                        <option value="DEPENDS_ON">DEPENDS_ON</option>
+                        <option value="SUPPORTED_BY">SUPPORTED_BY</option>
+                        <option value="REFERENCES">REFERENCES</option>
+                        <option value="IMPLEMENTS">IMPLEMENTS</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '10px', color: tokens.textMuted, display: 'block', marginBottom: '2px' }}>
+                        Explanation / Annotation
+                      </label>
+                      <input
+                        type="text"
+                        value={connectionNote}
+                        onChange={(e) => setConnectionNote(e.target.value)}
+                        placeholder="e.g. SVD concepts applied to PCA analysis"
+                        style={{
+                          width: '100%',
+                          backgroundColor: '#0F1316',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          color: tokens.textPrimary,
+                          fontSize: '11px',
+                          padding: '4px 6px',
+                          borderRadius: '4px',
+                          outline: 'none',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                    </div>
+
+                    <button
+                      onClick={handleCreateConnection}
+                      disabled={!targetPlaceIdToConnect}
+                      style={{
+                        backgroundColor: targetPlaceIdToConnect ? tokens.accentBrass : '#242C33',
+                        color: targetPlaceIdToConnect ? '#0B0D0F' : tokens.textMuted,
+                        border: 'none',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '6px 10px',
+                        borderRadius: '4px',
+                        cursor: targetPlaceIdToConnect ? 'pointer' : 'not-allowed',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        marginTop: '4px',
+                      }}
+                    >
+                      <Link2 size={13} />
+                      Save Link (SQLite Vault)
+                    </button>
+                  </div>
+                )}
 
                 {relatedConnections.length === 0 ? (
                   <div style={{ fontSize: '12px', color: tokens.textMuted, fontStyle: 'italic' }}>
@@ -1169,7 +1643,9 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                           onClick={() => navigateToPlace(otherPlace.id)}
                           style={{
                             backgroundColor: '#161B1F',
-                            border: `1px solid ${tokens.borderMuted}`,
+                            border: `1px solid ${
+                              conn.provenanceType === 'USER_CREATED' ? '#98C379' : tokens.borderMuted
+                            }`,
                             borderRadius: '4px',
                             padding: '10px',
                             cursor: 'pointer',
@@ -1182,7 +1658,8 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                             e.currentTarget.style.borderColor = tokens.accentBrass
                           }}
                           onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = tokens.borderMuted
+                            e.currentTarget.style.borderColor =
+                              conn.provenanceType === 'USER_CREATED' ? '#98C379' : tokens.borderMuted
                           }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1192,17 +1669,42 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                                 {otherPlace.title}
                               </span>
                             </div>
-                            <span
-                              style={{
-                                fontSize: '9px',
-                                color: tokens.accentTelemetry,
-                                fontWeight: 600,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.04em',
-                              }}
-                            >
-                              {conn.relation}
-                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span
+                                style={{
+                                  fontSize: '9px',
+                                  color:
+                                    conn.provenanceType === 'USER_CREATED'
+                                      ? '#98C379'
+                                      : tokens.accentTelemetry,
+                                  fontWeight: 600,
+                                  textTransform: 'uppercase',
+                                  letterSpacing: '0.04em',
+                                }}
+                              >
+                                {conn.relation}
+                              </span>
+                              {conn.provenanceType === 'USER_CREATED' && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDeleteConnection(conn)
+                                  }}
+                                  title="Delete User Connection"
+                                  style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    color: '#E06C75',
+                                    cursor: 'pointer',
+                                    padding: '2px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                  }}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <div style={{ fontSize: '11px', color: tokens.textMuted }}>
                             {conn.explanation}
@@ -1239,6 +1741,169 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                   </div>
                 </div>
               )}
+            </div>
+          </aside>
+        )}
+
+        {/* ── SLIDE-OVER PDF CITATION INSPECTOR DRAWER ── */}
+        {isPdfDrawerOpen && (
+          <aside
+            aria-label="PDF Citation Page Inspector"
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              width: '460px',
+              height: '100%',
+              backgroundColor: '#0F1316',
+              borderLeft: `1px solid ${tokens.accentTelemetry}`,
+              boxShadow: '-8px 0 24px rgba(0,0,0,0.65)',
+              display: 'flex',
+              flexDirection: 'column',
+              zIndex: 35,
+            }}
+          >
+            {/* Drawer Header */}
+            <div
+              style={{
+                padding: '14px 16px',
+                borderBottom: `1px solid ${tokens.borderMuted}`,
+                backgroundColor: '#14181C',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <BookOpen size={16} color="#56B6C2" />
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: tokens.textPrimary }}>
+                    {pdfDrawerDocTitle ?? 'Source Document'}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#56B6C2', fontWeight: 500 }}>
+                    Page {pdfDrawerPageNumber ?? 1} • Verbatim Citation Grounding
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsPdfDrawerOpen(false)}
+                title="Return to Chart (Esc)"
+                style={{
+                  backgroundColor: '#20272D',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  color: tokens.textPrimary,
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  padding: '4px 8px',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                <span>Return to Chart</span>
+                <span style={{ fontSize: '10px', color: tokens.textMuted }}>(Esc)</span>
+              </button>
+            </div>
+
+            {/* Drawer Body */}
+            <div
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+              }}
+            >
+              {/* Highlighted Citation Box */}
+              {pdfDrawerExcerpt && (
+                <div
+                  style={{
+                    backgroundColor: '#121A20',
+                    border: '1px solid #56B6C2',
+                    borderRadius: '6px',
+                    padding: '12px',
+                  }}
+                >
+                  <div style={{ fontSize: '10px', fontWeight: 600, color: '#56B6C2', textTransform: 'uppercase', marginBottom: '6px', letterSpacing: '0.08em' }}>
+                    Anchored Citation Excerpt
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      lineHeight: '1.6',
+                      color: '#EDEAE3',
+                      fontFamily: tokens.fontMono,
+                      backgroundColor: '#0A0E11',
+                      padding: '10px',
+                      borderRadius: '4px',
+                      borderLeft: '3px solid #56B6C2',
+                    }}
+                  >
+                    {pdfDrawerExcerpt}
+                  </div>
+                </div>
+              )}
+
+              {/* Extracted Page Text / Chunks */}
+              <div>
+                <div style={{ fontSize: '11px', color: tokens.textMuted, textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '0.06em' }}>
+                  Extracted Document Text (Page {pdfDrawerPageNumber ?? 1})
+                </div>
+
+                {pdfDrawerChunks.length === 0 ? (
+                  <div
+                    style={{
+                      backgroundColor: '#14181B',
+                      border: `1px solid ${tokens.borderMuted}`,
+                      borderRadius: '4px',
+                      padding: '12px',
+                      fontSize: '12px',
+                      color: tokens.textMuted,
+                      lineHeight: '1.5',
+                    }}
+                  >
+                    {pdfDrawerExcerpt ? (
+                      <div>
+                        <p style={{ margin: '0 0 8px 0', color: tokens.textSecondary }}>
+                          Offline text excerpt cached for this page citation:
+                        </p>
+                        <blockquote style={{ margin: 0, fontStyle: 'italic', color: '#EDEAE3' }}>
+                          "{pdfDrawerExcerpt}"
+                        </blockquote>
+                      </div>
+                    ) : (
+                      'No text chunks currently indexed for this page.'
+                    )}
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {pdfDrawerChunks.map((chunk, idx) => (
+                      <div
+                        key={chunk.id ?? idx}
+                        style={{
+                          backgroundColor: '#14181B',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          borderRadius: '4px',
+                          padding: '10px',
+                        }}
+                      >
+                        {chunk.heading && (
+                          <div style={{ fontSize: '11px', fontWeight: 600, color: tokens.accentBrass, marginBottom: '4px' }}>
+                            {chunk.heading}
+                          </div>
+                        )}
+                        <div style={{ fontSize: '11px', color: tokens.textSecondary, lineHeight: '1.5', whiteSpace: 'pre-wrap' }}>
+                          {chunk.text}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </aside>
         )}

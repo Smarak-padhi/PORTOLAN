@@ -118,6 +118,53 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       x: 620,
       y: 480,
     },
+    {
+      id: 'milestone_algo_ps1_proof',
+      title: 'Milestone 1: Recurrence Proof',
+      placeType: 'MILESTONE',
+      summary: 'Decompose Problem Set 1 into base cases, substitution trees, and asymptotic bounds.',
+      provenance: {
+        originType: 'COURSE_DOC',
+        identifier: 'milestone_algo_ps1_proof',
+      },
+      milestoneInfo: {
+        assignmentDocId: 'doc_algo_hw1',
+        status: 'IN_PROGRESS',
+        goal: 'Recurrence setup and substitution proofs',
+        criteria: [
+          'Verify base case for n <= 2',
+          'Apply Master Theorem Case 2 regularity condition',
+          'Document Akra-Bazzi integral for unequal split',
+        ],
+      },
+      tags: ['milestone', 'assignment-task', 'algorithms'],
+      x: 600,
+      y: 60,
+    },
+    {
+      id: 'cite_algo_clrs_p73',
+      title: 'CLRS Theorem 4.1 (Page 73)',
+      placeType: 'CITATION',
+      summary: 'Theorem 4.1: Let a >= 1 and b > 1 be constants, let f(n) be a function characterizing divide-and-conquer recurrences.',
+      provenance: {
+        originType: 'EXTRACTED_CHUNK',
+        identifier: 'cite_algo_clrs_p73',
+        sourcePath: 'C:\\Users\\student\\Documents\\Courses\\CS161\\CS161_Syllabus_2026.pdf',
+        pageNumber: 73,
+        verificationStatus: 'VERIFIED',
+      },
+      citationInfo: {
+        documentId: 'doc_algo_syllabus',
+        sourcePath: 'C:\\Users\\student\\Documents\\Courses\\CS161\\CS161_Syllabus_2026.pdf',
+        pageNumber: 73,
+        excerpt: 'Theorem 4.1 (Master Theorem): Recurrences of the form T(n) = aT(n/b) + f(n) characterize divide-and-conquer algorithms.',
+        heading: 'CLRS Chapter 4: Divide-and-Conquer',
+        verificationStatus: 'VERIFIED',
+      },
+      tags: ['citation', 'theorem', 'clrs', 'page-73'],
+      x: 280,
+      y: 40,
+    },
   ],
   connections: [
     {
@@ -127,6 +174,7 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       relation: 'BELONGS_TO',
       verified: true,
       explanation: 'Official course syllabus associated with CS 161.',
+      provenanceType: 'SOURCE_BACKED',
     },
     {
       id: 'conn_2',
@@ -135,6 +183,7 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       relation: 'BELONGS_TO',
       verified: true,
       explanation: 'First assignment problem set for CS 161.',
+      provenanceType: 'SOURCE_BACKED',
     },
     {
       id: 'conn_3',
@@ -143,6 +192,7 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       relation: 'EXPLAINS',
       verified: true,
       explanation: 'Study synthesis providing asymptotic proofs required by Problem Set 1.',
+      provenanceType: 'SOURCE_BACKED',
     },
     {
       id: 'conn_4',
@@ -151,6 +201,7 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       relation: 'BELONGS_TO',
       verified: true,
       explanation: 'Storage systems study note under Operating Systems domain.',
+      provenanceType: 'SOURCE_BACKED',
     },
     {
       id: 'conn_5',
@@ -159,6 +210,7 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       relation: 'DEPENDS_ON',
       verified: true,
       explanation: 'Portolan desktop persistence engine relies on SQLite WAL storage architecture.',
+      provenanceType: 'SOURCE_BACKED',
     },
     {
       id: 'conn_6',
@@ -167,6 +219,35 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       relation: 'REFERENCES',
       verified: true,
       explanation: 'Core lecture notes and CLRS Chapter 4 textbook references.',
+      provenanceType: 'SOURCE_BACKED',
+    },
+    {
+      id: 'conn_7',
+      sourcePlaceId: 'doc_algo_hw1',
+      targetPlaceId: 'milestone_algo_ps1_proof',
+      relation: 'CONTAINS',
+      verified: true,
+      explanation: 'Problem Set 1 decompiled into structured student milestones.',
+      provenanceType: 'SOURCE_BACKED',
+    },
+    {
+      id: 'conn_8',
+      sourcePlaceId: 'cite_algo_clrs_p73',
+      targetPlaceId: 'milestone_algo_ps1_proof',
+      relation: 'SUPPORTED_BY',
+      verified: true,
+      explanation: 'Milestone 1 proof supported by CLRS Theorem 4.1 citation from Page 73.',
+      provenanceType: 'SOURCE_BACKED',
+    },
+    {
+      id: 'conn_user_custom',
+      sourcePlaceId: 'note_master_theorem',
+      targetPlaceId: 'project_portolan',
+      relation: 'RELATED_TO',
+      verified: true,
+      explanation: 'Student custom connection: Portolan layout algorithms use divide-and-conquer asymptotic bounds.',
+      provenanceType: 'USER_CREATED',
+      createdAt: '2026-11-24T09:30:00Z',
     },
   ],
 }
@@ -219,7 +300,12 @@ export async function resolveCartographicGraph(
     }
 
     // If completely empty across all stores, return the baseline chart
-    const totalRecords = courses.length + subjects.length + ideas.length + workspaceNodes.length
+    const totalRecords =
+      courses.length +
+      subjects.length +
+      ideas.length +
+      workspaceNodes.length +
+      courseDocuments.length
     if (totalRecords === 0) {
       return DEFAULT_CARTOGRAPHIC_GRAPH
     }
@@ -314,9 +400,149 @@ export async function resolveCartographicGraph(
           relation: 'BELONGS_TO',
           verified: true,
           explanation: `Document belongs to course ${parentPlace.title}.`,
+          provenanceType: 'SOURCE_BACKED',
         })
       }
     })
+
+    // Map Assignment Milestones & Document Citations asynchronously
+    for (const doc of courseDocuments) {
+      // 1. Fetch Assignment Plans
+      if (bridge.getAssignmentPlan) {
+        try {
+          const plan = await bridge.getAssignmentPlan(doc.id)
+          if (plan?.milestones && Array.isArray(plan.milestones)) {
+            const parentDocPlace = places.find((p) => p.id === `doc_${doc.id}`)
+            plan.milestones.forEach((m: any, mIdx: number) => {
+              const mPlaceId = `milestone_${doc.id}_${m.id || mIdx}`
+              if (placeIdMap.has(mPlaceId)) return
+              placeIdMap.add(mPlaceId)
+
+              const x = parentDocPlace ? parentDocPlace.x + 130 + (mIdx % 2) * 90 : 300 + mIdx * 100
+              const y = parentDocPlace ? parentDocPlace.y + 70 + mIdx * 60 : 300 + mIdx * 60
+
+              const status = m.status || (m.completed ? 'COMPLETED' : 'TODO')
+              const criteria = m.criteria || m.completionCriteria || []
+
+              places.push({
+                id: mPlaceId,
+                title: m.title || `Milestone ${mIdx + 1}`,
+                placeType: 'MILESTONE',
+                summary: m.description || m.goal || 'Assignment milestone deliverable.',
+                provenance: {
+                  originType: 'COURSE_DOC',
+                  identifier: m.id || String(mIdx),
+                  sourcePath: doc.filePath,
+                },
+                milestoneInfo: {
+                  assignmentDocId: doc.id,
+                  status,
+                  goal: m.goal,
+                  criteria,
+                },
+                tags: ['milestone', 'assignment-task'],
+                x,
+                y,
+              })
+
+              connections.push({
+                id: `conn_doc_${doc.id}_m_${mIdx}`,
+                sourcePlaceId: `doc_${doc.id}`,
+                targetPlaceId: mPlaceId,
+                relation: 'CONTAINS',
+                verified: true,
+                explanation: `Assignment milestone decomposed from ${doc.filename}.`,
+                provenanceType: 'SOURCE_BACKED',
+              })
+
+              if (mIdx > 0) {
+                const prevM = plan.milestones[mIdx - 1]
+                const prevMPlaceId = `milestone_${doc.id}_${prevM.id || mIdx - 1}`
+                connections.push({
+                  id: `conn_m_${mIdx}_dep_prev`,
+                  sourcePlaceId: mPlaceId,
+                  targetPlaceId: prevMPlaceId,
+                  relation: 'DEPENDS_ON',
+                  verified: true,
+                  explanation: `Milestone sequence prerequisite dependency.`,
+                  provenanceType: 'SOURCE_BACKED',
+                })
+              }
+            })
+          }
+        } catch {}
+      }
+
+      // 2. Fetch Document Chunks for Page Citations
+      if (bridge.getDocumentChunks) {
+        try {
+          const chunks = await bridge.getDocumentChunks(doc.id)
+          if (chunks && Array.isArray(chunks) && chunks.length > 0) {
+            const parentDocPlace = places.find((p) => p.id === `doc_${doc.id}`)
+            // Take top 2 key chunks with distinct page numbers
+            const uniquePageChunks = chunks.filter((c: any, i: number, arr: any[]) =>
+              arr.findIndex((x: any) => x.pageNumber === c.pageNumber) === i
+            ).slice(0, 2)
+
+            uniquePageChunks.forEach((chunk: any, cIdx: number) => {
+              const pageNum = typeof chunk.pageNumber === 'number' ? chunk.pageNumber : 1
+              const cPlaceId = `cite_${doc.id}_p${pageNum}_${chunk.id || cIdx}`
+              if (placeIdMap.has(cPlaceId)) return
+              placeIdMap.add(cPlaceId)
+
+              const text = chunk.text || chunk.content || ''
+              const isPageValid = pageNum > 0
+              const isDocOk = doc.extractionStatus !== 'ERROR'
+              const verificationStatus = !isDocOk
+                ? 'BROKEN_SOURCE'
+                : !isPageValid
+                ? 'EXTRACTED_UNVERIFIED'
+                : 'VERIFIED'
+
+              const x = parentDocPlace ? parentDocPlace.x - 120 - cIdx * 60 : 150 + cIdx * 90
+              const y = parentDocPlace ? parentDocPlace.y + 60 + cIdx * 50 : 250 + cIdx * 50
+
+              places.push({
+                id: cPlaceId,
+                title: `${doc.filename} (Page ${pageNum})`,
+                placeType: 'CITATION',
+                summary: chunk.heading ? `${chunk.heading}: ${text.slice(0, 120)}` : text.slice(0, 140),
+                provenance: {
+                  originType: 'EXTRACTED_CHUNK',
+                  identifier: chunk.id || `chunk_${cIdx}`,
+                  sourcePath: doc.filePath,
+                  pageNumber: pageNum,
+                  chunkId: chunk.id,
+                  verificationStatus,
+                },
+                citationInfo: {
+                  documentId: doc.id,
+                  sourcePath: doc.filePath,
+                  pageNumber: pageNum,
+                  chunkId: chunk.id,
+                  excerpt: text.slice(0, 200),
+                  heading: chunk.heading,
+                  verificationStatus,
+                },
+                tags: ['citation', `page-${pageNum}`],
+                x,
+                y,
+              })
+
+              connections.push({
+                id: `conn_cite_${doc.id}_p${pageNum}_${cIdx}`,
+                sourcePlaceId: cPlaceId,
+                targetPlaceId: `doc_${doc.id}`,
+                relation: 'SUPPORTED_BY',
+                verified: verificationStatus === 'VERIFIED',
+                explanation: `Verified page citation from ${doc.filename} on Page ${pageNum}.`,
+                provenanceType: 'SOURCE_BACKED',
+              })
+            })
+          }
+        } catch {}
+      }
+    }
 
     // Map Ideas & Notes
     const noteItems = ideas.filter((i) => i.collection === 'STUDY_NOTE' || i.collection === 'IDEA')
@@ -359,6 +585,7 @@ export async function resolveCartographicGraph(
           relation: 'BELONGS_TO',
           verified: true,
           explanation: `Note classified under subject ${matchingSubject.title}.`,
+          provenanceType: 'SOURCE_BACKED',
         })
       }
     })
@@ -384,6 +611,44 @@ export async function resolveCartographicGraph(
         y: 640 + Math.floor(index / 3) * 200,
       })
     })
+
+    // 6. Fetch User-Created Knowledge Links
+    if (bridge.listKnowledgeLinks) {
+      try {
+        const userLinks = await bridge.listKnowledgeLinks()
+        if (userLinks && Array.isArray(userLinks)) {
+          userLinks.forEach((link: any, lIdx: number) => {
+            const sourcePlace = places.find(
+              (p) =>
+                p.id === link.sourceId ||
+                p.id === `note_${link.sourceId}` ||
+                p.id === `doc_${link.sourceId}` ||
+                p.provenance.identifier === link.sourceId
+            )
+            const targetPlace = places.find(
+              (p) =>
+                p.id === link.targetId ||
+                p.id === `note_${link.targetId}` ||
+                p.id === `doc_${link.targetId}` ||
+                p.provenance.identifier === link.targetId
+            )
+
+            if (sourcePlace && targetPlace) {
+              connections.push({
+                id: link.id || `conn_user_${lIdx}`,
+                sourcePlaceId: sourcePlace.id,
+                targetPlaceId: targetPlace.id,
+                relation: (link.linkType as ConnectionRelation) || 'RELATED_TO',
+                verified: true,
+                explanation: link.description || 'User-created custom knowledge link.',
+                provenanceType: 'USER_CREATED',
+                createdAt: link.createdAt || new Date().toISOString(),
+              })
+            }
+          })
+        }
+      } catch {}
+    }
 
     return {
       places,

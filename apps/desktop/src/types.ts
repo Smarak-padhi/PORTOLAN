@@ -1440,6 +1440,7 @@ export interface PortolanDesktopBridge {
   completeTask?(id: string, completed: boolean): Promise<IdeaRecord>
   linkKnowledgeItems?(sourceId: string, targetId: string, relationship?: string): Promise<KnowledgeLinkRecord>
   unlinkKnowledgeItems?(sourceId: string, targetId: string): Promise<boolean>
+  listKnowledgeLinks?(filter?: KnowledgeFilterInput): Promise<readonly KnowledgeLinkRecord[]>
   listStudySubjects?(): Promise<readonly StudySubjectSummary[]>
   exportKnowledgeMarkdown?(targetDirectory?: string): Promise<MarkdownExportResult>
   importKnowledgeMarkdown?(markdownContent: string): Promise<IdeaRecord>
