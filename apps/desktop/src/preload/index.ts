@@ -533,6 +533,9 @@ const bridge: GravitasDesktopBridge = {
   getCourseDocument: async (id: string): Promise<CourseDocumentRecord | null> => {
     return ipcRenderer.invoke('gravitas:documents-get', id)
   },
+  readDocumentBinary: async (documentId: string): Promise<{ success: boolean; data?: Uint8Array; error?: string }> => {
+    return ipcRenderer.invoke('gravitas:documents-read-binary', documentId)
+  },
   deleteCourseDocument: async (id: string): Promise<boolean> => {
     return ipcRenderer.invoke('gravitas:documents-delete', id)
   },

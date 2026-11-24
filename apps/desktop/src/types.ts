@@ -1514,6 +1514,7 @@ export interface PortolanDesktopBridge {
   ingestCourseDocument?(input: IngestDocumentInput): Promise<DocumentIngestionResult>
   listCourseDocuments?(courseId?: string): Promise<CourseDocumentRecord[]>
   getCourseDocument?(id: string): Promise<CourseDocumentRecord | null>
+  readDocumentBinary?(documentId: string): Promise<{ success: boolean; data?: Uint8Array; error?: string }>
   deleteCourseDocument?(id: string): Promise<boolean>
   searchCourseDocuments?(input: SearchDocumentsInput): Promise<CourseSearchResult>
 

@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -151,6 +151,16 @@ async function run() {
     }
   } catch (err) {
     console.warn('Could not copy KaTeX assets:', err)
+  }
+
+  // Copy PDF.js worker for offline, secure embedded PDF rendering
+  try {
+    const pdfWorkerSrc = join(__dirname, '../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs')
+    if (existsSync(pdfWorkerSrc)) {
+      copyFileSync(pdfWorkerSrc, join(__dirname, 'dist/renderer/assets/pdf.worker.min.mjs'))
+    }
+  } catch (err) {
+    console.warn('Could not copy PDF.js worker:', err)
   }
 
   console.log('Desktop package bundled successfully.')

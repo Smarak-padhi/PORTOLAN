@@ -14,7 +14,7 @@
 import { app, BrowserWindow, ipcMain, utilityProcess, session, Tray, Menu, nativeImage, globalShortcut, dialog, powerMonitor, shell } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join, resolve, basename } from 'node:path'
-import { existsSync, lstatSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, realpathSync, readFileSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { DesktopSupervisor } from './supervisor.js'
 import { resolvePortolanDataRoot, resolveGravitasDataRoot } from '@gravitas/core'
@@ -2833,6 +2833,39 @@ export function initMainIpc(
     }
     const svc = typeof ingestionServiceGetter === 'function' ? ingestionServiceGetter() : ingestionServiceGetter
     return svc.getDocument(id.trim())
+  })
+
+  handle('gravitas:documents-read-binary', async (_event, id: unknown): Promise<{ success: boolean; data?: Uint8Array; error?: string }> => {
+    if (typeof id !== 'string' || !id.trim() || id.length > 512) {
+      return { success: false, error: 'INVALID_ARGUMENT: Document id or path must be a non-empty string' }
+    }
+    const svc = typeof ingestionServiceGetter === 'function' ? ingestionServiceGetter() : ingestionServiceGetter
+    const trimmed = id.trim()
+    let filePath: string | null = null
+
+    // 1. Try resolving by documentId from SQLite storage
+    const doc = svc.getDocument(trimmed)
+    if (doc?.filePath) {
+      filePath = doc.filePath
+    } else if (existsSync(trimmed) && trimmed.toLowerCase().endsWith('.pdf')) {
+      // 2. Allow direct safe path if it exists on disk and is a PDF
+      filePath = trimmed
+    }
+
+    if (!filePath || !existsSync(filePath)) {
+      return { success: false, error: `ERR_FILE_NOT_FOUND: Document file not found on disk: ${trimmed}` }
+    }
+
+    try {
+      const stats = statSync(filePath)
+      if (stats.size > 100 * 1024 * 1024) {
+        return { success: false, error: 'ERR_FILE_TOO_LARGE: Document exceeds 100MB limit' }
+      }
+      const buffer = readFileSync(filePath)
+      return { success: true, data: new Uint8Array(buffer) }
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'ERR_IO_FAILURE' }
+    }
   })
 
   handle('gravitas:documents-delete', async (_event, id: unknown): Promise<boolean> => {

@@ -22,11 +22,13 @@ import type {
   PlaceFilterType,
   BreadcrumbItem,
   ViewportTransform,
+  AcademicCitationInfo,
 } from './cartographicModel.js'
 import {
   resolveCartographicGraph,
   DEFAULT_CARTOGRAPHIC_GRAPH,
 } from './knowledgeGraphResolver.js'
+import { PortolanEmbeddedPdfReader } from './PortolanEmbeddedPdfReader.js'
 import {
   Compass,
   GraduationCap,
@@ -104,6 +106,14 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
   // Status feedback toast
   const [actionFeedback, setActionFeedback] = useState<string | null>(null)
 
+  // Embedded Local PDF Evidence Reader state
+  const [isPdfReaderOpen, setIsPdfReaderOpen] = useState<boolean>(false)
+  const [pdfReaderDocId, setPdfReaderDocId] = useState<string>('')
+  const [pdfReaderDocTitle, setPdfReaderDocTitle] = useState<string>('')
+  const [pdfReaderSourcePath, setPdfReaderSourcePath] = useState<string | undefined>(undefined)
+  const [pdfReaderInitialPage, setPdfReaderInitialPage] = useState<number>(1)
+  const [pdfReaderCitationInfo, setPdfReaderCitationInfo] = useState<AcademicCitationInfo | null>(null)
+
   // Slide-over PDF citation inspector drawer state
   const [isPdfDrawerOpen, setIsPdfDrawerOpen] = useState<boolean>(false)
   const [pdfDrawerDocId, setPdfDrawerDocId] = useState<string | null>(null)
@@ -128,6 +138,37 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
     setGraph(resolved)
     return resolved
   }, [])
+
+  // Open embedded PDF evidence reader with full state preservation
+  const openPdfReader = useCallback(
+    (
+      docId: string,
+      pageNumber: number,
+      title: string,
+      sourcePath?: string,
+      citation?: AcademicCitationInfo | null
+    ) => {
+      setPdfReaderDocId(docId)
+      setPdfReaderDocTitle(title)
+      setPdfReaderSourcePath(sourcePath)
+      setPdfReaderInitialPage(pageNumber || 1)
+      setPdfReaderCitationInfo(citation || null)
+      setIsPdfReaderOpen(true)
+    },
+    []
+  )
+
+  // Known citation waypoints in the active document for intra-document navigation
+  const documentCitations = useMemo(() => {
+    if (!isPdfReaderOpen || !pdfReaderDocId) return []
+    return graph.places.filter(
+      (p) =>
+        p.placeType === 'CITATION' &&
+        (p.citationInfo?.documentId === pdfReaderDocId ||
+          p.provenance.identifier === pdfReaderDocId ||
+          (pdfReaderSourcePath && p.provenance.sourcePath === pdfReaderSourcePath))
+    )
+  }, [graph.places, isPdfReaderOpen, pdfReaderDocId, pdfReaderSourcePath])
 
   // Load knowledge graph from bridge on mount
   useEffect(() => {
@@ -439,8 +480,12 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
         return
       }
 
-      // Escape closes selection or drawer
+      // Escape closes reader, selection, or drawer
       if (e.key === 'Escape') {
+        if (isPdfReaderOpen) {
+          setIsPdfReaderOpen(false)
+          return
+        }
         if (isPdfDrawerOpen) {
           setIsPdfDrawerOpen(false)
           return
@@ -1188,11 +1233,12 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
 
                   <button
                     onClick={() =>
-                      openPdfDrawer(
+                      openPdfReader(
                         selectedPlace.citationInfo?.documentId ?? selectedPlace.provenance.identifier,
                         selectedPlace.citationInfo?.pageNumber ?? selectedPlace.provenance.pageNumber ?? 1,
                         selectedPlace.title,
-                        selectedPlace.citationInfo?.excerpt
+                        selectedPlace.citationInfo?.sourcePath ?? selectedPlace.provenance.sourcePath,
+                        selectedPlace.citationInfo
                       )
                     }
                     style={{
@@ -1213,7 +1259,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                     }}
                   >
                     <BookOpen size={14} color="#56B6C2" />
-                    Inspect Page in Source Document
+                    Read in Embedded PDF Surface
                   </button>
                 </div>
               )}
@@ -1346,6 +1392,41 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                   <div style={{ fontSize: '11px', color: tokens.textMuted }}>
                     Size: {Math.round(selectedPlace.provenance.fileSizeBytes / 1024)} KB
                   </div>
+                )}
+
+                {/* Embedded PDF Reader Trigger */}
+                {(selectedPlace.placeType === 'DOCUMENT' || selectedPlace.provenance.sourcePath?.toLowerCase().endsWith('.pdf')) && (
+                  <button
+                    onClick={() =>
+                      openPdfReader(
+                        selectedPlace.provenance.identifier,
+                        selectedPlace.citationInfo?.pageNumber || selectedPlace.provenance.pageNumber || 1,
+                        selectedPlace.title,
+                        selectedPlace.provenance.sourcePath,
+                        selectedPlace.citationInfo
+                      )
+                    }
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#1E2830',
+                      border: '1px solid #56B6C2',
+                      color: tokens.textPrimary,
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      padding: '7px 10px',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      marginTop: '10px',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <BookOpen size={14} color="#56B6C2" />
+                    Read in Embedded PDF Surface
+                  </button>
                 )}
 
                 {/* Host Filesystem Action Buttons */}
@@ -1906,6 +1987,27 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
               </div>
             </div>
           </aside>
+        )}
+
+        {/* ── EMBEDDED LOCAL PDF EVIDENCE READER ── */}
+        {isPdfReaderOpen && (
+          <PortolanEmbeddedPdfReader
+            tokens={tokens}
+            documentId={pdfReaderDocId}
+            documentTitle={pdfReaderDocTitle}
+            sourcePath={pdfReaderSourcePath}
+            initialPageNumber={pdfReaderInitialPage}
+            citationInfo={pdfReaderCitationInfo}
+            allDocumentCitations={documentCitations}
+            onClose={() => setIsPdfReaderOpen(false)}
+            onSelectCitation={(citationPlaceId) => {
+              setSelectedPlaceId(citationPlaceId)
+              const cPlace = graph.places.find((p) => p.id === citationPlaceId)
+              if (cPlace?.citationInfo) {
+                setPdfReaderCitationInfo(cPlace.citationInfo)
+              }
+            }}
+          />
         )}
 
         {/* Action feedback toast */}
