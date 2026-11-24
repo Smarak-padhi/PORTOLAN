@@ -860,8 +860,10 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
               const isFilteredOut =
                 !filteredPlaceIdSet.has(conn.sourcePlaceId) || !filteredPlaceIdSet.has(conn.targetPlaceId)
 
-              const isUserCreated = conn.provenanceType === 'USER_CREATED'
-              const isSystemDerived = conn.provenanceType === 'SYSTEM_DERIVED'
+              const isUserCreated =
+                conn.origin === 'USER_AUTHORED' || conn.provenanceType === 'USER_CREATED'
+              const isSystemDerived =
+                conn.origin === 'SYSTEM_DERIVED' || conn.provenanceType === 'SYSTEM_DERIVED'
 
               const strokeColor = isConnectedToSelected
                 ? '#D4A373'

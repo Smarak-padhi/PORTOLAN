@@ -33,6 +33,21 @@ export const ACADEMIC_STOP_WORDS = new Set([
   'blackboard', 'moodle', 'piazza', 'github', 'zoom', 'online', 'in-person',
 ])
 
+export const ADMINISTRATIVE_STOP_TERMS = new Set([
+  'guideline', 'guidelines', 'handbook', 'policy', 'policies', 'rubric', 'protocol',
+  'rules', 'collaboration', 'penalty', 'penalties', 'deadline', 'deadlines', 'honor',
+  'code', 'gradescope', 'announcement', 'announcements', 'notice', 'schedule', 'logistics',
+  'palette', 'palettes', 'color', 'colors', 'typography', 'illustration', 'illustrations',
+  'coffee', 'beans', 'pantry', 'confidential', 'exam', 'examination', 'midterm', 'final',
+  'patient', 'analgesia', 'hospital', 'clinic', 'poster', 'posters', 'graphic', 'design',
+])
+
+export const FUNCTION_WORDS = new Set([
+  'the', 'a', 'an', 'in', 'on', 'at', 'for', 'with', 'by', 'from', 'about',
+  'into', 'through', 'over', 'after', 'before', 'between', 'under', 'along',
+  'using', 'reviewing', 'studying', 'applying', 'proves', 'proving',
+])
+
 export interface ExtractTopicsOptions {
   readonly minOccurrences?: number
   readonly courseId?: string
@@ -69,7 +84,10 @@ export class TopicDiscoveryService {
     const results: Array<{ name: string; category: TopicCategory; excerpt: string }> = []
     const seen = new Set<string>()
 
-    const lines = text.split('\n')
+    // Normalize broken hyphenations across linebreaks (e.g. Dy-\nnamic -> Dynamic)
+    const normalizedText = text.replace(/([A-Za-z]+)-\s*\n\s*([A-Za-z]+)/g, '$1$2')
+
+    const lines = normalizedText.split('\n')
     for (const line of lines) {
       const cleanLine = line.trim()
       if (cleanLine.length < 5) continue
@@ -79,7 +97,7 @@ export class TopicDiscoveryService {
       for (const m of acronymMatches) {
         const acronym = m[1]
         const norm = this.normalizeTerm(acronym)
-        if (norm.length >= 2 && !ACADEMIC_STOP_WORDS.has(norm) && !seen.has(norm)) {
+        if (norm.length >= 2 && !ACADEMIC_STOP_WORDS.has(norm) && !ADMINISTRATIVE_STOP_TERMS.has(norm) && !seen.has(norm)) {
           seen.add(norm)
           results.push({
             name: acronym,
@@ -92,15 +110,33 @@ export class TopicDiscoveryService {
       // 2. Multi-Word Capitalized Concepts (e.g. "Stochastic Gradient Descent", "Support Vector Machines")
       const titleMatches = cleanLine.matchAll(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\b/g)
       for (const m of titleMatches) {
-        const phrase = m[1]
+        let phrase = m[1]
+        // Strip leading function words or academic stop words if capitalized at sentence start (e.g. "Studying Dynamic Programming" -> "Dynamic Programming")
+        while (true) {
+          const firstWord = phrase.split(/\s+/)[0]?.toLowerCase()
+          if (
+            firstWord &&
+            (FUNCTION_WORDS.has(firstWord) ||
+              ACADEMIC_STOP_WORDS.has(firstWord) ||
+              ADMINISTRATIVE_STOP_TERMS.has(firstWord))
+          ) {
+            const nextPart = phrase.slice(firstWord.length).trim()
+            if (nextPart.length > 0 && nextPart.includes(' ')) {
+              phrase = nextPart
+              continue
+            }
+          }
+          break
+        }
+
         const norm = this.normalizeTerm(phrase)
         const words = norm.split(' ')
 
-        // Prune if all words are stop words or starts with stop words (e.g. "Chapter Three", "Lecture Notes")
-        const startsWithStopWord = ACADEMIC_STOP_WORDS.has(words[0])
-        const hasStopWordOnly = words.every((w) => ACADEMIC_STOP_WORDS.has(w))
+        // Prune if any constituent word is in administrative stop terms or start with stop words
+        const startsWithStopWord = ACADEMIC_STOP_WORDS.has(words[0]) || ADMINISTRATIVE_STOP_TERMS.has(words[0]) || FUNCTION_WORDS.has(words[0])
+        const containsStopWord = words.some((w) => ADMINISTRATIVE_STOP_TERMS.has(w))
 
-        if (!startsWithStopWord && !hasStopWordOnly && norm.length >= 4 && !seen.has(norm)) {
+        if (!startsWithStopWord && !containsStopWord && norm.length >= 4 && !seen.has(norm)) {
           seen.add(norm)
           results.push({
             name: phrase,
@@ -113,18 +149,38 @@ export class TopicDiscoveryService {
       // 3. Theorem / Algorithm / Method phrases (e.g. "Cook-Levin Theorem", "Dijkstra's Algorithm")
       const theoremMatches = cleanLine.matchAll(/\b([A-Za-z0-9_'’-]+(?:\s+[A-Za-z0-9_'’-]+){0,3}\s+(?:Theorem|Algorithm|Method|Decomposition|Condition|Lemma|Principle))\b/gi)
       for (const m of theoremMatches) {
-        const phrase = m[1]
-        const norm = this.normalizeTerm(phrase)
+        let rawPhrase = m[1].trim()
+        while (true) {
+          const firstWord = rawPhrase.split(/\s+/)[0]?.toLowerCase()
+          if (
+            firstWord &&
+            (FUNCTION_WORDS.has(firstWord) ||
+              ACADEMIC_STOP_WORDS.has(firstWord) ||
+              ADMINISTRATIVE_STOP_TERMS.has(firstWord))
+          ) {
+            const nextPart = rawPhrase.slice(firstWord.length).trim()
+            if (nextPart.length > 0) {
+              rawPhrase = nextPart
+              continue
+            }
+          }
+          break
+        }
+
+        const norm = this.normalizeTerm(rawPhrase)
+        const words = norm.split(' ')
+        if (words.some((w) => ADMINISTRATIVE_STOP_TERMS.has(w))) continue
+
         if (norm.length >= 5 && !seen.has(norm)) {
           seen.add(norm)
-          const cat: TopicCategory = phrase.toLowerCase().includes('theorem')
+          const cat: TopicCategory = rawPhrase.toLowerCase().includes('theorem')
             ? 'THEOREM'
-            : phrase.toLowerCase().includes('algorithm') || phrase.toLowerCase().includes('method')
+            : rawPhrase.toLowerCase().includes('algorithm') || rawPhrase.toLowerCase().includes('method')
             ? 'METHOD'
             : 'CONCEPT'
 
           results.push({
-            name: phrase.trim(),
+            name: rawPhrase.trim(),
             category: cat,
             excerpt: cleanLine.slice(0, 140),
           })
@@ -179,6 +235,19 @@ export class TopicDiscoveryService {
       }
     }
 
+    // Pre-build Course Code / Alias Lookup Map
+    const courseAliasMap = new Map<string, string>()
+    try {
+      const courseRows = this.db.prepare('SELECT id, code FROM courses;').all() as any[]
+      for (const cr of courseRows) {
+        courseAliasMap.set(cr.id.toLowerCase(), cr.id)
+        if (cr.code) {
+          courseAliasMap.set(cr.code.toLowerCase().replace(/\s+/g, ''), cr.id)
+          courseAliasMap.set(cr.code.toLowerCase(), cr.id)
+        }
+      }
+    } catch {}
+
     // 1. Scan Personal Study Notes
     try {
       const noteRows = this.db
@@ -197,23 +266,45 @@ export class TopicDiscoveryService {
           tags = JSON.parse(note.tags_json || '[]')
         } catch {}
 
+        // Resolve matching courses for this note
+        const noteCourseIds: string[] = []
+        for (const tag of tags) {
+          const cleanTag = tag.toLowerCase().replace(/\s+/g, '')
+          if (courseAliasMap.has(cleanTag)) {
+            noteCourseIds.push(courseAliasMap.get(cleanTag)!)
+          } else if (tag.startsWith('course_')) {
+            noteCourseIds.push(tag)
+          }
+        }
+        const primaryCourseId = noteCourseIds.length > 0 ? noteCourseIds[0] : null
+
         for (const c of candidates) {
           registerTerm(c.name, c.category, {
             sourceId: String(note.id),
             sourceKind: 'NOTE',
             sourceTitle: String(note.title || 'Untitled Note'),
-            courseId: tags.find((t) => t.startsWith('course_') || t.match(/^[a-z]{2,4}\d{2,4}$/i)) || null,
+            courseId: primaryCourseId,
             excerpt: c.excerpt,
           })
         }
 
-        // Also register explicit note tags as concepts
+        // Also register explicit note tags as concepts (excluding course codes & administrative tags)
         for (const tag of tags) {
-          if (!tag.startsWith('citation:') && !tag.startsWith('page:') && tag !== 'study-note') {
+          const cleanTag = tag.toLowerCase().replace(/\s+/g, '')
+          if (
+            !tag.startsWith('citation:') &&
+            !tag.startsWith('page:') &&
+            tag !== 'study-note' &&
+            tag !== 'study-notes' &&
+            !courseAliasMap.has(cleanTag) &&
+            !ACADEMIC_STOP_WORDS.has(cleanTag) &&
+            !ADMINISTRATIVE_STOP_TERMS.has(cleanTag)
+          ) {
             registerTerm(tag, 'CONCEPT', {
               sourceId: String(note.id),
               sourceKind: 'NOTE',
               sourceTitle: String(note.title || 'Untitled Note'),
+              courseId: primaryCourseId,
               excerpt: `Note Tag: #${tag}`,
             })
           }

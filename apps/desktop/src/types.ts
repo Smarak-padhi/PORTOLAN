@@ -127,6 +127,8 @@ export type {
 } from './activity/index.js'
 
 export type {
+  RelationshipOrigin,
+  ReviewState,
   ConnectionTier,
   SuggestionStatus,
   DiscoverySourceKind,

@@ -199,6 +199,8 @@ export class ConnectionSuggestionService {
           sharedTopics: pair.sharedTopics,
           evidence: pair.evidence,
           confidenceScore: confidence,
+          origin: 'SYSTEM_DERIVED',
+          reviewState: 'PENDING',
           tier: 'SUGGESTED',
         }
 

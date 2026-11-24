@@ -13,6 +13,8 @@ import type {
   Connection,
   PlaceType,
   ConnectionRelation,
+  RelationshipOrigin,
+  ReviewState,
 } from './cartographicModel.js'
 
 /**
@@ -634,14 +636,25 @@ export async function resolveCartographicGraph(
             )
 
             if (sourcePlace && targetPlace) {
+              const origin: RelationshipOrigin =
+                link.origin ||
+                (link.tier === 'SOURCE_BACKED' || link.provenance_type === 'SOURCE_BACKED'
+                  ? 'SOURCE_BACKED'
+                  : link.tier === 'SYSTEM_DERIVED' || link.provenance_type === 'SYSTEM_DERIVED'
+                  ? 'SYSTEM_DERIVED'
+                  : 'USER_AUTHORED')
+              const reviewState: ReviewState = link.review_state || link.reviewState || 'ACCEPTED'
+
               connections.push({
                 id: link.id || `conn_user_${lIdx}`,
                 sourcePlaceId: sourcePlace.id,
                 targetPlaceId: targetPlace.id,
                 relation: (link.linkType as ConnectionRelation) || 'RELATED_TO',
                 verified: true,
-                explanation: link.description || 'User-created custom knowledge link.',
-                provenanceType: 'USER_CREATED',
+                explanation: link.explanation || link.description || 'Knowledge relationship link.',
+                origin,
+                reviewState,
+                provenanceType: origin === 'USER_AUTHORED' ? 'USER_CREATED' : origin,
                 createdAt: link.createdAt || new Date().toISOString(),
               })
             }

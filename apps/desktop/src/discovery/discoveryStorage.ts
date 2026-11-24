@@ -20,6 +20,8 @@ import type {
   ListSuggestionsFilter,
   SuggestionStatus,
   CrossCourseConcept,
+  RelationshipOrigin,
+  ReviewState,
 } from './types.js'
 
 export const DISCOVERY_SCHEMA_DDL = `
@@ -54,12 +56,16 @@ CREATE TABLE IF NOT EXISTS connection_suggestions (
   confidence_score REAL NOT NULL DEFAULT 0.5,
   tier TEXT NOT NULL DEFAULT 'SUGGESTED',
   status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'ACCEPTED', 'DISMISSED', 'SUPERSEDED')),
+  origin TEXT NOT NULL DEFAULT 'SYSTEM_DERIVED',
+  review_state TEXT NOT NULL DEFAULT 'PENDING' CHECK (review_state IN ('PENDING', 'ACCEPTED', 'DISMISSED')),
   created_at TEXT NOT NULL,
   reviewed_at TEXT,
   UNIQUE(source_id, target_id, suggested_relationship)
 );
 
 CREATE INDEX IF NOT EXISTS idx_conn_sugg_status ON connection_suggestions(status);
+CREATE INDEX IF NOT EXISTS idx_conn_sugg_rev_state ON connection_suggestions(review_state);
+CREATE INDEX IF NOT EXISTS idx_conn_sugg_origin ON connection_suggestions(origin);
 CREATE INDEX IF NOT EXISTS idx_conn_sugg_source ON connection_suggestions(source_id);
 CREATE INDEX IF NOT EXISTS idx_conn_sugg_target ON connection_suggestions(target_id);
 `
@@ -75,15 +81,65 @@ export class DiscoveryStorage {
   private initializeSchema(): void {
     this.db.exec(DISCOVERY_SCHEMA_DDL)
 
-    // Defensively migrate knowledge_links table with tier & evidence columns
+    // Defensively migrate connection_suggestions with origin and review_state columns
     try {
-      this.db.exec(`ALTER TABLE knowledge_links ADD COLUMN tier TEXT DEFAULT 'USER_CREATED';`)
+      this.db.exec(`ALTER TABLE connection_suggestions ADD COLUMN origin TEXT DEFAULT 'SYSTEM_DERIVED';`)
+    } catch {}
+    try {
+      this.db.exec(`ALTER TABLE connection_suggestions ADD COLUMN review_state TEXT DEFAULT 'PENDING';`)
+    } catch {}
+
+    // Defensively migrate knowledge_links table with origin, review_state, tier & evidence columns
+    try {
+      this.db.exec(`ALTER TABLE knowledge_links ADD COLUMN origin TEXT DEFAULT 'USER_AUTHORED';`)
+    } catch {}
+    try {
+      this.db.exec(`ALTER TABLE knowledge_links ADD COLUMN review_state TEXT DEFAULT 'ACCEPTED';`)
+    } catch {}
+    try {
+      this.db.exec(`ALTER TABLE knowledge_links ADD COLUMN tier TEXT DEFAULT 'USER_AUTHORED';`)
     } catch {}
     try {
       this.db.exec(`ALTER TABLE knowledge_links ADD COLUMN evidence_json TEXT DEFAULT '[]';`)
     } catch {}
     try {
       this.db.exec(`ALTER TABLE knowledge_links ADD COLUMN explanation TEXT;`)
+    } catch {}
+
+    // Backfill review_state and origin for connection_suggestions
+    try {
+      this.db.exec(`
+        UPDATE connection_suggestions
+        SET review_state = status
+        WHERE (review_state IS NULL OR review_state = '') AND status IN ('PENDING', 'ACCEPTED', 'DISMISSED');
+
+        UPDATE connection_suggestions
+        SET origin = CASE
+          WHEN tier = 'SOURCE_BACKED' THEN 'SOURCE_BACKED'
+          WHEN tier = 'USER_AUTHORED' OR tier = 'USER_CREATED' THEN 'USER_AUTHORED'
+          ELSE 'SYSTEM_DERIVED'
+        END
+        WHERE origin IS NULL OR origin = '';
+      `)
+    } catch {}
+
+    // Backfill knowledge_links: accepted system suggestions remain SYSTEM_DERIVED
+    try {
+      this.db.exec(`
+        UPDATE knowledge_links
+        SET origin = 'SYSTEM_DERIVED', review_state = 'ACCEPTED', tier = 'SYSTEM_DERIVED'
+        WHERE (source_id, target_id) IN (
+          SELECT source_id, target_id FROM connection_suggestions WHERE status = 'ACCEPTED' OR review_state = 'ACCEPTED'
+        );
+
+        UPDATE knowledge_links
+        SET origin = 'SOURCE_BACKED', review_state = 'ACCEPTED'
+        WHERE tier = 'SOURCE_BACKED';
+
+        UPDATE knowledge_links
+        SET origin = 'USER_AUTHORED', review_state = 'ACCEPTED'
+        WHERE origin IS NULL OR origin = '' OR origin = 'USER_CREATED';
+      `)
     } catch {}
   }
 
@@ -205,21 +261,27 @@ export class DiscoveryStorage {
     const now = new Date().toISOString()
     const id = `sugg_${randomUUID().replace(/-/g, '').slice(0, 16)}`
     const confidence = input.confidenceScore ?? 0.75
-    const tier = input.tier ?? 'SUGGESTED'
+    const origin: RelationshipOrigin =
+      input.origin || (input.tier === 'SOURCE_BACKED' ? 'SOURCE_BACKED' : 'SYSTEM_DERIVED')
+    const reviewState: ReviewState =
+      input.reviewState ||
+      (input.status === 'ACCEPTED' ? 'ACCEPTED' : input.status === 'DISMISSED' ? 'DISMISSED' : 'PENDING')
+    const tier = input.tier ?? origin
     const sharedTopicsJson = JSON.stringify(input.sharedTopics || [])
     const evidenceJson = JSON.stringify(input.evidence || [])
 
     // Check if dismissed previously
     const existing = this.db
       .prepare(`
-        SELECT id, status FROM connection_suggestions
+        SELECT id, status, review_state, origin FROM connection_suggestions
         WHERE source_id = ? AND target_id = ? AND suggested_relationship = ?;
       `)
       .get(input.sourceId, input.targetId, input.suggestedRelationship) as any
 
     if (existing) {
+      const existingState = existing.review_state || existing.status
       // If already reviewed, preserve review status
-      if (existing.status === 'DISMISSED' || existing.status === 'ACCEPTED') {
+      if (existingState === 'DISMISSED' || existingState === 'ACCEPTED') {
         return this.getSuggestion(existing.id)!
       }
 
@@ -230,10 +292,11 @@ export class DiscoveryStorage {
           SET explanation = ?,
               shared_topics_json = ?,
               evidence_json = ?,
-              confidence_score = ?
+              confidence_score = ?,
+              origin = ?
           WHERE id = ?;
         `)
-        .run(input.explanation, sharedTopicsJson, evidenceJson, confidence, existing.id)
+        .run(input.explanation, sharedTopicsJson, evidenceJson, confidence, origin, existing.id)
 
       return this.getSuggestion(existing.id)!
     }
@@ -244,8 +307,8 @@ export class DiscoveryStorage {
           id, source_id, target_id, source_type, target_type,
           source_title, target_title, source_course_id, target_course_id,
           suggested_relationship, explanation, shared_topics_json,
-          evidence_json, confidence_score, tier, status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?);
+          evidence_json, confidence_score, tier, status, origin, review_state, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
       `)
       .run(
         id,
@@ -263,6 +326,9 @@ export class DiscoveryStorage {
         evidenceJson,
         confidence,
         tier,
+        reviewState,
+        origin,
+        reviewState,
         now
       )
 
@@ -281,8 +347,10 @@ export class DiscoveryStorage {
       sharedTopics: input.sharedTopics || [],
       evidence: input.evidence || [],
       confidenceScore: confidence,
+      origin,
+      reviewState,
       tier,
-      status: 'PENDING',
+      status: reviewState,
       createdAt: now,
       reviewedAt: null,
     }
@@ -301,9 +369,15 @@ export class DiscoveryStorage {
     const conditions: string[] = []
     const params: any[] = []
 
-    if (filter?.status) {
-      conditions.push('status = ?')
-      params.push(filter.status)
+    const targetReviewState = filter?.reviewState || (filter?.status as ReviewState)
+    if (targetReviewState) {
+      conditions.push('(review_state = ? OR status = ?)')
+      params.push(targetReviewState, targetReviewState)
+    }
+
+    if (filter?.origin) {
+      conditions.push('origin = ?')
+      params.push(filter.origin)
     }
 
     if (filter?.courseId) {
@@ -338,6 +412,8 @@ export class DiscoveryStorage {
     const now = new Date().toISOString()
     const rel = customRelationship || sugg.suggestedRelationship
     const linkId = `link_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+    // CRITICAL: True origin is preserved (SYSTEM_DERIVED or SOURCE_BACKED); it is NOT user authored
+    const trueOrigin = sugg.origin || 'SYSTEM_DERIVED'
 
     this.db.exec('BEGIN IMMEDIATE TRANSACTION;')
     try {
@@ -346,20 +422,24 @@ export class DiscoveryStorage {
         .prepare(`
           UPDATE connection_suggestions
           SET status = 'ACCEPTED',
+              review_state = 'ACCEPTED',
               reviewed_at = ?
           WHERE id = ?;
         `)
         .run(now, id)
 
-      // 2. Insert into permanent knowledge_links with USER_CREATED tier provenance
+      // 2. Insert into permanent knowledge_links preserving true origin (SYSTEM_DERIVED) and review_state = ACCEPTED
       this.db
         .prepare(`
           INSERT INTO knowledge_links (
-            link_id, source_id, target_id, relationship, created_at, tier, evidence_json, explanation
-          ) VALUES (?, ?, ?, ?, ?, 'USER_CREATED', ?, ?)
+            link_id, source_id, target_id, relationship, created_at,
+            origin, review_state, tier, evidence_json, explanation
+          ) VALUES (?, ?, ?, ?, ?, ?, 'ACCEPTED', ?, ?, ?)
           ON CONFLICT(source_id, target_id) DO UPDATE SET
             relationship = excluded.relationship,
-            tier = 'USER_CREATED',
+            origin = excluded.origin,
+            review_state = 'ACCEPTED',
+            tier = excluded.tier,
             evidence_json = excluded.evidence_json,
             explanation = excluded.explanation;
         `)
@@ -369,6 +449,8 @@ export class DiscoveryStorage {
           sugg.targetId,
           rel,
           now,
+          trueOrigin,
+          trueOrigin,
           JSON.stringify(sugg.evidence),
           sugg.explanation
         )
@@ -392,6 +474,7 @@ export class DiscoveryStorage {
       .prepare(`
         UPDATE connection_suggestions
         SET status = 'DISMISSED',
+            review_state = 'DISMISSED',
             reviewed_at = ?
         WHERE id = ?;
       `)
@@ -403,7 +486,7 @@ export class DiscoveryStorage {
   public isSuggestionDismissed(sourceId: string, targetId: string, relationship?: string): boolean {
     let sql = `
       SELECT id FROM connection_suggestions
-      WHERE source_id = ? AND target_id = ? AND status = 'DISMISSED'
+      WHERE source_id = ? AND target_id = ? AND (status = 'DISMISSED' OR review_state = 'DISMISSED')
     `
     const params = [sourceId, targetId]
     if (relationship) {
@@ -494,6 +577,17 @@ export class DiscoveryStorage {
       evidence = JSON.parse(r.evidence_json || '[]')
     } catch {}
 
+    const origin: RelationshipOrigin =
+      r.origin ||
+      (r.tier === 'SOURCE_BACKED'
+        ? 'SOURCE_BACKED'
+        : r.tier === 'USER_AUTHORED' || r.tier === 'USER_CREATED'
+        ? 'USER_AUTHORED'
+        : 'SYSTEM_DERIVED')
+    const reviewState: ReviewState =
+      (r.review_state as ReviewState) ||
+      (r.status === 'ACCEPTED' ? 'ACCEPTED' : r.status === 'DISMISSED' ? 'DISMISSED' : 'PENDING')
+
     return {
       id: String(r.id),
       sourceId: String(r.source_id),
@@ -509,8 +603,10 @@ export class DiscoveryStorage {
       sharedTopics,
       evidence,
       confidenceScore: Number(r.confidence_score) || 0.5,
-      tier: r.tier,
-      status: r.status as SuggestionStatus,
+      origin,
+      reviewState,
+      tier: origin,
+      status: reviewState,
       createdAt: String(r.created_at),
       reviewedAt: r.reviewed_at ? String(r.reviewed_at) : null,
     }

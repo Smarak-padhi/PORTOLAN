@@ -28,7 +28,9 @@ export type ConnectionRelation =
   | 'CONTAINS'
   | 'SUPPORTED_BY'
 
-export type ConnectionProvenanceType = 'SOURCE_BACKED' | 'SYSTEM_DERIVED' | 'USER_CREATED'
+export type RelationshipOrigin = 'SOURCE_BACKED' | 'SYSTEM_DERIVED' | 'USER_AUTHORED'
+export type ReviewState = 'PENDING' | 'ACCEPTED' | 'DISMISSED'
+export type ConnectionProvenanceType = RelationshipOrigin | 'USER_CREATED'
 
 export type CitationVerificationStatus =
   | 'VERIFIED'
@@ -86,6 +88,8 @@ export interface Connection {
   readonly relation: ConnectionRelation
   readonly verified: boolean
   readonly explanation: string
+  readonly origin?: RelationshipOrigin
+  readonly reviewState?: ReviewState
   readonly provenanceType?: ConnectionProvenanceType
   readonly createdAt?: string
 }

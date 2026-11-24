@@ -10,9 +10,13 @@
  * 100% offline, deterministic, zero-hallucination.
  */
 
-export type ConnectionTier = 'SOURCE_BACKED' | 'SYSTEM_DERIVED' | 'SUGGESTED' | 'USER_CREATED'
+export type RelationshipOrigin = 'SOURCE_BACKED' | 'SYSTEM_DERIVED' | 'USER_AUTHORED'
 
-export type SuggestionStatus = 'PENDING' | 'ACCEPTED' | 'DISMISSED' | 'SUPERSEDED'
+export type ReviewState = 'PENDING' | 'ACCEPTED' | 'DISMISSED'
+
+export type ConnectionTier = RelationshipOrigin | 'SUGGESTED' | 'USER_CREATED'
+
+export type SuggestionStatus = ReviewState | 'SUPERSEDED'
 
 export type DiscoverySourceKind = 'DOCUMENT' | 'NOTE' | 'COURSE' | 'MILESTONE'
 
@@ -62,6 +66,8 @@ export interface ConnectionSuggestion {
   readonly sharedTopics: readonly string[]
   readonly evidence: readonly SuggestionEvidenceItem[]
   readonly confidenceScore: number
+  readonly origin: RelationshipOrigin
+  readonly reviewState: ReviewState
   readonly tier: ConnectionTier
   readonly status: SuggestionStatus
   readonly createdAt: string
@@ -94,11 +100,16 @@ export interface CreateSuggestionInput {
   readonly sharedTopics?: readonly string[]
   readonly evidence?: readonly SuggestionEvidenceItem[]
   readonly confidenceScore?: number
+  readonly origin?: RelationshipOrigin
+  readonly reviewState?: ReviewState
   readonly tier?: ConnectionTier
+  readonly status?: SuggestionStatus
 }
 
 export interface ListSuggestionsFilter {
+  readonly reviewState?: ReviewState
   readonly status?: SuggestionStatus
+  readonly origin?: RelationshipOrigin
   readonly courseId?: string
   readonly limit?: number
 }

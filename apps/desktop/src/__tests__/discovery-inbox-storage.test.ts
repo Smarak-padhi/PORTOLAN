@@ -1,12 +1,13 @@
 /**
  * Portolan — Discovery Inbox Storage & Review Lifecycle Test Suite
  *
- * Verifies Phase 4 & 6 storage requirements:
- * 1. Initializing schema tables (discovered_topics, connection_suggestions, knowledge_links).
+ * Verifies Phase 1 Origin & Review State separation:
+ * 1. Initializing schema tables with origin and review_state columns.
  * 2. Suggestion status lifecycle (PENDING -> ACCEPTED -> promoted to knowledge_links).
- * 3. Suggestion dismissal (PENDING -> DISMISSED with timestamp).
- * 4. Cross-course concept aggregation.
- * 5. Tier assignment (Accepted suggestions become USER_CREATED links).
+ * 3. Provenance preservation: Accepted suggestions retain SYSTEM_DERIVED origin, never falsely claiming USER_AUTHORED.
+ * 4. Suggestion dismissal (PENDING -> DISMISSED with timestamp) retains true origin.
+ * 5. Cross-course concept aggregation.
+ * 6. Non-destructive migration and backfill.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
@@ -17,7 +18,7 @@ import { IdeasVaultStore } from '../assistant/ideasVault.js'
 import { DiscoveryStorage } from '../discovery/discoveryStorage.js'
 import type { CreateSuggestionInput } from '../discovery/types.js'
 
-describe('Discovery Storage & Inbox Review Lifecycle', () => {
+describe('Discovery Storage & Inbox Review Lifecycle (Origin vs Review State)', () => {
   let tempDir: string
   let vaultStore: IdeasVaultStore
   let storage: DiscoveryStorage
@@ -37,7 +38,7 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
     } catch {}
   })
 
-  it('1. saves and lists pending suggestions', () => {
+  it('1. saves and lists pending suggestions with SYSTEM_DERIVED origin and PENDING reviewState', () => {
     const input: CreateSuggestionInput = {
       sourceId: 'place_source_1',
       targetId: 'place_target_1',
@@ -51,6 +52,8 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
       explanation: 'Shared verified topic Master Theorem found in lecture and notes',
       sharedTopics: ['Master Theorem'],
       confidenceScore: 0.88,
+      origin: 'SYSTEM_DERIVED',
+      reviewState: 'PENDING',
       evidence: [
         {
           sourceKind: 'DOCUMENT',
@@ -63,16 +66,18 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
 
     const saved = storage.saveSuggestion(input)
     expect(saved.id).toBeDefined()
+    expect(saved.origin).toBe('SYSTEM_DERIVED')
+    expect(saved.reviewState).toBe('PENDING')
     expect(saved.status).toBe('PENDING')
-    expect(saved.tier).toBe('SUGGESTED')
 
-    const pendingList = storage.listSuggestions({ status: 'PENDING' })
+    const pendingList = storage.listSuggestions({ reviewState: 'PENDING' })
     expect(pendingList.length).toBe(1)
     expect(pendingList[0].id).toBe(saved.id)
+    expect(pendingList[0].origin).toBe('SYSTEM_DERIVED')
     expect(pendingList[0].explanation).toBe(input.explanation)
   })
 
-  it('2. accepts a suggestion: marks status ACCEPTED and promotes to knowledge_links as USER_CREATED', () => {
+  it('2. accepts a suggestion: sets reviewState ACCEPTED while preserving origin SYSTEM_DERIVED in knowledge_links', () => {
     const input: CreateSuggestionInput = {
       sourceId: 'note_calc',
       targetId: 'doc_stewart',
@@ -84,6 +89,7 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
       explanation: 'Note cites Taylor Series expansion from Stewart Calculus',
       sharedTopics: ['Taylor Series'],
       confidenceScore: 0.95,
+      origin: 'SYSTEM_DERIVED',
       evidence: [],
     }
 
@@ -94,21 +100,23 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
 
     // Check status updated in suggestions
     const updated = storage.getSuggestion(saved.id)
-    expect(updated?.status).toBe('ACCEPTED')
+    expect(updated?.reviewState).toBe('ACCEPTED')
+    expect(updated?.origin).toBe('SYSTEM_DERIVED')
     expect(updated?.reviewedAt).toBeDefined()
 
-    // Verify presence in knowledge_links table with USER_CREATED tier
+    // CRITICAL: Verify presence in knowledge_links table retains SYSTEM_DERIVED origin, NOT USER_AUTHORED
     const db = vaultStore.getDatabase()
     const linkRow = db
       .prepare('SELECT * FROM knowledge_links WHERE source_id = ? AND target_id = ?')
       .get('note_calc', 'doc_stewart') as any
 
     expect(linkRow).toBeDefined()
-    expect(linkRow.tier).toBe('USER_CREATED')
+    expect(linkRow.origin).toBe('SYSTEM_DERIVED')
+    expect(linkRow.review_state).toBe('ACCEPTED')
     expect(linkRow.relationship).toBe('REFERENCES')
   })
 
-  it('3. dismisses a suggestion and records dismissal timestamp', () => {
+  it('3. dismisses a suggestion: sets reviewState DISMISSED while preserving origin SYSTEM_DERIVED', () => {
     const input: CreateSuggestionInput = {
       sourceId: 'place_a',
       targetId: 'place_b',
@@ -120,6 +128,7 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
       explanation: 'Weak coincidental match',
       sharedTopics: ['Overview'],
       confidenceScore: 0.65,
+      origin: 'SYSTEM_DERIVED',
       evidence: [],
     }
 
@@ -129,15 +138,17 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
     expect(dismissed.success).toBe(true)
 
     const updated = storage.getSuggestion(saved.id)
-    expect(updated?.status).toBe('DISMISSED')
+    expect(updated?.reviewState).toBe('DISMISSED')
+    expect(updated?.origin).toBe('SYSTEM_DERIVED')
     expect(updated?.reviewedAt).toBeDefined()
 
-    const pending = storage.listSuggestions({ status: 'PENDING' })
+    const pending = storage.listSuggestions({ reviewState: 'PENDING' })
     expect(pending.length).toBe(0)
 
-    const dismissedList = storage.listSuggestions({ status: 'DISMISSED' })
+    const dismissedList = storage.listSuggestions({ reviewState: 'DISMISSED' })
     expect(dismissedList.length).toBe(1)
     expect(dismissedList[0].id).toBe(saved.id)
+    expect(dismissedList[0].origin).toBe('SYSTEM_DERIVED')
   })
 
   it('4. aggregates cross-course concepts correctly across multiple courses', () => {
@@ -182,5 +193,23 @@ describe('Discovery Storage & Inbox Review Lifecycle', () => {
     expect(crossCourse[0].occurrences.length).toBe(3)
     expect(crossCourse[0].sharedDocumentCount).toBe(2)
     expect(crossCourse[0].sharedNoteCount).toBe(1)
+  })
+
+  it('5. verifies schema migration correctly backfills legacy rows without data loss', () => {
+    const db = vaultStore.getDatabase()
+
+    // Insert legacy row with old tier column into knowledge_links
+    db.prepare(`
+      INSERT INTO knowledge_links (link_id, source_id, target_id, relationship, created_at, tier)
+      VALUES ('legacy_link_1', 'note_legacy', 'doc_legacy', 'REFERENCES', '2026-11-20T00:00:00Z', 'USER_CREATED');
+    `).run()
+
+    // Re-initialize DiscoveryStorage on this database
+    const storageReinit = new DiscoveryStorage(db)
+    expect(storageReinit).toBeDefined()
+
+    const row = db.prepare('SELECT origin, review_state FROM knowledge_links WHERE link_id = ?').get('legacy_link_1') as any
+    expect(row.origin).toBe('USER_AUTHORED')
+    expect(row.review_state).toBe('ACCEPTED')
   })
 })

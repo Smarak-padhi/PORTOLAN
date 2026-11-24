@@ -52,9 +52,9 @@ export const DiscoveryInboxView: React.FC<DiscoveryInboxViewProps> = ({
 
     try {
       if (bridge.listConnectionSuggestions) {
-        const pending = await bridge.listConnectionSuggestions({ status: 'PENDING' })
+        const pending = await bridge.listConnectionSuggestions({ reviewState: 'PENDING', status: 'PENDING' })
         setSuggestions(pending)
-        const accepted = await bridge.listConnectionSuggestions({ status: 'ACCEPTED' })
+        const accepted = await bridge.listConnectionSuggestions({ reviewState: 'ACCEPTED', status: 'ACCEPTED' })
         setAcceptedSuggestions(accepted)
       }
       if (bridge.getCrossCourseConcepts) {
@@ -456,7 +456,20 @@ export const DiscoveryInboxView: React.FC<DiscoveryInboxViewProps> = ({
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', backgroundColor: '#238636', color: '#FFF', fontWeight: 600 }}>
-                          ACCEPTED LINK
+                          ACCEPTED BY STUDENT
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '10.5px',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            backgroundColor: '#D2992222',
+                            color: '#E3B341',
+                            border: '1px solid #D2992255',
+                            fontWeight: 500,
+                          }}
+                        >
+                          Origin: {sugg.origin === 'SOURCE_BACKED' ? 'Source Backed' : sugg.origin === 'USER_AUTHORED' ? 'User Authored' : 'System Derived'}
                         </span>
                         <span style={{ fontWeight: 600, fontSize: '13px' }}>
                           {sugg.sourceTitle} ➔ {sugg.targetTitle}
@@ -467,6 +480,9 @@ export const DiscoveryInboxView: React.FC<DiscoveryInboxViewProps> = ({
                       </span>
                     </div>
                     <div style={{ fontSize: '12px', color: '#8B949E' }}>{sugg.explanation}</div>
+                    <div style={{ fontSize: '11px', color: '#6E7681', fontStyle: 'italic' }}>
+                      Linked to knowledge map as an active rhumb line. True system derivation preserved.
+                    </div>
                   </div>
                 ))}
               </div>
@@ -625,6 +641,35 @@ const SuggestionCard: React.FC<SuggestionCardProps> = ({
             }}
           >
             {suggestion.suggestedRelationship.toUpperCase().replace(/_/g, ' ')}
+          </span>
+          <span
+            style={{
+              fontSize: '10.5px',
+              padding: '2px 6px',
+              borderRadius: '4px',
+              backgroundColor:
+                suggestion.origin === 'SOURCE_BACKED'
+                  ? '#388BFD22'
+                  : suggestion.origin === 'USER_AUTHORED'
+                  ? '#23863622'
+                  : '#D2992222',
+              color:
+                suggestion.origin === 'SOURCE_BACKED'
+                  ? '#58A6FF'
+                  : suggestion.origin === 'USER_AUTHORED'
+                  ? '#7EE787'
+                  : '#E3B341',
+              border: `1px solid ${
+                suggestion.origin === 'SOURCE_BACKED'
+                  ? '#388BFD55'
+                  : suggestion.origin === 'USER_AUTHORED'
+                  ? '#23863655'
+                  : '#D2992255'
+              }`,
+              fontWeight: 600,
+            }}
+          >
+            Origin: {suggestion.origin === 'SOURCE_BACKED' ? 'Source Backed' : suggestion.origin === 'USER_AUTHORED' ? 'User Authored' : 'System Derived'}
           </span>
           <span style={{ fontSize: '11px', color: tokens.textMuted }}>
             Confidence: <strong style={{ color: confidencePercent >= 80 ? '#7EE787' : '#E3B341' }}>{confidencePercent}%</strong>
