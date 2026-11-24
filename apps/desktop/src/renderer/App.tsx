@@ -35,6 +35,7 @@ import {
   type CourseFlowView,
 } from './components/courses/index.js'
 import { LibraryView } from './components/library/LibraryView.js'
+import { DiscoveryInboxView } from './components/discovery/DiscoveryInboxView.js'
 import { PortolanCartographicWorkspace } from './components/cartography/index.js'
 import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
@@ -373,9 +374,9 @@ export const App: React.FC = () => {
         .catch((err) => console.warn('Could not load resume context:', err))
     }
 
-    // Keyboard shortcut handlers
+    // Keyboard shortcut handlers (Ctrl+P: Universal Search, Alt+Space: Dialogue, Esc: Close)
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 'k' || e.key === 'K')) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
         e.preventDefault()
         setIsSearchModalOpen((prev) => !prev)
       } else if (e.altKey && e.code === 'Space') {
@@ -820,6 +821,21 @@ export const App: React.FC = () => {
                 </button>
               )}
               <button
+                onClick={() => setActiveSurface('DISCOVERY')}
+                style={{
+                  padding: '3px 10px',
+                  borderRadius: '4px',
+                  backgroundColor: '#161B22',
+                  color: '#56B6C2',
+                  border: '1px solid #28323A',
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                Discovery Inbox
+              </button>
+              <button
                 onClick={() => setIsSearchModalOpen(true)}
                 style={{
                   padding: '3px 10px',
@@ -929,6 +945,24 @@ export const App: React.FC = () => {
 
             {activeSurface === 'LIBRARY' && (
               <LibraryView tokens={currentTokens} />
+            )}
+
+            {activeSurface === 'DISCOVERY' && (
+              <DiscoveryInboxView
+                tokens={currentTokens}
+                onOpenPdfReader={(documentId, _pageNumber) => {
+                  setFocusedMapPlaceId(documentId)
+                  setActiveSurface('MAP')
+                }}
+                onOpenCourse={(courseId) => {
+                  setActiveSurface('COURSES')
+                  setCourseFlow({ mode: 'WORKSPACE', courseId })
+                }}
+                onOpenNote={(noteId) => {
+                  setActiveFolioNoteId(noteId)
+                  setActiveSurface('ADA_FOLIO')
+                }}
+              />
             )}
 
             {activeSurface === 'ADA_FOLIO' && (

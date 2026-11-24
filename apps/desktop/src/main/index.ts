@@ -132,6 +132,11 @@ import {
   type RecordActivityInput,
   type ResumeLearningContext,
 } from '../activity/index.js'
+import {
+  DiscoveryStorage,
+  TopicDiscoveryService,
+  ConnectionSuggestionService,
+} from '../discovery/index.js'
 import { DesktopContinuityManager, ContinuityError } from './continuity.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -330,6 +335,50 @@ export function getRecentActivityService(customDataRoot?: string): RecentActivit
 
 export function resetRecentActivityService(service?: RecentActivityService | null): void {
   activeRecentActivityService = service ?? null
+}
+
+let activeDiscoveryStorage: DiscoveryStorage | null = null
+let activeTopicDiscoveryService: TopicDiscoveryService | null = null
+let activeConnectionSuggestionService: ConnectionSuggestionService | null = null
+
+export function getDiscoveryStorage(customDataRoot?: string): DiscoveryStorage {
+  if (activeDiscoveryStorage) return activeDiscoveryStorage
+  const libSvc = getLibraryService(customDataRoot)
+  activeDiscoveryStorage = new DiscoveryStorage(libSvc.getStorage().getDatabase())
+  return activeDiscoveryStorage
+}
+
+export function resetDiscoveryStorage(storage?: DiscoveryStorage | null): void {
+  activeDiscoveryStorage = storage ?? null
+}
+
+export function getTopicDiscoveryService(customDataRoot?: string): TopicDiscoveryService {
+  if (activeTopicDiscoveryService) return activeTopicDiscoveryService
+  const storage = getDiscoveryStorage(customDataRoot)
+  const libSvc = getLibraryService(customDataRoot)
+  activeTopicDiscoveryService = new TopicDiscoveryService(libSvc.getStorage().getDatabase(), storage)
+  return activeTopicDiscoveryService
+}
+
+export function resetTopicDiscoveryService(service?: TopicDiscoveryService | null): void {
+  activeTopicDiscoveryService = service ?? null
+}
+
+export function getConnectionSuggestionService(customDataRoot?: string): ConnectionSuggestionService {
+  if (activeConnectionSuggestionService) return activeConnectionSuggestionService
+  const storage = getDiscoveryStorage(customDataRoot)
+  const topicSvc = getTopicDiscoveryService(customDataRoot)
+  const libSvc = getLibraryService(customDataRoot)
+  activeConnectionSuggestionService = new ConnectionSuggestionService(
+    libSvc.getStorage().getDatabase(),
+    storage,
+    topicSvc
+  )
+  return activeConnectionSuggestionService
+}
+
+export function resetConnectionSuggestionService(service?: ConnectionSuggestionService | null): void {
+  activeConnectionSuggestionService = service ?? null
 }
 
 export let continuityManager = new DesktopContinuityManager({
@@ -1678,8 +1727,19 @@ export function initMainIpc(
   tutorEngineGetter: (() => SocraticTutorEngine) | SocraticTutorEngine = () => getSocraticTutorEngine(),
   libraryServiceGetter: (() => LibraryService) | LibraryService = () => getLibraryService(),
   unifiedSearchGetter: (() => UnifiedSearchService) | UnifiedSearchService = () => getUnifiedSearchService(),
-  recentActivityGetter: (() => RecentActivityService) | RecentActivityService = () => getRecentActivityService()
+  recentActivityGetter: (() => RecentActivityService) | RecentActivityService = () => getRecentActivityService(),
+  discoveryStorageGetter: (() => DiscoveryStorage) | DiscoveryStorage = () => getDiscoveryStorage(),
+  topicDiscoveryGetter: (() => TopicDiscoveryService) | TopicDiscoveryService = () => getTopicDiscoveryService(),
+  suggestionGetter: (() => ConnectionSuggestionService) | ConnectionSuggestionService = () => getConnectionSuggestionService()
 ): void {
+  const resolveDiscoveryStorage = (): DiscoveryStorage =>
+    typeof discoveryStorageGetter === 'function' ? discoveryStorageGetter() : discoveryStorageGetter
+
+  const resolveTopicDiscovery = (): TopicDiscoveryService =>
+    typeof topicDiscoveryGetter === 'function' ? topicDiscoveryGetter() : topicDiscoveryGetter
+
+  const resolveSuggestions = (): ConnectionSuggestionService =>
+    typeof suggestionGetter === 'function' ? suggestionGetter() : suggestionGetter
   const resolveBindingService = (): RepositoryBindingService =>
     typeof bindingServiceGetter === 'function' ? bindingServiceGetter() : bindingServiceGetter
 
@@ -3382,6 +3442,76 @@ export function initMainIpc(
     }
     const svc = resolveRecentActivity()
     return svc.getResumeContext()
+  })
+
+  // ── Knowledge Discovery & Explainable Suggestions (Loop 008) ────────────────
+  handle('gravitas:discovery-discover-topics', async (event, options: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const svc = resolveTopicDiscovery()
+    return svc.discoverAllTopics(options as any)
+  })
+
+  handle('gravitas:discovery-list-topics', async (event, category: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const storage = resolveDiscoveryStorage()
+    return storage.listTopics(typeof category === 'string' ? { category: category as any } : undefined)
+  })
+
+  handle('gravitas:discovery-generate-suggestions', async (event, options: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const svc = resolveSuggestions()
+    return svc.generateSuggestions(options as any)
+  })
+
+  handle('gravitas:discovery-list-suggestions', async (event, filter: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const storage = resolveDiscoveryStorage()
+    return storage.listSuggestions(filter as any)
+  })
+
+  handle('gravitas:discovery-accept-suggestion', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    if (!payload || typeof payload !== 'object' || typeof (payload as any).id !== 'string') {
+      throw new Error('INVALID_ARGUMENT: payload.id must be a string')
+    }
+    const storage = resolveDiscoveryStorage()
+    return storage.acceptSuggestion((payload as any).id, (payload as any).customRelationship)
+  })
+
+  handle('gravitas:discovery-dismiss-suggestion', async (event, id: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    if (typeof id !== 'string' || !id.trim()) {
+      throw new Error('INVALID_ARGUMENT: id must be a string')
+    }
+    const storage = resolveDiscoveryStorage()
+    return storage.dismissSuggestion(id.trim())
+  })
+
+  handle('gravitas:discovery-cross-course', async (event) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const storage = resolveDiscoveryStorage()
+    return storage.getCrossCourseConcepts()
   })
 }
 

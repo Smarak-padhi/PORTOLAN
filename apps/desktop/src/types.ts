@@ -125,6 +125,27 @@ export type {
   ResumeLearningContext,
   RecordActivityInput,
 } from './activity/index.js'
+
+export type {
+  ConnectionTier,
+  SuggestionStatus,
+  DiscoverySourceKind,
+  TopicOccurrence,
+  TopicCategory,
+  DiscoveredTopic,
+  SuggestionEvidenceItem,
+  ConnectionSuggestion,
+  CrossCourseConcept,
+  CreateSuggestionInput,
+  ListSuggestionsFilter,
+} from './discovery/types.js'
+import type {
+  TopicCategory,
+  DiscoveredTopic,
+  ConnectionSuggestion,
+  CrossCourseConcept,
+  ListSuggestionsFilter,
+} from './discovery/types.js'
 export type {
   DoctorReport,
   PersonaArchetype,
@@ -1584,6 +1605,15 @@ export interface PortolanDesktopBridge {
   recordActivity?(input: RecordActivityInput): Promise<RecentActivityItem>
   listRecentActivity?(limit?: number): Promise<RecentActivityItem[]>
   getResumeLearningContext?(): Promise<ResumeLearningContext>
+
+  // Knowledge Discovery & Suggestions (Phase 2-4)
+  discoverTopics?(options?: { minOccurrences?: number; courseId?: string }): Promise<DiscoveredTopic[]>
+  listDiscoveredTopics?(category?: TopicCategory): Promise<DiscoveredTopic[]>
+  generateConnectionSuggestions?(options?: { minConfidence?: number; courseId?: string }): Promise<ConnectionSuggestion[]>
+  listConnectionSuggestions?(filter?: ListSuggestionsFilter): Promise<ConnectionSuggestion[]>
+  acceptConnectionSuggestion?(id: string, customRelationship?: string): Promise<{ success: boolean; linkId?: string; error?: string }>
+  dismissConnectionSuggestion?(id: string): Promise<{ success: boolean; error?: string }>
+  getCrossCourseConcepts?(): Promise<CrossCourseConcept[]>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

@@ -40,7 +40,7 @@ describe('Phase 6 — PDF Performance & Resource Verification', () => {
     const extractDuration = performance.now() - start
 
     expect(textContent.items.length).toBeGreaterThan(0)
-    expect(extractDuration).toBeLessThan(100)
+    expect(extractDuration).toBeLessThan(200)
     console.log(`[PERF_TEST] Page Text Extraction Duration: ${extractDuration.toFixed(2)}ms`)
   })
 

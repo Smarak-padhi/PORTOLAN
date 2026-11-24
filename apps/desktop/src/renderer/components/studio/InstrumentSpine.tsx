@@ -6,6 +6,7 @@ export type SurfaceMode =
   | 'SANCTUARY'
   | 'COURSES'
   | 'LIBRARY'
+  | 'DISCOVERY'
   | 'ADA_FOLIO'
   | 'STUDIO'
   | 'GRAV_PROTOTYPE'
@@ -203,6 +204,37 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
             <path d="M12 6v10" />
             <path d="M8 6v10" />
+          </svg>
+        </button>
+
+        {/* Discovery Inbox: Explainable Connections & Academic Concepts */}
+        <button
+          id="spine-nav-discovery"
+          onClick={() => onSelectSurface('DISCOVERY')}
+          title="Discovery Inbox — Grounded Concept & Connection Discovery"
+          aria-label="Discovery Inbox"
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '6px',
+            border: activeSurface === 'DISCOVERY' ? '1px solid #D4A373' : '1px solid transparent',
+            backgroundColor: activeSurface === 'DISCOVERY' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
+            color: activeSurface === 'DISCOVERY' ? '#D4A373' : '#8B949E',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            padding: 0,
+            transition: 'all 0.15s ease',
+          }}
+        >
+          {/* Constellation / Linked Discovery Icon */}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
           </svg>
         </button>
 

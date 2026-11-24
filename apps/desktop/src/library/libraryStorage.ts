@@ -21,7 +21,7 @@ import type {
 } from './types.js'
 import type { ExtractedChunk } from './extractors.js'
 import { sanitizeFts5Query } from '../ingestion/ingestionStorage.js'
-import { isCandidateAuthorized } from './pathUtils.js'
+import { isCandidateAuthorized, isPathContained } from './pathUtils.js'
 
 export const LIBRARY_SCHEMA_DDL = `
 CREATE TABLE IF NOT EXISTS library_folder_roots (
@@ -237,7 +237,10 @@ export class LibraryStorage {
 
       let updatedCount = 0
       for (const file of files) {
-        const newFilePath = path.join(resolvedNewPath, file.relative_path)
+        const newFilePath = path.resolve(resolvedNewPath, file.relative_path)
+        if (!isPathContained(newFilePath, resolvedNewPath)) {
+          throw new Error(`Path traversal violation detected for relative path: ${file.relative_path}`)
+        }
         const exists = fs.existsSync(newFilePath)
         const status = exists ? 'available' : 'missing'
         updateFileStmt.run(newFilePath, status, file.id)

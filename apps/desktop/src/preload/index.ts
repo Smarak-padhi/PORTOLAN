@@ -631,6 +631,29 @@ const bridge: GravitasDesktopBridge = {
   getResumeLearningContext: async (): Promise<ResumeLearningContext> => {
     return ipcRenderer.invoke('gravitas:recent-resume-context')
   },
+
+  // Knowledge Discovery & Suggestions (Phase 2-4)
+  discoverTopics: async (options?: { minOccurrences?: number; courseId?: string }) => {
+    return ipcRenderer.invoke('gravitas:discovery-discover-topics', options)
+  },
+  listDiscoveredTopics: async (category?: any) => {
+    return ipcRenderer.invoke('gravitas:discovery-list-topics', category)
+  },
+  generateConnectionSuggestions: async (options?: { minConfidence?: number; courseId?: string }) => {
+    return ipcRenderer.invoke('gravitas:discovery-generate-suggestions', options)
+  },
+  listConnectionSuggestions: async (filter?: any) => {
+    return ipcRenderer.invoke('gravitas:discovery-list-suggestions', filter)
+  },
+  acceptConnectionSuggestion: async (id: string, customRelationship?: string) => {
+    return ipcRenderer.invoke('gravitas:discovery-accept-suggestion', { id, customRelationship })
+  },
+  dismissConnectionSuggestion: async (id: string) => {
+    return ipcRenderer.invoke('gravitas:discovery-dismiss-suggestion', id)
+  },
+  getCrossCourseConcepts: async () => {
+    return ipcRenderer.invoke('gravitas:discovery-cross-course')
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)
