@@ -121,6 +121,8 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null)
   const [savedNoteSuccess, setSavedNoteSuccess] = useState<string | null>(null)
+  const [isLeftPaneCollapsed, setIsLeftPaneCollapsed] = useState(false)
+  const [isRightPaneCollapsed, setIsRightPaneCollapsed] = useState(false)
 
   // Modals / Panels
   const [showNewSessionModal, setShowNewSessionModal] = useState(false)
@@ -543,6 +545,39 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
             </button>
           )}
 
+          {/* Panel toggles for focused reading mode */}
+          <button
+            onClick={() => setIsLeftPaneCollapsed((prev) => !prev)}
+            title={isLeftPaneCollapsed ? 'Expand Context Panel' : 'Collapse Context Panel'}
+            style={{
+              padding: '6px 8px',
+              borderRadius: '5px',
+              border: `1px solid ${tokens.borderMuted}`,
+              backgroundColor: isLeftPaneCollapsed ? 'rgba(212, 163, 115, 0.15)' : tokens.bgMain,
+              color: isLeftPaneCollapsed ? tokens.accentBrass : tokens.textSecondary,
+              fontSize: '11px',
+              cursor: 'pointer',
+            }}
+          >
+            {isLeftPaneCollapsed ? '⊞ Modes' : '⊟ Modes'}
+          </button>
+
+          <button
+            onClick={() => setIsRightPaneCollapsed((prev) => !prev)}
+            title={isRightPaneCollapsed ? 'Expand Sources Panel' : 'Collapse Sources Panel'}
+            style={{
+              padding: '6px 8px',
+              borderRadius: '5px',
+              border: `1px solid ${tokens.borderMuted}`,
+              backgroundColor: isRightPaneCollapsed ? 'rgba(212, 163, 115, 0.15)' : tokens.bgMain,
+              color: isRightPaneCollapsed ? tokens.accentBrass : tokens.textSecondary,
+              fontSize: '11px',
+              cursor: 'pointer',
+            }}
+          >
+            {isRightPaneCollapsed ? '⊞ Sources' : '⊟ Sources'}
+          </button>
+
           {onClose && (
             <button
               onClick={onClose}
@@ -564,18 +599,19 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
       {/* ── THREE-PANE MAIN WORKSPACE ── */}
       <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         {/* ── PANE 1: LEARNING CONTEXT (LEFT - 260px) ── */}
-        <aside
-          style={{
-            width: '260px',
-            minWidth: '240px',
-            borderRight: `1px solid ${tokens.borderHairline}`,
-            backgroundColor: tokens.bgSurface,
-            display: 'flex',
-            flexDirection: 'column',
-            overflowY: 'auto',
-            padding: '12px',
-          }}
-        >
+        {!isLeftPaneCollapsed && (
+          <aside
+            style={{
+              width: '260px',
+              minWidth: '240px',
+              borderRight: `1px solid ${tokens.borderHairline}`,
+              backgroundColor: tokens.bgSurface,
+              display: 'flex',
+              flexDirection: 'column',
+              overflowY: 'auto',
+              padding: '12px',
+            }}
+          >
           <div style={{ fontSize: '11px', fontWeight: 700, color: tokens.textMuted, textTransform: 'uppercase', marginBottom: '8px' }}>
             Socratic Learning Modes
           </div>
@@ -650,6 +686,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
             })}
           </div>
         </aside>
+        )}
 
         {/* ── PANE 2: TUTOR DIALOGUE WORKSPACE (CENTER - FLEX) ── */}
         <main
@@ -1160,18 +1197,19 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
         </main>
 
         {/* ── PANE 3: SOURCE & EVIDENCE PANEL (RIGHT - 300px) ── */}
-        <aside
-          style={{
-            width: '300px',
-            minWidth: '260px',
-            borderLeft: `1px solid ${tokens.borderHairline}`,
-            backgroundColor: tokens.bgSurface,
-            display: 'flex',
-            flexDirection: 'column',
-            overflowY: 'auto',
-            padding: '14px',
-          }}
-        >
+        {!isRightPaneCollapsed && (
+          <aside
+            style={{
+              width: '300px',
+              minWidth: '260px',
+              borderLeft: `1px solid ${tokens.borderHairline}`,
+              backgroundColor: tokens.bgSurface,
+              display: 'flex',
+              flexDirection: 'column',
+              overflowY: 'auto',
+              padding: '14px',
+            }}
+          >
           <div style={{ fontSize: '11px', fontWeight: 700, color: tokens.textMuted, textTransform: 'uppercase', marginBottom: '8px' }}>
             Attached Source Materials
           </div>
@@ -1304,6 +1342,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
             </div>
           )}
         </aside>
+        )}
       </div>
 
       {/* ── NEW SESSION MODAL ── */}

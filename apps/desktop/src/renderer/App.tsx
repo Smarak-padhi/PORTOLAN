@@ -377,9 +377,13 @@ export const App: React.FC = () => {
         .catch((err) => console.warn('Could not load resume context:', err))
     }
 
-    // Keyboard shortcut handlers (Ctrl+P: Universal Search, Alt+Space: Dialogue, Esc: Close)
+    // Keyboard shortcut handlers (Ctrl+P / Ctrl+K: Universal Search, Alt+Space: Dialogue, Esc: Close)
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 'k' || e.key === 'K')) {
+        // If on map and key is 'k', let map handle local place filtering
+        if ((e.key === 'k' || e.key === 'K') && activeSurface === 'MAP') {
+          return
+        }
         e.preventDefault()
         setIsSearchModalOpen((prev) => !prev)
       } else if (e.altKey && e.code === 'Space') {
@@ -388,6 +392,7 @@ export const App: React.FC = () => {
         setActiveAgent(activeSpecialist)
         setActivePanel('NONE')
       } else if (e.key === 'Escape') {
+        setIsSearchModalOpen(false)
         setActivePanel('NONE')
         setIsDialogueFlapOpen(false)
         setActiveAgent(null)
