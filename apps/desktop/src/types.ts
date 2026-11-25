@@ -99,6 +99,14 @@ export type {
   DuplicateGroup,
   RelinkFolderResult,
 } from './library/types.js'
+export type {
+  DatabaseBackupResult,
+  DatabaseRestoreResult,
+} from './assistant/ideasVault.js'
+import type {
+  DatabaseBackupResult,
+  DatabaseRestoreResult,
+} from './assistant/ideasVault.js'
 import type {
   UnifiedResultType,
   UnifiedSearchItem,
@@ -1658,6 +1666,10 @@ export interface PortolanDesktopBridge {
   getLearningSessionMessages?(sessionId: string): Promise<LearningSessionMessageRecord[]>
   queryLearningSession?(input: QuerySessionInput): Promise<QuerySessionResult>
   saveSessionNote?(input: SaveSessionNoteInput): Promise<{ success: boolean; noteId: string }>
+
+  // Data Sovereignty & Backup (Work Loop 012)
+  backupDatabase?(targetDirectory?: string): Promise<DatabaseBackupResult>
+  restoreDatabase?(backupPath: string, options?: { verifyManifest?: boolean; manifestPath?: string }): Promise<DatabaseRestoreResult>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

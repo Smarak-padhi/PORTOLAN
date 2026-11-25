@@ -3619,6 +3619,33 @@ export function initMainIpc(
     const storage = resolveDiscoveryStorage()
     return storage.getCrossCourseConcepts()
   })
+
+  // Data Sovereignty & Backup (Work Loop 012)
+  handle('gravitas:backup-database', async (event, targetDirectory?: string) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const dataRoot = process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+    const vault = new IdeasVaultStore(dataRoot)
+    try {
+      return vault.backupDatabase(targetDirectory)
+    } finally {
+      vault.close()
+    }
+  })
+
+  handle('gravitas:restore-database', async (event, payload?: { backupPath: string; options?: { verifyManifest?: boolean; manifestPath?: string } }) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    if (!payload?.backupPath) {
+      throw new Error('backupPath is required')
+    }
+    const dataRoot = process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+    return IdeasVaultStore.restoreDatabase(payload.backupPath, dataRoot, payload.options)
+  })
 }
 
 export async function bootstrapDesktopApp(): Promise<void> {

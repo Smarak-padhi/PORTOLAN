@@ -680,6 +680,14 @@ const bridge: GravitasDesktopBridge = {
   getCrossCourseConcepts: async () => {
     return ipcRenderer.invoke('gravitas:discovery-cross-course')
   },
+
+  // Data Sovereignty & Backup (Work Loop 012)
+  backupDatabase: async (targetDirectory?: string) => {
+    return ipcRenderer.invoke('gravitas:backup-database', targetDirectory)
+  },
+  restoreDatabase: async (backupPath: string, options?: { verifyManifest?: boolean; manifestPath?: string }) => {
+    return ipcRenderer.invoke('gravitas:restore-database', { backupPath, options })
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

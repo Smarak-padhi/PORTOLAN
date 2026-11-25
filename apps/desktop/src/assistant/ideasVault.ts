@@ -543,6 +543,27 @@ export interface MarkdownExportResult {
   readonly filePaths: readonly string[]
 }
 
+export interface DatabaseBackupResult {
+  readonly success: boolean
+  readonly backupPath: string
+  readonly manifestPath: string
+  readonly bytesWritten: number
+  readonly sha256: string
+  readonly timestamp: string
+  readonly tableCounts: Record<string, number>
+  readonly integrityCheck: string
+}
+
+export interface DatabaseRestoreResult {
+  readonly success: boolean
+  readonly targetPath: string
+  readonly restoredAt: string
+  readonly bytesRestored: number
+  readonly sha256: string
+  readonly tableCounts: Record<string, number>
+  readonly integrityCheck: string
+}
+
 const IDEAS_VAULT_DDL = `
 CREATE TABLE IF NOT EXISTS ideas_vault (
   id TEXT PRIMARY KEY,
@@ -1867,6 +1888,178 @@ export class IdeasVaultStore {
       exportedCount: filePaths.length,
       exportDirectory: exportDir,
       filePaths,
+    }
+  }
+
+  /**
+   * Creates a verifiable, transactional SQLite snapshot backup using VACUUM INTO,
+   * accompanied by a tamper-evident SHA-256 metadata manifest.
+   */
+  public backupDatabase(targetDirectory?: string): DatabaseBackupResult {
+    this.assertOpen()
+    const backupDir = targetDirectory ? path.resolve(targetDirectory) : path.join(this.dataRoot, 'backups')
+    if (!fs.existsSync(backupDir)) {
+      fs.mkdirSync(backupDir, { recursive: true })
+    }
+
+    const timestamp = new Date().toISOString()
+    const safeDateStr = timestamp.replace(/[:.]/g, '-').slice(0, 19)
+    const backupFileName = `portolan-backup-${safeDateStr}.db`
+    const backupPath = path.join(backupDir, backupFileName)
+
+    // Flush any pending WAL frames safely
+    try {
+      this.db.exec('PRAGMA wal_checkpoint(PASSIVE);')
+    } catch {
+      // ignore
+    }
+
+    // SQLite VACUUM INTO creates an unfragmented, standalone, non-WAL DB file
+    this.db.prepare('VACUUM INTO ?').run(backupPath)
+
+    const fileBuffer = fs.readFileSync(backupPath)
+    const sha256 = createHash('sha256').update(fileBuffer).digest('hex')
+    const bytesWritten = fileBuffer.length
+
+    // Verify backup integrity
+    const backupDb = new DatabaseSync(backupPath)
+    let integrityCheck = 'ok'
+    const tableCounts: Record<string, number> = {}
+    try {
+      const integrityRow = backupDb.prepare('PRAGMA integrity_check;').get() as any
+      integrityCheck = integrityRow ? (Object.values(integrityRow)[0] as string) : 'ok'
+
+      const tables = backupDb
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+        .all() as Array<{ name: string }>
+      for (const t of tables) {
+        try {
+          const countRow = backupDb.prepare(`SELECT count(*) as count FROM "${t.name}"`).get() as any
+          tableCounts[t.name] = Number(countRow?.count ?? 0)
+        } catch {
+          // skip
+        }
+      }
+    } finally {
+      backupDb.close()
+    }
+
+    const manifest = {
+      version: 1,
+      timestamp,
+      backupFileName,
+      sha256,
+      bytesWritten,
+      integrityCheck,
+      tableCounts,
+    }
+
+    const manifestPath = path.join(backupDir, `portolan-backup-${safeDateStr}-manifest.json`)
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf-8')
+
+    return {
+      success: true,
+      backupPath,
+      manifestPath,
+      bytesWritten,
+      sha256,
+      timestamp,
+      tableCounts,
+      integrityCheck,
+    }
+  }
+
+  /**
+   * Safely restores a Portolan SQLite database from a backup file into the target data root,
+   * verifying integrity and (optionally) the cryptographic SHA-256 manifest.
+   */
+  public static restoreDatabase(
+    backupPath: string,
+    targetDataRoot: string,
+    options?: { verifyManifest?: boolean; manifestPath?: string }
+  ): DatabaseRestoreResult {
+    const resolvedBackup = path.resolve(backupPath)
+    if (!fs.existsSync(resolvedBackup)) {
+      throw new Error(`Backup file does not exist: ${resolvedBackup}`)
+    }
+
+    const resolvedTargetRoot = path.resolve(targetDataRoot)
+    if (!fs.existsSync(resolvedTargetRoot)) {
+      fs.mkdirSync(resolvedTargetRoot, { recursive: true })
+    }
+
+    const fileBuffer = fs.readFileSync(resolvedBackup)
+    const actualSha256 = createHash('sha256').update(fileBuffer).digest('hex')
+
+    let expectedSha256: string | null = null
+    const manifestFile = options?.manifestPath || resolvedBackup.replace(/\.db$/, '-manifest.json')
+    if (fs.existsSync(manifestFile)) {
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf-8'))
+        expectedSha256 = manifest.sha256 || null
+      } catch {
+        // manifest corrupt or unreadable
+      }
+    }
+
+    if (options?.verifyManifest && expectedSha256 && expectedSha256 !== actualSha256) {
+      throw new Error(`Backup manifest SHA-256 mismatch! Expected ${expectedSha256}, got ${actualSha256}`)
+    }
+
+    // Verify backup integrity before restoring
+    const backupDb = new DatabaseSync(resolvedBackup)
+    let integrityCheck = 'ok'
+    const tableCounts: Record<string, number> = {}
+    try {
+      const integrityRow = backupDb.prepare('PRAGMA integrity_check;').get() as any
+      integrityCheck = integrityRow ? (Object.values(integrityRow)[0] as string) : 'ok'
+      if (integrityCheck !== 'ok') {
+        throw new Error(`Backup file failed SQLite integrity check: ${integrityCheck}`)
+      }
+      const tables = backupDb
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")
+        .all() as Array<{ name: string }>
+      for (const t of tables) {
+        try {
+          const countRow = backupDb.prepare(`SELECT count(*) as count FROM "${t.name}"`).get() as any
+          tableCounts[t.name] = Number(countRow?.count ?? 0)
+        } catch {
+          // skip
+        }
+      }
+    } finally {
+      backupDb.close()
+    }
+
+    const targetDbPath = path.join(resolvedTargetRoot, 'ideas-vault.db')
+    const targetWal = path.join(resolvedTargetRoot, 'ideas-vault.db-wal')
+    const targetShm = path.join(resolvedTargetRoot, 'ideas-vault.db-shm')
+
+    if (fs.existsSync(targetWal)) {
+      try {
+        fs.unlinkSync(targetWal)
+      } catch {
+        // ignore
+      }
+    }
+    if (fs.existsSync(targetShm)) {
+      try {
+        fs.unlinkSync(targetShm)
+      } catch {
+        // ignore
+      }
+    }
+
+    fs.copyFileSync(resolvedBackup, targetDbPath)
+
+    return {
+      success: true,
+      targetPath: targetDbPath,
+      restoredAt: new Date().toISOString(),
+      bytesRestored: fileBuffer.length,
+      sha256: actualSha256,
+      tableCounts,
+      integrityCheck,
     }
   }
 
