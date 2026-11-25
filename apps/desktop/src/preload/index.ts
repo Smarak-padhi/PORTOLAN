@@ -605,6 +605,32 @@ const bridge: GravitasDesktopBridge = {
     return ipcRenderer.invoke('gravitas:tutor-cancel', { requestId })
   },
 
+  // Learning Sessions & Socratic Tutoring (Work Loop 010)
+  createLearningSession: async (input: any): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-create', input)
+  },
+  getLearningSession: async (id: string): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-get', { id })
+  },
+  listLearningSessions: async (filter?: any): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-list', filter)
+  },
+  updateLearningSession: async (id: string, input: any): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-update', { id, input })
+  },
+  deleteLearningSession: async (id: string): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-delete', { id })
+  },
+  getLearningSessionMessages: async (sessionId: string): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-messages', { sessionId })
+  },
+  queryLearningSession: async (input: any): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-query', input)
+  },
+  saveSessionNote: async (input: any): Promise<any> => {
+    return ipcRenderer.invoke('gravitas:learning-session-save-note', input)
+  },
+
   // Personal Academic Environment (G3-PERSONAL-ACADEMIC-ENVIRONMENT-001)
   discoverAcademicSubjects: async (customRoots?: string[]): Promise<DiscoveredAcademicSubject[]> => {
     return ipcRenderer.invoke('gravitas:courses-discover-subjects', customRoots)

@@ -149,6 +149,38 @@ import type {
   ListSuggestionsFilter,
 } from './discovery/types.js'
 export type {
+  LearningSessionMode,
+  LearningSessionStatus,
+  LearningSessionEntryPointType,
+  GroundingBasis,
+  SourceReference,
+  LearningSessionRecord,
+  LearningSessionMessageRecord,
+  CreateSessionInput,
+  UpdateSessionInput,
+  AssembledContextItem,
+  AssembledLearningContext,
+  QuerySessionInput,
+  QuerySessionResult,
+  SaveSessionNoteInput,
+} from './tutor/sessionTypes.js'
+import type {
+  LearningSessionMode,
+  LearningSessionStatus,
+  LearningSessionEntryPointType,
+  GroundingBasis,
+  SourceReference,
+  LearningSessionRecord,
+  LearningSessionMessageRecord,
+  CreateSessionInput,
+  UpdateSessionInput,
+  AssembledContextItem,
+  AssembledLearningContext,
+  QuerySessionInput,
+  QuerySessionResult,
+  SaveSessionNoteInput,
+} from './tutor/sessionTypes.js'
+export type {
   DoctorReport,
   PersonaArchetype,
   PhoneSyncPlatform,
@@ -1616,6 +1648,16 @@ export interface PortolanDesktopBridge {
   acceptConnectionSuggestion?(id: string, customRelationship?: string): Promise<{ success: boolean; linkId?: string; error?: string }>
   dismissConnectionSuggestion?(id: string): Promise<{ success: boolean; error?: string }>
   getCrossCourseConcepts?(): Promise<CrossCourseConcept[]>
+
+  // Learning Sessions & Socratic Tutoring (Work Loop 010)
+  createLearningSession?(input: CreateSessionInput): Promise<LearningSessionRecord>
+  getLearningSession?(id: string): Promise<LearningSessionRecord | null>
+  listLearningSessions?(filter?: { courseId?: string; status?: LearningSessionStatus; limit?: number }): Promise<LearningSessionRecord[]>
+  updateLearningSession?(id: string, input: UpdateSessionInput): Promise<LearningSessionRecord | null>
+  deleteLearningSession?(id: string): Promise<boolean>
+  getLearningSessionMessages?(sessionId: string): Promise<LearningSessionMessageRecord[]>
+  queryLearningSession?(input: QuerySessionInput): Promise<QuerySessionResult>
+  saveSessionNote?(input: SaveSessionNoteInput): Promise<{ success: boolean; noteId: string }>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

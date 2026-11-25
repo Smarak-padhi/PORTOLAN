@@ -38,6 +38,7 @@ import { LibraryView } from './components/library/LibraryView.js'
 import { DiscoveryInboxView } from './components/discovery/DiscoveryInboxView.js'
 import { PortolanCartographicWorkspace } from './components/cartography/index.js'
 import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
+import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge } from './bridge.js'
 
@@ -68,6 +69,8 @@ export const App: React.FC = () => {
   const [activeRichDocument, setActiveRichDocument] = useState<RichContentPayload | null>(null)
   const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<WorkspaceContextInfo | null>(null)
   const [courseFlow, setCourseFlow] = useState<CourseFlowView>({ mode: 'HUB' })
+  const [activeLearningSessionId, setActiveLearningSessionId] = useState<string | null>(null)
+  const [learningSessionContext, setLearningSessionContext] = useState<any>(null)
   const currentTokens = folioTheme === 'slate' ? SLATE_TOKENS : VELLUM_TOKENS
 
   // Mascot states and activity bubbles
@@ -796,6 +799,26 @@ export const App: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {resumeContext.lastSession && (
+                <button
+                  onClick={() => {
+                    setActiveLearningSessionId(resumeContext.lastSession!.sessionId)
+                    setActiveSurface('SESSIONS')
+                  }}
+                  style={{
+                    padding: '3px 10px',
+                    borderRadius: '4px',
+                    backgroundColor: '#D4A373',
+                    color: '#0B0D0F',
+                    border: 'none',
+                    fontWeight: 600,
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Resume Session: {resumeContext.lastSession.title}
+                </button>
+              )}
               {resumeContext.lastDocument && (
                 <button
                   onClick={() => {
@@ -962,6 +985,31 @@ export const App: React.FC = () => {
                   setActiveFolioNoteId(noteId)
                   setActiveSurface('ADA_FOLIO')
                 }}
+              />
+            )}
+
+            {activeSurface === 'SESSIONS' && (
+              <LearningSessionWorkspace
+                tokens={currentTokens}
+                activeSessionId={activeLearningSessionId}
+                initialContext={learningSessionContext}
+                onOpenPdfPage={(documentId, _pageNumber) => {
+                  setFocusedMapPlaceId(documentId)
+                  setActiveSurface('MAP')
+                }}
+                onNavigateToCourse={(courseId) => {
+                  setActiveSurface('COURSES')
+                  setCourseFlow({ mode: 'WORKSPACE', courseId })
+                }}
+                onNavigateToNote={(noteId) => {
+                  setActiveFolioNoteId(noteId)
+                  setActiveSurface('ADA_FOLIO')
+                }}
+                onNavigateToMap={(placeId) => {
+                  if (placeId) setFocusedMapPlaceId(placeId)
+                  setActiveSurface('MAP')
+                }}
+                onClose={() => setActiveSurface('COURSES')}
               />
             )}
 

@@ -3210,6 +3210,112 @@ export function initMainIpc(
     return false
   })
 
+  // ── Learning Session IPC Handlers (Work Loop 010) ──
+
+  handle('gravitas:learning-session-create', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+    return engine.createSession(payload as any)
+  })
+
+  handle('gravitas:learning-session-get', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const { id } = (payload || {}) as Record<string, unknown>
+    if (typeof id !== 'string' || !id.trim()) {
+      throw new Error('INVALID_ARGUMENT: id must be a non-empty string')
+    }
+    const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+    return engine.getSession(id.trim())
+  })
+
+  handle('gravitas:learning-session-list', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+    return engine.listSessions(payload as any)
+  })
+
+  handle('gravitas:learning-session-update', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const p = (payload || {}) as Record<string, unknown>
+    if (typeof p.id !== 'string' || !p.id.trim()) {
+      throw new Error('INVALID_ARGUMENT: id must be a non-empty string')
+    }
+    const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+    return engine.updateSession(p.id.trim(), (p.input || {}) as any)
+  })
+
+  handle('gravitas:learning-session-delete', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const { id } = (payload || {}) as Record<string, unknown>
+    if (typeof id !== 'string' || !id.trim()) {
+      throw new Error('INVALID_ARGUMENT: id must be a non-empty string')
+    }
+    const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+    return engine.deleteSession(id.trim())
+  })
+
+  handle('gravitas:learning-session-messages', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const { sessionId } = (payload || {}) as Record<string, unknown>
+    if (typeof sessionId !== 'string' || !sessionId.trim()) {
+      throw new Error('INVALID_ARGUMENT: sessionId must be a non-empty string')
+    }
+    const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+    return engine.getSessionMessages(sessionId.trim())
+  })
+
+  handle('gravitas:learning-session-query', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const p = (payload || {}) as Record<string, unknown>
+    if (typeof p.sessionId !== 'string' || !p.sessionId.trim()) {
+      throw new Error('INVALID_ARGUMENT: sessionId must be a non-empty string')
+    }
+    if (typeof p.studentMessage !== 'string' || !p.studentMessage.trim()) {
+      throw new Error('INVALID_ARGUMENT: studentMessage must be a non-empty string')
+    }
+
+    const requestId = typeof p.requestId === 'string' && p.requestId.trim() ? p.requestId.trim() : randomUUID()
+    const abortController = new AbortController()
+    activeTutorQueries.set(requestId, abortController)
+
+    try {
+      const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+      return await engine.queryLearningSession(p as any, { signal: abortController.signal })
+    } finally {
+      activeTutorQueries.delete(requestId)
+    }
+  })
+
+  handle('gravitas:learning-session-save-note', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const engine = typeof tutorEngineGetter === 'function' ? tutorEngineGetter() : tutorEngineGetter
+    return engine.saveSessionNote(payload as any)
+  })
+
   // ── Personal Library Subsystem IPC Handlers (G3-PERSONAL-LIBRARY-IMPLEMENTATION-001) ──
 
   const resolveLibraryService = (): LibraryService =>

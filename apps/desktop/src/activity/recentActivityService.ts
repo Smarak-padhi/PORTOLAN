@@ -14,7 +14,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 
-export type ActivityType = 'DOCUMENT' | 'NOTE' | 'COURSE' | 'MAP_PLACE' | 'ASSIGNMENT'
+export type ActivityType = 'DOCUMENT' | 'NOTE' | 'COURSE' | 'MAP_PLACE' | 'ASSIGNMENT' | 'SESSION'
 
 export interface RecentActivityItem {
   readonly id: string
@@ -50,6 +50,12 @@ export interface IncompleteMilestoneSummary {
 
 export interface ResumeLearningContext {
   readonly hasResumeState: boolean
+  readonly lastSession?: {
+    readonly sessionId: string
+    readonly title: string
+    readonly courseId?: string
+    readonly mode?: string
+  } | null
   readonly lastDocument?: {
     readonly documentId: string
     readonly title: string
@@ -77,7 +83,7 @@ export interface ResumeLearningContext {
 export const RECENT_ACTIVITY_SCHEMA_DDL = `
 CREATE TABLE IF NOT EXISTS recent_learning_activity (
   id TEXT PRIMARY KEY,
-  activity_type TEXT NOT NULL CHECK (activity_type IN ('DOCUMENT', 'NOTE', 'COURSE', 'MAP_PLACE', 'ASSIGNMENT')),
+  activity_type TEXT NOT NULL,
   entity_id TEXT NOT NULL,
   title TEXT NOT NULL,
   subtitle TEXT,
@@ -248,6 +254,17 @@ export class RecentActivityService {
         }
       : null
 
+    // Last session
+    const lastSessionItem = recent.find((r) => r.activityType === 'SESSION')
+    const lastSession = lastSessionItem
+      ? {
+          sessionId: lastSessionItem.entityId,
+          title: lastSessionItem.title,
+          courseId: lastSessionItem.courseId || undefined,
+          mode: lastSessionItem.subtitle || undefined,
+        }
+      : null
+
     // Incomplete assignment milestones from real student_assignment_plans
     const incompleteMilestones: IncompleteMilestoneSummary[] = []
     try {
@@ -281,11 +298,12 @@ export class RecentActivityService {
     } catch {}
 
     const hasResumeState = Boolean(
-      lastDocument || lastCourse || lastNote || lastMapPlace || incompleteMilestones.length > 0
+      lastSession || lastDocument || lastCourse || lastNote || lastMapPlace || incompleteMilestones.length > 0
     )
 
     return {
       hasResumeState,
+      lastSession,
       lastDocument,
       lastCourse,
       lastNote,

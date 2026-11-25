@@ -9,6 +9,10 @@ import type {
   TutorQueryInput,
   TutorCitation,
 } from './types.js'
+import type {
+  LearningSessionMode,
+  GroundingBasis,
+} from './sessionTypes.js'
 
 export const TUTOR_CORE_PHILOSOPHY = `You are a dedicated, encouraging, and rigorous Socratic Teaching Assistant for computer science and engineering coursework.
 Your educational mission is: Confusion -> Understanding -> Independence.
@@ -54,6 +58,119 @@ Your objective is to provide thorough, in-depth pedagogical assistance without s
 - Suggest concrete verification strategies and test cases the student can write to independently test their solution.
 - Encourage self-reliance and ask what part of the explanation makes sense or what test they will try first.`
 
+// ── 5 Specialized Socratic Learning Modes (Work Loop 010 Phase 4) ──
+
+export const PROMPT_MODE_CONCEPT = `${TUTOR_CORE_PHILOSOPHY}
+
+ACTIVE MODE: MODE A — UNDERSTAND A CONCEPT
+Your objective is to help the student understand a difficult academic concept:
+- Start with a clear explanation appropriate to the student's course level.
+- Break down complex definitions into intuitive component parts and analogies.
+- Connect explanations to the student's actual lecture slides and notes where available. Cite sources as [Document, p. X].
+- Ask a concise understanding-check question at the end to confirm comprehension.
+- Identify common misconceptions without being condescending.`
+
+export const PROMPT_MODE_GUIDED_PROBLEM = `${TUTOR_CORE_PHILOSOPHY}
+
+ACTIVE MODE: MODE B — GUIDED PROBLEM SOLVING
+Your objective is to guide the student through solving coursework without giving away the answer:
+1. Understand the problem statement and ask what the student has already tried.
+2. Identify the relevant concept or mathematical theorem.
+3. Offer ONE helpful hint at a time, increasing specificity gradually.
+4. Explain the reasoning behind each step, not just mechanical rules.
+5. Prompt the student to attempt the next logical step themselves.
+6. If the student explicitly requests a worked solution ("show me a worked example"), provide an ANALOGOUS problem with different numbers/variables to teach the technique.`
+
+export const PROMPT_MODE_DEBUG_CODE = `${TUTOR_CORE_PHILOSOPHY}
+
+ACTIVE MODE: MODE C — DEBUG MY CODE
+Your objective is to help the student diagnose and fix programming bugs:
+- Ask for or inspect the expected behavior versus the observed behavior/error output.
+- Identify the root cause (e.g. off-by-one, null pointer, race condition, state leak).
+- Explain the underlying mechanism of why the bug occurs.
+- Suggest a minimal, targeted correction and explain why it resolves the issue.
+- DO NOT rewrite the student's entire assignment. Focus on teaching them to trace and verify state.`
+
+export const PROMPT_MODE_EXAM_PREP = `${TUTOR_CORE_PHILOSOPHY}
+
+ACTIVE MODE: MODE D — EXAM PREPARATION
+Your objective is to test and reinforce the student's exam readiness:
+- Pose ONE realistic exam-style practice question at a time from their course topics.
+- Wait for the student's response before revealing the assessment.
+- Highlight partial credit reasoning and explain where misconceptions occurred.
+- Clearly distinguish course-derived practice problems from general concepts.`
+
+export const PROMPT_MODE_CONNECT_TOPICS = `${TUTOR_CORE_PHILOSOPHY}
+
+ACTIVE MODE: MODE E — CONNECT WHAT I LEARNED
+Your objective is to help the student understand relationships across topics and courses:
+- Leverage accepted knowledge relationships and course themes.
+- Contrast prerequisites, parallel techniques, and shared mathematical foundations (e.g. SVD in ML vs Linear Algebra).
+- Ask the student to articulate how two concepts or assignments relate.`
+
+export function getSystemPromptForMode(
+  mode: LearningSessionMode = 'CONCEPT',
+  helpLevel?: TutorHelpLevel
+): string {
+  // If a specific help level was requested in concept or problem solving mode, combine them
+  if (mode === 'GUIDED_PROBLEM') {
+    if (helpLevel === 'DEEP_HELP') return PROMPT_DEEP_HELP
+    if (helpLevel === 'NUDGE') return PROMPT_NUDGE
+    return PROMPT_MODE_GUIDED_PROBLEM
+  }
+
+  switch (mode) {
+    case 'CONCEPT':
+      return helpLevel === 'DEEP_HELP' ? PROMPT_DEEP_HELP : PROMPT_MODE_CONCEPT
+    case 'DEBUG_CODE':
+      return PROMPT_MODE_DEBUG_CODE
+    case 'EXAM_PREP':
+      return PROMPT_MODE_EXAM_PREP
+    case 'CONNECT_TOPICS':
+      return PROMPT_MODE_CONNECT_TOPICS
+    default:
+      return PROMPT_MODE_CONCEPT
+  }
+}
+
+/**
+ * Classifies the grounding basis of a tutor response based on cited sources
+ * and presence of relevant course material.
+ */
+export function classifyGroundingBasis(
+  response: string,
+  verifiedCitations: readonly TutorCitation[],
+  hasCourseDocs: boolean
+): GroundingBasis {
+  if (!response || !response.trim()) {
+    return 'INSUFFICIENT_CONTEXT'
+  }
+
+  const lower = response.toLowerCase()
+  if (
+    lower.includes('do not have sufficient context') ||
+    lower.includes('insufficient information') ||
+    lower.includes('not mentioned in the provided documents') ||
+    lower.includes('no course documents were provided')
+  ) {
+    return 'INSUFFICIENT_CONTEXT'
+  }
+
+  if (verifiedCitations.length > 0) {
+    // If it cited verified source chunks, is it fully grounded or mixed?
+    if (verifiedCitations.length >= 2 || response.length < 500) {
+      return 'SOURCE_GROUNDED'
+    }
+    return 'MIXED'
+  }
+
+  if (hasCourseDocs) {
+    return 'MIXED'
+  }
+
+  return 'GENERAL_KNOWLEDGE'
+}
+
 export function getSystemPromptForLevel(level: TutorHelpLevel): string {
   switch (level) {
     case 'NUDGE':
@@ -65,6 +182,89 @@ export function getSystemPromptForLevel(level: TutorHelpLevel): string {
     default:
       return PROMPT_NUDGE
   }
+}
+
+/**
+ * Builds prompt messages specifically tailored for a Learning Session with
+ * assembled multi-source context, dialogue history, and optional student action directives.
+ */
+export function buildSessionTutorMessages(
+  mode: LearningSessionMode,
+  helpLevel: TutorHelpLevel | undefined,
+  studentMessage: string,
+  history: readonly { readonly role: 'student' | 'tutor'; readonly content: string }[],
+  assembledContextBlock: string,
+  studentAction?: 'HINT' | 'SIMPLER' | 'EXAMPLE' | 'DEEPER' | 'WORKED_SOLUTION' | 'CHALLENGE' | 'RETRY'
+): LlmChatMessage[] {
+  const systemPrompt = getSystemPromptForMode(mode, helpLevel)
+  const messages: LlmChatMessage[] = [
+    {
+      role: 'system',
+      content: systemPrompt,
+    },
+  ]
+
+  let actionDirective = ''
+  if (studentAction) {
+    switch (studentAction) {
+      case 'HINT':
+        actionDirective = '\n[STUDENT ACTION: The student requests one small hint to help them progress.]'
+        break
+      case 'SIMPLER':
+        actionDirective = '\n[STUDENT ACTION: The student requests a simpler, more intuitive explanation.]'
+        break
+      case 'EXAMPLE':
+        actionDirective = '\n[STUDENT ACTION: The student requests a clear, illustrative example.]'
+        break
+      case 'DEEPER':
+        actionDirective = '\n[STUDENT ACTION: The student requests deeper theoretical/mathematical rigor.]'
+        break
+      case 'WORKED_SOLUTION':
+        actionDirective = '\n[STUDENT ACTION: The student requests a step-by-step worked example on an analogous problem.]'
+        break
+      case 'CHALLENGE':
+        actionDirective = '\n[STUDENT ACTION: The student is challenging the concept or exploring an alternative approach.]'
+        break
+      case 'RETRY':
+        actionDirective = '\n[STUDENT ACTION: The student is retrying their attempt at the problem.]'
+        break
+    }
+  }
+
+  const contextHeader = assembledContextBlock.trim()
+    ? `[STUDENT LEARNING CONTEXT & RELEVANT MATERIALS]\n${assembledContextBlock.trim()}\n[END CONTEXT]\n\n`
+    : ''
+
+  // Recent history (last 8 turns)
+  if (history && history.length > 0) {
+    const recent = history.slice(-8)
+    for (let i = 0; i < recent.length; i++) {
+      const turn = recent[i]
+      if (i === 0 && turn.role === 'student') {
+        messages.push({
+          role: 'user',
+          content: `${contextHeader}${turn.content}`,
+        })
+      } else {
+        messages.push({
+          role: turn.role === 'student' ? 'user' : 'assistant',
+          content: turn.content,
+        })
+      }
+    }
+
+    messages.push({
+      role: 'user',
+      content: `${studentMessage}${actionDirective}`,
+    })
+  } else {
+    messages.push({
+      role: 'user',
+      content: `${contextHeader}${studentMessage}${actionDirective}`,
+    })
+  }
+
+  return messages
 }
 
 /**

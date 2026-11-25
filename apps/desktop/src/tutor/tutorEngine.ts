@@ -1,8 +1,14 @@
 /**
- * REBASE-IMPLEMENTATION-005: Socratic Tutor & Contextual Progressive Assistance
- * Socratic Tutor Core Engine
+ * Portolan — Socratic Tutor Core Engine
+ *
+ * Implements Socratic tutoring coordination:
+ * - Legacy single-turn and anchor-bound assignment query (`queryTutor`)
+ * - Persistent, multi-turn, multi-source Learning Sessions (`queryLearningSession`)
+ * - Session CRUD, dialogue persistence, and student/AI note vault saving
+ * - Grounding classification, citation extraction, cancellation, and activity recording
  */
 
+import { randomUUID } from 'node:crypto'
 import type { IngestionStorage } from '../ingestion/ingestionStorage.js'
 import {
   type AssignmentAnalysisLlmClient,
@@ -14,19 +20,41 @@ import type {
   TutorQueryResult,
   TutorHelpLevel,
 } from './types.js'
+import type {
+  LearningSessionRecord,
+  LearningSessionMessageRecord,
+  CreateSessionInput,
+  UpdateSessionInput,
+  QuerySessionInput,
+  QuerySessionResult,
+  SaveSessionNoteInput,
+  LearningSessionStatus,
+} from './sessionTypes.js'
 import { retrieveTutorContext } from './retrieval.js'
 import {
   buildTutorMessages,
+  buildSessionTutorMessages,
   extractCitationsFromResponse,
+  classifyGroundingBasis,
 } from './prompts.js'
+import { LearningSessionStorage } from './sessionStorage.js'
+import { ContextAssemblyService } from './contextAssemblyService.js'
+import { RecentActivityService } from '../activity/recentActivityService.js'
 
 export class SocraticTutorEngine {
   private readonly storage: IngestionStorage
   private readonly llmClient: AssignmentAnalysisLlmClient
+  private readonly sessionStorage: LearningSessionStorage
+  private readonly contextAssemblyService: ContextAssemblyService
+  private readonly recentActivityService: RecentActivityService
 
   public constructor(storage: IngestionStorage, llmClient?: AssignmentAnalysisLlmClient) {
     this.storage = storage
     this.llmClient = llmClient || new OllamaAnalysisLlmClient()
+    const db = storage.getDatabase()
+    this.sessionStorage = new LearningSessionStorage(db)
+    this.contextAssemblyService = new ContextAssemblyService(db)
+    this.recentActivityService = new RecentActivityService(db)
   }
 
   public getStorage(): IngestionStorage {
@@ -37,13 +65,262 @@ export class SocraticTutorEngine {
     return this.llmClient
   }
 
+  public getSessionStorage(): LearningSessionStorage {
+    return this.sessionStorage
+  }
+
+  public getContextAssemblyService(): ContextAssemblyService {
+    return this.contextAssemblyService
+  }
+
+  public getRecentActivityService(): RecentActivityService {
+    return this.recentActivityService
+  }
+
+  // ── Learning Session CRUD & Note Operations ──
+
+  public createSession(input: CreateSessionInput): LearningSessionRecord {
+    const session = this.sessionStorage.createSession(input)
+    this.recentActivityService.recordActivity({
+      activityType: 'SESSION',
+      entityId: session.id,
+      title: session.title,
+      subtitle: session.mode,
+      courseId: session.courseId || undefined,
+    })
+    return session
+  }
+
+  public getSession(id: string): LearningSessionRecord | null {
+    return this.sessionStorage.getSession(id)
+  }
+
+  public listSessions(filter?: {
+    courseId?: string
+    status?: LearningSessionStatus
+    limit?: number
+  }): LearningSessionRecord[] {
+    return this.sessionStorage.listSessions(filter)
+  }
+
+  public updateSession(id: string, input: UpdateSessionInput): LearningSessionRecord | null {
+    return this.sessionStorage.updateSession(id, input)
+  }
+
+  public deleteSession(id: string): boolean {
+    return this.sessionStorage.deleteSession(id)
+  }
+
+  public getSessionMessages(sessionId: string): LearningSessionMessageRecord[] {
+    return this.sessionStorage.getMessages(sessionId)
+  }
+
+  public saveSessionNote(input: SaveSessionNoteInput): { success: boolean; noteId: string } {
+    const session = this.sessionStorage.getSession(input.sessionId)
+    if (!session) {
+      throw new Error(`Session ${input.sessionId} not found`)
+    }
+
+    const noteId = `note_sess_${randomUUID().replace(/-/g, '').slice(0, 12)}`
+    const now = new Date().toISOString()
+    const tags = Array.isArray(input.tags) ? [...input.tags] : []
+    if (session.courseName) tags.push(session.courseName)
+    if (session.courseId) tags.push(session.courseId)
+    tags.push('learning_session')
+    tags.push(input.sessionId)
+
+    const category = input.origin === 'AI_EXPLANATION' ? 'ai_explanation' : 'student_synthesis'
+    const prefix = input.origin === 'AI_EXPLANATION'
+      ? `> [AI Tutor Explanation — Mode: ${session.mode} — Date: ${now.split('T')[0]}]\n\n`
+      : ''
+    const fullText = `${prefix}${input.content.trim()}`
+
+    this.storage.getDatabase().prepare(`
+      INSERT INTO ideas_vault (
+        id, collection, title, original_text, category, subject, tags_json, persistence_status, created_at, updated_at
+      ) VALUES (?, 'STUDY_NOTE', ?, ?, ?, ?, ?, 'PERSISTED', ?, ?);
+    `).run(
+      noteId,
+      input.title.trim() || 'Session Note',
+      fullText,
+      category,
+      input.subject || session.courseName || 'General',
+      JSON.stringify(tags),
+      now,
+      now
+    )
+
+    this.sessionStorage.linkSavedNote(input.sessionId, noteId)
+
+    this.recentActivityService.recordActivity({
+      activityType: 'NOTE',
+      entityId: noteId,
+      title: input.title.trim() || 'Session Note',
+      subtitle: input.subject || session.courseName || undefined,
+      courseId: session.courseId || undefined,
+    })
+
+    return { success: true, noteId }
+  }
+
+  // ── Learning Session Execution ──
+
+  public async queryLearningSession(
+    input: QuerySessionInput,
+    options?: { readonly signal?: AbortSignal }
+  ): Promise<QuerySessionResult> {
+    const session = this.sessionStorage.getSession(input.sessionId)
+    if (!session) {
+      return {
+        success: false,
+        groundingBasis: 'INSUFFICIENT_CONTEXT',
+        helpLevel: input.helpLevel || 'NUDGE',
+        mode: input.mode || 'CONCEPT',
+        errorCode: 'SESSION_NOT_FOUND',
+        errorMessage: `Learning session ${input.sessionId} not found.`,
+      }
+    }
+
+    const mode = input.mode || session.mode
+    const helpLevel = input.helpLevel || 'NUDGE'
+
+    // Immediate cancellation check
+    if (options?.signal?.aborted) {
+      return {
+        success: false,
+        groundingBasis: 'INSUFFICIENT_CONTEXT',
+        helpLevel,
+        mode,
+        errorCode: 'CANCELLED',
+        errorMessage: 'Learning session query was cancelled before starting.',
+      }
+    }
+
+    // Input validation
+    if (!input.studentMessage?.trim()) {
+      return {
+        success: false,
+        groundingBasis: 'INSUFFICIENT_CONTEXT',
+        helpLevel,
+        mode,
+        errorCode: 'VALIDATION_FAILED',
+        errorMessage: 'Student message must not be empty.',
+      }
+    }
+
+    // 1. Record student message in session storage
+    this.sessionStorage.addMessage(session.id, {
+      role: 'student',
+      content: input.studentMessage.trim(),
+    })
+
+    // 2. Assemble multi-source context
+    const assembledContext = await this.contextAssemblyService.assembleContext({
+      session,
+      studentMessage: input.studentMessage,
+    })
+
+    // 3. Fetch prior conversation turns for prompt
+    const allMessages = this.sessionStorage.getMessages(session.id)
+    const history = allMessages
+      .filter((m) => m.role === 'student' || m.role === 'tutor')
+      .slice(0, -1) // Exclude the message just added
+      .map((m) => ({ role: m.role as 'student' | 'tutor', content: m.content }))
+
+    // 4. Build prompt messages
+    const promptMessages = buildSessionTutorMessages(
+      mode,
+      helpLevel,
+      input.studentMessage.trim(),
+      history,
+      assembledContext.formattedContextBlock,
+      input.studentAction
+    )
+
+    try {
+      // 5. Execute LLM completion
+      const responseText = await this.llmClient.complete({
+        messages: promptMessages,
+        model: input.model,
+        signal: options?.signal,
+        timeoutMs: 45000,
+      })
+
+      // 6. Extract cited sources
+      const citedSources = extractCitationsFromResponse(responseText, assembledContext.candidateCitations)
+
+      // 7. Classify grounding basis
+      const hasCourseDocs = assembledContext.items.some((i) => i.sourceKind === 'DOCUMENT')
+      const groundingBasis = classifyGroundingBasis(responseText, citedSources, hasCourseDocs)
+
+      // 8. Record tutor response in session storage
+      this.sessionStorage.addMessage(session.id, {
+        role: 'tutor',
+        content: responseText,
+        helpLevel,
+        groundingBasis,
+        citations: citedSources,
+      })
+
+      // 9. Record session in recent learning activity
+      this.recentActivityService.recordActivity({
+        activityType: 'SESSION',
+        entityId: session.id,
+        title: session.title,
+        subtitle: mode,
+        courseId: session.courseId || undefined,
+      })
+
+      return {
+        success: true,
+        response: responseText,
+        citations: citedSources,
+        groundingBasis,
+        helpLevel,
+        mode,
+      }
+    } catch (err: any) {
+      if (options?.signal?.aborted || err?.name === 'AbortError' || err?.code === 'CANCELLED') {
+        return {
+          success: false,
+          groundingBasis: 'INSUFFICIENT_CONTEXT',
+          helpLevel,
+          mode,
+          errorCode: 'CANCELLED',
+          errorMessage: 'Learning session query was cancelled.',
+        }
+      }
+
+      if (err instanceof AnalysisLlmError) {
+        return {
+          success: false,
+          groundingBasis: 'INSUFFICIENT_CONTEXT',
+          helpLevel,
+          mode,
+          errorCode: err.code,
+          errorMessage: err.message,
+        }
+      }
+
+      return {
+        success: false,
+        groundingBasis: 'INSUFFICIENT_CONTEXT',
+        helpLevel,
+        mode,
+        errorCode: 'INTERNAL_ERROR',
+        errorMessage: err?.message || 'Unexpected error while querying learning session.',
+      }
+    }
+  }
+
+  // ── Legacy Single Query Support (for AssignmentBreakdownView) ──
+
   public async queryTutor(
     input: TutorQueryInput,
     options?: { readonly signal?: AbortSignal }
   ): Promise<TutorQueryResult> {
     const helpLevel: TutorHelpLevel = input.helpLevel || 'NUDGE'
 
-    // Immediate cancellation check
     if (options?.signal?.aborted) {
       return {
         success: false,
@@ -53,7 +330,6 @@ export class SocraticTutorEngine {
       }
     }
 
-    // Input Validation
     if (!input || typeof input !== 'object') {
       return {
         success: false,
@@ -101,16 +377,13 @@ export class SocraticTutorEngine {
     }
 
     try {
-      // 1. Retrieve course context using SQLite FTS5 search
       const { formattedExcerpts, citations: candidateCitations } = await retrieveTutorContext(
         this.storage,
         input
       )
 
-      // 2. Build structured chat messages
       const messages = buildTutorMessages(input, formattedExcerpts)
 
-      // 3. Complete with LLM
       const responseText = await this.llmClient.complete({
         messages,
         model: input.model,
@@ -118,7 +391,6 @@ export class SocraticTutorEngine {
         timeoutMs: 45000,
       })
 
-      // 4. Extract cited sources
       const citedSources = extractCitationsFromResponse(responseText, candidateCitations)
 
       return {

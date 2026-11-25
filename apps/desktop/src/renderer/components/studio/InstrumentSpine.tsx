@@ -7,6 +7,7 @@ export type SurfaceMode =
   | 'COURSES'
   | 'LIBRARY'
   | 'DISCOVERY'
+  | 'SESSIONS'
   | 'ADA_FOLIO'
   | 'STUDIO'
   | 'GRAV_PROTOTYPE'
@@ -235,6 +236,34 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             <circle cx="18" cy="19" r="3" />
             <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
             <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+          </svg>
+        </button>
+
+        {/* Learning Sessions: Socratic Tutoring & Source-Grounded Learning */}
+        <button
+          id="spine-nav-sessions"
+          onClick={() => onSelectSurface('SESSIONS')}
+          title="Learning Sessions — Source-Grounded Socratic Tutoring"
+          aria-label="Learning Sessions"
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '6px',
+            border: activeSurface === 'SESSIONS' ? '1px solid #D4A373' : '1px solid transparent',
+            backgroundColor: activeSurface === 'SESSIONS' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
+            color: activeSurface === 'SESSIONS' ? '#D4A373' : '#8B949E',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            padding: 0,
+            transition: 'all 0.15s ease',
+          }}
+        >
+          {/* Graduation Cap / Socratic Tutor Icon */}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
           </svg>
         </button>
 
