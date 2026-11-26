@@ -29,12 +29,20 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
   activeSurface,
   folioTheme,
   isDialogueFlapOpen,
-  isWalActive = true,
-  isIpcConnected = true,
+  isWalActive,
+  isIpcConnected,
   onSelectSurface,
   onToggleFolioTheme,
   onToggleDialogueFlap,
 }) => {
+  const walLabel = isWalActive === true ? 'Active' : isWalActive === false ? 'Offline' : 'Unknown'
+  const ipcLabel = isIpcConnected === true ? 'Linked' : isIpcConnected === false ? 'Disconnected' : 'Unknown'
+  const statusColor =
+    isIpcConnected === false || isWalActive === false
+      ? '#E06C75'
+      : isIpcConnected === true && isWalActive === true
+      ? '#56B6C2'
+      : '#8B949E'
   return (
     <aside
       id="instrument-spine"
@@ -285,27 +293,29 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
           alignItems: 'center',
           gap: '6px',
         }}
-        title={`Telemetry Bezel\nWAL: ${isWalActive ? 'Active' : 'Offline'}\nIPC: ${isIpcConnected ? 'Linked' : 'Down'}\nACL: Verified Windows Authority`}
+        title={`Telemetry Bezel\nWAL: ${walLabel}\nIPC: ${ipcLabel}`}
       >
         {/* Heartbeat Status Dot */}
         <div style={{ position: 'relative', width: '8px', height: '8px' }}>
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              borderRadius: '50%',
-              backgroundColor: '#56B6C2',
-              opacity: 0.75,
-              animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-            }}
-          />
+          {isIpcConnected === true && isWalActive === true && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '50%',
+                backgroundColor: statusColor,
+                opacity: 0.75,
+                animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+              }}
+            />
+          )}
           <div
             style={{
               position: 'relative',
               width: '8px',
               height: '8px',
               borderRadius: '50%',
-              backgroundColor: '#56B6C2',
+              backgroundColor: statusColor,
             }}
           />
         </div>
@@ -316,12 +326,12 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             fontSize: '8px',
             fontFamily: "'JetBrains Mono', monospace",
             fontWeight: 700,
-            color: '#56B6C2',
+            color: statusColor,
             letterSpacing: '0.05em',
             textTransform: 'uppercase',
           }}
         >
-          WAL
+          {isWalActive === true ? 'WAL' : isWalActive === false ? 'OFF' : '---'}
         </span>
         <div
           style={{
@@ -334,9 +344,9 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
         >
           <div
             style={{
-              width: '85%',
+              width: isWalActive === true ? '85%' : isWalActive === false ? '15%' : '0%',
               height: '100%',
-              backgroundColor: '#56B6C2',
+              backgroundColor: statusColor,
             }}
           />
         </div>

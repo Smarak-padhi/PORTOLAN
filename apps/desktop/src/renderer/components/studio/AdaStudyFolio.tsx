@@ -15,6 +15,7 @@ export interface StudyNote {
   readonly content: string
   readonly lastModified: string
   readonly tags: readonly string[]
+  readonly isSample?: boolean
 }
 
 export interface AdaStudyFolioProps {
@@ -112,21 +113,22 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   onReviewFlashcard,
   onExportObsidian,
 }) => {
-  const [notes, setNotes] = useState<StudyNote[]>(DEFAULT_FOLIO_NOTES)
-  const [selectedNoteId, setSelectedNoteId] = useState<string>(activeNoteId || 'note_algorithms_core')
+  const [notes, setNotes] = useState<StudyNote[]>([])
+  const [selectedNoteId, setSelectedNoteId] = useState<string>(activeNoteId || '')
+  const [notesLoaded, setNotesLoaded] = useState<boolean>(false)
   const [viewMode, setViewMode] = useState<'preview' | 'edit' | 'split'>('preview')
   const [isRailCollapsed, setIsRailCollapsed] = useState<boolean>(false)
   const [isStudyingFlashcards, setIsStudyingFlashcards] = useState<boolean>(false)
   const [flashcardIndex, setFlashcardIndex] = useState<number>(0)
   const [isAnswerRevealed, setIsAnswerRevealed] = useState<boolean>(false)
 
-  // Current note being inspected
-  const currentNote = notes.find((n) => n.id === selectedNoteId) || notes[0]
-  const [editTitle, setEditTitle] = useState<string>(currentNote.title)
-  const [editContent, setEditContent] = useState<string>(currentNote.content)
+  // Current note being inspected (null when user has no notes yet)
+  const currentNote: StudyNote | null = notes.find((n) => n.id === selectedNoteId) || notes[0] || null
+  const [editTitle, setEditTitle] = useState<string>(currentNote?.title || '')
+  const [editContent, setEditContent] = useState<string>(currentNote?.content || '')
   const [saveStatus, setSaveStatus] = useState<string>('Saved to WAL')
 
-  // Load persisted study notes from SQLite on mount
+  // Load persisted study notes strictly from SQLite on mount (never mix synthetic defaults)
   useEffect(() => {
     const bridge = getDesktopBridge()
     if (bridge?.listIdeas) {
@@ -141,32 +143,45 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
               content: idea.originalText || (idea as any).text || '',
               lastModified: idea.updatedAt || idea.createdAt || 'Saved',
               tags: idea.tags || [],
+              isSample: false,
             }))
-            setNotes((prev) => {
-              const existingIds = new Set(mapped.map((m) => m.id))
-              const defaults = prev.filter((d) => !existingIds.has(d.id))
-              return [...mapped, ...defaults]
-            })
+            setNotes(mapped)
+          } else {
+            setNotes([])
           }
+          setNotesLoaded(true)
         })
-        .catch(() => {})
+        .catch(() => {
+          setNotes([])
+          setNotesLoaded(true)
+        })
+    } else {
+      setNotesLoaded(true)
     }
   }, [])
 
   useEffect(() => {
     if (activeNoteId && notes.some((n) => n.id === activeNoteId)) {
       setSelectedNoteId(activeNoteId)
+    } else if (!selectedNoteId && notes.length > 0) {
+      setSelectedNoteId(notes[0].id)
     }
-  }, [activeNoteId, notes])
+  }, [activeNoteId, notes, selectedNoteId])
 
   useEffect(() => {
+    if (!currentNote) {
+      setEditTitle('')
+      setEditContent('')
+      setSaveStatus('No note selected')
+      return
+    }
     setEditTitle(currentNote.title)
     setEditContent(currentNote.content)
-    setSaveStatus('Saved to WAL')
+    setSaveStatus(currentNote.isSample ? 'Sample Template (Unsaved)' : 'Saved to WAL')
 
-    // Record recent note activity on select
+    // Record recent note activity only for real persisted notes
     const bridge = getDesktopBridge()
-    if (bridge?.recordActivity && currentNote) {
+    if (bridge?.recordActivity && !currentNote.isSample) {
       bridge
         .recordActivity({
           activityType: 'NOTE',
@@ -176,7 +191,13 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
         })
         .catch(() => {})
     }
-  }, [currentNote.id])
+  }, [currentNote?.id])
+
+  const handleLoadSampleTemplates = () => {
+    const samples = DEFAULT_FOLIO_NOTES.map((n) => ({ ...n, isSample: true }))
+    setNotes(samples)
+    setSelectedNoteId(samples[0].id)
+  }
 
   const handleContentChange = (newContent: string) => {
     setEditContent(newContent)
@@ -184,9 +205,10 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   }
 
   const handleManualSave = async () => {
+    if (!currentNote) return
     setSaveStatus('Writing to WAL...')
     const updatedNotes = notes.map((n) =>
-      n.id === currentNote.id ? { ...n, title: editTitle, content: editContent, lastModified: 'Just now' } : n
+      n.id === currentNote.id ? { ...n, title: editTitle, content: editContent, lastModified: 'Just now', isSample: false } : n
     )
     setNotes(updatedNotes)
     await onSaveNote({
@@ -215,12 +237,13 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     const newNote: StudyNote = {
       id: newId,
       title: 'Untitled Study Note',
-      subject: currentNote.subject || 'General',
+      subject: currentNote?.subject || 'General',
       content: '# Untitled Study Note\n\nWrite your lecture notes, formula derivations, or study insights here...\n\n$$\\int_{-\\infty}^{\\infty} e^{-x^2} dx = \\sqrt{\\pi}$$',
       lastModified: 'Just now',
       tags: ['study-note'],
+      isSample: false,
     }
-    setNotes((prev) => [newNote, ...prev])
+    setNotes((prev) => [newNote, ...prev.filter((n) => !n.isSample)])
     setSelectedNoteId(newId)
     setViewMode('edit')
 
@@ -239,21 +262,23 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   }
 
   const handleDeleteCurrentNote = async () => {
+    if (!currentNote) return
     if (!window.confirm(`Delete note "${currentNote.title}"?`)) return
     const idToDelete = currentNote.id
     const remaining = notes.filter((n) => n.id !== idToDelete)
     setNotes(remaining)
-    if (remaining.length > 0) {
-      setSelectedNoteId(remaining[0].id)
-    }
+    setSelectedNoteId(remaining.length > 0 ? remaining[0].id : '')
 
-    const bridge = getDesktopBridge()
-    if (bridge?.deleteIdea) {
-      await bridge.deleteIdea(idToDelete, true).catch(() => {})
+    if (!currentNote.isSample) {
+      const bridge = getDesktopBridge()
+      if (bridge?.deleteIdea) {
+        await bridge.deleteIdea(idToDelete, true).catch(() => {})
+      }
     }
   }
 
   const handleExport = () => {
+    if (!currentNote) return
     const rawMarkdown = exportToObsidianMarkdown(
       {
         id: currentNote.id,
@@ -272,7 +297,8 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   }
 
   // Active flashcard deck
-  const activeDeck: StudyFlashcard[] = DEFAULT_FLASHCARDS[currentNote.subject] || DEFAULT_FLASHCARDS.Algorithms
+  const activeDeck: StudyFlashcard[] =
+    (currentNote?.subject && DEFAULT_FLASHCARDS[currentNote.subject]) || DEFAULT_FLASHCARDS.Algorithms
   const currentCard = activeDeck[flashcardIndex] || activeDeck[0]
 
   const handleCardRating = (rating: 'again' | 'good' | 'easy') => {
@@ -424,8 +450,28 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
               Persisted Manuscripts
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {notes.length === 0 && notesLoaded && (
+                <div style={{ padding: '12px', fontSize: '12px', color: tokens.textMuted, lineHeight: 1.5 }}>
+                  <div>No personal study notes saved yet.</div>
+                  <button
+                    onClick={handleLoadSampleTemplates}
+                    style={{
+                      marginTop: '8px',
+                      padding: '4px 8px',
+                      borderRadius: '4px',
+                      backgroundColor: tokens.bgElevated,
+                      border: `1px solid ${tokens.borderHairline}`,
+                      color: tokens.accentBrass,
+                      fontSize: '11px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Load Sample Templates
+                  </button>
+                </div>
+              )}
               {notes.map((note) => {
-                const isSelected = note.id === currentNote.id && !isStudyingFlashcards
+                const isSelected = Boolean(currentNote && note.id === currentNote.id) && !isStudyingFlashcards
                 return (
                   <button
                     key={note.id}
@@ -676,8 +722,13 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                     fontWeight: 600,
                   }}
                 >
-                  {currentNote.subject}
+                  {currentNote?.subject || 'General'}
                 </span>
+                {currentNote?.isSample && (
+                  <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: '#D4A373' }}>
+                    SAMPLE TEMPLATE
+                  </span>
+                )}
                 <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.textMuted }}>
                   {saveStatus}
                 </span>

@@ -878,11 +878,20 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                             Cited Sources:
                           </div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                            {m.citations.map((cite, cIdx) => (
-                              <button
-                                key={cIdx}
-                                onClick={() => onOpenPdfPage?.(cite.fileName, cite.pageNumber)}
-                                style={{
+                            {m.citations.map((cite, cIdx) => {
+                              const matchedRef = currentSession.sourceReferences.find(
+                                (r) =>
+                                  r.documentId &&
+                                  r.title &&
+                                  (r.title.toLowerCase() === cite.fileName.toLowerCase() ||
+                                    r.title.toLowerCase().includes(cite.fileName.toLowerCase()))
+                              )
+                              const targetDoc = matchedRef?.documentId || cite.fileName
+                              return (
+                                <button
+                                  key={cIdx}
+                                  onClick={() => onOpenPdfPage?.(targetDoc, cite.pageNumber)}
+                                  style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: '4px',
@@ -895,11 +904,12 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                                   cursor: 'pointer',
                                 }}
                               >
-                                <BookOpen size={10} />
-                                <span>{cite.fileName} (p. {cite.pageNumber})</span>
-                                <ExternalLink size={9} />
-                              </button>
-                            ))}
+                                  <BookOpen size={10} />
+                                  <span>{cite.fileName} (p. {cite.pageNumber})</span>
+                                  <ExternalLink size={9} />
+                                </button>
+                              )
+                            })}
                           </div>
                         </div>
                       )}

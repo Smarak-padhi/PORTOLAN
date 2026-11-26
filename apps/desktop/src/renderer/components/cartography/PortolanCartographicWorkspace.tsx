@@ -195,11 +195,21 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
         setGraph(resolved)
         setLoading(false)
 
-        // If initialPlaceId is provided and exists, select it
-        if (initialPlaceId && resolved.places.some((p) => p.id === initialPlaceId)) {
-          setSelectedPlaceId(initialPlaceId)
-          setHistory([initialPlaceId])
-          setHistoryIndex(0)
+        // If initialPlaceId is provided, resolve exact or prefixed place id without silent unrelated fallback
+        if (initialPlaceId) {
+          const matchedPlace = resolved.places.find(
+            (p) =>
+              p.id === initialPlaceId ||
+              p.id === `doc_${initialPlaceId}` ||
+              p.id === `course_${initialPlaceId}`
+          )
+          if (matchedPlace) {
+            setSelectedPlaceId(matchedPlace.id)
+            setHistory([matchedPlace.id])
+            setHistoryIndex(0)
+          } else {
+            setActionFeedback(`Map target "${initialPlaceId}" was not found in the knowledge graph.`)
+          }
         } else if (resolved.places.length > 0 && !selectedPlaceId) {
           // Default selection to first course or place
           const firstCourse = resolved.places.find((p) => p.placeType === 'COURSE') || resolved.places[0]
@@ -1001,7 +1011,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                     fontWeight="600"
                     style={{ pointerEvents: 'none' }}
                   >
-                    {place.title.length > 14 ? place.title.slice(0, 13) + '…' : place.title}
+                    {(place.title || '').length > 14 ? (place.title || '').slice(0, 13) + '…' : (place.title || '')}
                   </text>
 
                   {/* Place archetype label */}

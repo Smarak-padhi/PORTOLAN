@@ -37,10 +37,13 @@ import {
 import { LibraryView } from './components/library/LibraryView.js'
 import { DiscoveryInboxView } from './components/discovery/DiscoveryInboxView.js'
 import { PortolanCartographicWorkspace } from './components/cartography/index.js'
+import { PortolanEmbeddedPdfReader } from './components/cartography/PortolanEmbeddedPdfReader.js'
+import type { AcademicCitationInfo } from './components/cartography/cartographicModel.js'
+import { resolvePdfNavigationTarget } from './components/cartography/pdfNavigation.js'
 import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
 import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
-import { getDesktopBridge } from './bridge.js'
+import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
 
 export const App: React.FC = () => {
   // Theme state
@@ -71,6 +74,16 @@ export const App: React.FC = () => {
   const [courseFlow, setCourseFlow] = useState<CourseFlowView>({ mode: 'HUB' })
   const [activeLearningSessionId, setActiveLearningSessionId] = useState<string | null>(null)
   const [learningSessionContext, setLearningSessionContext] = useState<any>(null)
+  const [pdfOverlayTarget, setPdfOverlayTarget] = useState<{
+    readonly documentId: string
+    readonly documentTitle: string
+    readonly sourcePath?: string
+    readonly pageNumber: number
+    readonly citationInfo?: AcademicCitationInfo | null
+  } | null>(null)
+  const [pdfNavigationError, setPdfNavigationError] = useState<string | null>(null)
+  const [isIpcConnected, setIsIpcConnected] = useState<boolean | undefined>(undefined)
+  const [isWalActive, setIsWalActive] = useState<boolean | undefined>(undefined)
   const currentTokens = folioTheme === 'slate' ? SLATE_TOKENS : VELLUM_TOKENS
 
   // Mascot states and activity bubbles
@@ -364,6 +377,33 @@ export const App: React.FC = () => {
         'work'
       )
     })
+
+    // Check IPC & health state honestly (never fabricate healthy defaults)
+    const connected = isDesktopBridgeAvailable()
+    setIsIpcConnected(connected)
+    if (connected) {
+      const bridgeForHealth = getDesktopBridge()
+      if (bridgeForHealth?.getHealth) {
+        bridgeForHealth
+          .getHealth()
+          .then((health) => {
+            if (health?.status === 'READY' || health?.status === 'DEGRADED') {
+              setIsWalActive(true)
+            } else if (health?.status === 'FAILED' || health?.status === 'OFFLINE') {
+              setIsWalActive(false)
+            } else {
+              setIsWalActive(undefined)
+            }
+          })
+          .catch(() => {
+            setIsWalActive(false)
+          })
+      } else {
+        setIsWalActive(undefined)
+      }
+    } else {
+      setIsWalActive(false)
+    }
 
     // Load Resume Learning Context from SQLite
     if (bridge?.getResumeLearningContext) {
@@ -697,6 +737,49 @@ export const App: React.FC = () => {
     triggerBubble('ada', `Imported Obsidian note: "${imported.title.slice(0, 24)}"`, 'success', 'work')
   }
 
+  const handleOpenPdfEvidence = useCallback(
+    async (documentIdOrName: string, pageNumber: number, excerpt?: string) => {
+      setPdfNavigationError(null)
+      const bridge = getDesktopBridge()
+      let docs: readonly any[] | undefined
+      if (bridge?.listCourseDocuments) {
+        try {
+          docs = await bridge.listCourseDocuments()
+        } catch {
+          docs = undefined
+        }
+      }
+
+      const resolved = resolvePdfNavigationTarget({
+        documentIdOrName,
+        pageNumber,
+        documents: docs,
+      })
+
+      if (!resolved.found || !resolved.documentId) {
+        setPdfNavigationError(resolved.error || 'Referenced PDF document could not be found.')
+        return
+      }
+
+      setPdfOverlayTarget({
+        documentId: resolved.documentId,
+        documentTitle: resolved.documentTitle || resolved.documentId,
+        sourcePath: resolved.sourcePath,
+        pageNumber: resolved.pageNumber,
+        citationInfo: excerpt
+          ? {
+              documentId: resolved.documentId,
+              sourcePath: resolved.sourcePath,
+              pageNumber: resolved.pageNumber,
+              excerpt,
+              verificationStatus: 'VERIFIED',
+            }
+          : null,
+      })
+    },
+    []
+  )
+
   const handleSelectSearchResult = (item: UnifiedSearchItem) => {
     if (item.type === 'course' && item.courseId) {
       setActiveSurface('COURSES')
@@ -748,8 +831,11 @@ export const App: React.FC = () => {
         activeSurface={activeSurface}
         folioTheme={folioTheme}
         isDialogueFlapOpen={isDialogueFlapOpen}
+        isWalActive={isWalActive}
+        isIpcConnected={isIpcConnected}
         onSelectSurface={(surface) => {
           setActiveRichDocument(null)
+          setPdfOverlayTarget(null)
           setActiveSurface(surface)
         }}
         onToggleFolioTheme={() => setFolioTheme((t) => (t === 'slate' ? 'vellum' : 'slate'))}
@@ -949,6 +1035,7 @@ export const App: React.FC = () => {
                     tokens={currentTokens}
                     onBack={() => setCourseFlow({ mode: 'HUB' })}
                     onViewOnMap={() => {
+                      setFocusedMapPlaceId(`course_${courseFlow.courseId}`)
                       setActiveSurface('MAP')
                     }}
                     onOpenAssignment={(documentId) =>
@@ -978,9 +1065,8 @@ export const App: React.FC = () => {
             {activeSurface === 'DISCOVERY' && (
               <DiscoveryInboxView
                 tokens={currentTokens}
-                onOpenPdfReader={(documentId, _pageNumber) => {
-                  setFocusedMapPlaceId(documentId)
-                  setActiveSurface('MAP')
+                onOpenPdfReader={(documentId, pageNumber, excerpt) => {
+                  void handleOpenPdfEvidence(documentId, pageNumber, excerpt)
                 }}
                 onOpenCourse={(courseId) => {
                   setActiveSurface('COURSES')
@@ -998,9 +1084,8 @@ export const App: React.FC = () => {
                 tokens={currentTokens}
                 activeSessionId={activeLearningSessionId}
                 initialContext={learningSessionContext}
-                onOpenPdfPage={(documentId, _pageNumber) => {
-                  setFocusedMapPlaceId(documentId)
-                  setActiveSurface('MAP')
+                onOpenPdfPage={(documentId, pageNumber) => {
+                  void handleOpenPdfEvidence(documentId, pageNumber)
                 }}
                 onNavigateToCourse={(courseId) => {
                   setActiveSurface('COURSES')
@@ -1114,6 +1199,55 @@ export const App: React.FC = () => {
               </div>
             )}
           </>
+        )}
+        {/* ── PDF EVIDENCE OVERLAY (FROM DISCOVERY / SESSIONS) ── */}
+        {pdfNavigationError && (
+          <div
+            role="alert"
+            style={{
+              position: 'absolute',
+              top: '14px',
+              right: '20px',
+              zIndex: 60,
+              maxWidth: '420px',
+              padding: '10px 14px',
+              borderRadius: '6px',
+              backgroundColor: '#1E1416',
+              border: '1px solid #E06C75',
+              color: '#F5D0D3',
+              fontSize: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+            }}
+          >
+            <span>{pdfNavigationError}</span>
+            <button
+              onClick={() => setPdfNavigationError(null)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#F5D0D3',
+                cursor: 'pointer',
+                fontSize: '12px',
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {pdfOverlayTarget && (
+          <PortolanEmbeddedPdfReader
+            tokens={currentTokens}
+            documentId={pdfOverlayTarget.documentId}
+            documentTitle={pdfOverlayTarget.documentTitle}
+            sourcePath={pdfOverlayTarget.sourcePath}
+            initialPageNumber={pdfOverlayTarget.pageNumber}
+            citationInfo={pdfOverlayTarget.citationInfo}
+            onClose={() => setPdfOverlayTarget(null)}
+          />
         )}
       </div>
 

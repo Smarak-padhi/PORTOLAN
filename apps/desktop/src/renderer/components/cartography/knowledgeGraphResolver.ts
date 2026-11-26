@@ -376,9 +376,10 @@ export async function resolveCartographicGraph(
       const x = parentPlace ? parentPlace.x + ((index % 3) - 1) * 140 : 160 + index * 120
       const y = parentPlace ? parentPlace.y - 120 - Math.floor(index / 3) * 60 : 80 + index * 80
 
+      const docTitle = doc.fileName || doc.filename || 'Untitled Document'
       places.push({
         id: placeId,
-        title: doc.filename,
+        title: docTitle,
         placeType: 'DOCUMENT',
         summary: `Extracted course document (${doc.extractionStatus || 'READY'}) • ${doc.fileSizeBytes ? Math.round(doc.fileSizeBytes / 1024) + ' KB' : 'PDF'}`,
         provenance: {
@@ -453,7 +454,7 @@ export async function resolveCartographicGraph(
                 targetPlaceId: mPlaceId,
                 relation: 'CONTAINS',
                 verified: true,
-                explanation: `Assignment milestone decomposed from ${doc.filename}.`,
+                explanation: `Assignment milestone decomposed from ${doc.fileName || doc.filename || 'Document'}.`,
                 provenanceType: 'SOURCE_BACKED',
               })
 
@@ -504,9 +505,10 @@ export async function resolveCartographicGraph(
               const x = parentDocPlace ? parentDocPlace.x - 120 - cIdx * 60 : 150 + cIdx * 90
               const y = parentDocPlace ? parentDocPlace.y + 60 + cIdx * 50 : 250 + cIdx * 50
 
+              const citeDocTitle = doc.fileName || doc.filename || 'Document'
               places.push({
                 id: cPlaceId,
-                title: `${doc.filename} (Page ${pageNum})`,
+                title: `${citeDocTitle} (Page ${pageNum})`,
                 placeType: 'CITATION',
                 summary: chunk.heading ? `${chunk.heading}: ${text.slice(0, 120)}` : text.slice(0, 140),
                 provenance: {
@@ -537,7 +539,7 @@ export async function resolveCartographicGraph(
                 targetPlaceId: `doc_${doc.id}`,
                 relation: 'SUPPORTED_BY',
                 verified: verificationStatus === 'VERIFIED',
-                explanation: `Verified page citation from ${doc.filename} on Page ${pageNum}.`,
+                explanation: `Verified page citation from ${citeDocTitle} on Page ${pageNum}.`,
                 provenanceType: 'SOURCE_BACKED',
               })
             })

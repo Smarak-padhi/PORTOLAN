@@ -274,17 +274,46 @@ export class ContextAssemblyService {
     try {
       if (keywords.length === 0) return []
       const clauses = keywords.map(() => '(title LIKE ? OR original_text LIKE ?)').join(' OR ')
-      const sql = `
-        SELECT id, title, original_text as content
-        FROM ideas_vault
-        WHERE collection = 'STUDY_NOTE'
-          AND (${clauses})
-        LIMIT 2;
-      `
       const params: any[] = []
       for (const k of keywords) {
         params.push(`%${k}%`, `%${k}%`)
       }
+
+      let sql = `
+        SELECT id, title, original_text as content
+        FROM ideas_vault
+        WHERE collection = 'STUDY_NOTE'
+          AND (${clauses})
+      `
+
+      if (courseId && courseId.trim()) {
+        const trimmedCourseId = courseId.trim()
+        let courseCode = ''
+        let courseTitle = ''
+        try {
+          const courseRow = this.db
+            .prepare('SELECT code, title FROM courses WHERE id = ?;')
+            .get(trimmedCourseId) as { code?: string; title?: string } | undefined
+          courseCode = courseRow?.code?.trim() || ''
+          courseTitle = courseRow?.title?.trim() || ''
+        } catch {}
+
+        const courseMatchers = ['tags_json LIKE ?']
+        params.push(`%${trimmedCourseId}%`)
+
+        if (courseCode) {
+          courseMatchers.push('LOWER(COALESCE(subject, \'\')) = LOWER(?)', 'tags_json LIKE ?')
+          params.push(courseCode, `%${courseCode}%`)
+        }
+        if (courseTitle) {
+          courseMatchers.push('LOWER(COALESCE(subject, \'\')) = LOWER(?)', 'tags_json LIKE ?')
+          params.push(courseTitle, `%${courseTitle}%`)
+        }
+
+        sql += ` AND (${courseMatchers.join(' OR ')})`
+      }
+
+      sql += ' LIMIT 2;'
       const rows = this.db.prepare(sql).all(...params) as any[]
 
       return rows.map((r) => ({
