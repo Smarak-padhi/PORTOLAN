@@ -42,6 +42,7 @@ import type { AcademicCitationInfo } from './components/cartography/cartographic
 import { resolvePdfNavigationTarget } from './components/cartography/pdfNavigation.js'
 import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
 import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
+import { PersonalCompassModal } from './components/compass/PersonalCompassModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
 
@@ -84,6 +85,8 @@ export const App: React.FC = () => {
   const [pdfNavigationError, setPdfNavigationError] = useState<string | null>(null)
   const [isIpcConnected, setIsIpcConnected] = useState<boolean | undefined>(undefined)
   const [isWalActive, setIsWalActive] = useState<boolean | undefined>(undefined)
+  const [isCompassModalOpen, setIsCompassModalOpen] = useState<boolean>(false)
+  const [activeProfileLabel, setActiveProfileLabel] = useState<string>('Local Profile')
   const currentTokens = folioTheme === 'slate' ? SLATE_TOKENS : VELLUM_TOKENS
 
   // Mascot states and activity bubbles
@@ -400,6 +403,14 @@ export const App: React.FC = () => {
           })
       } else {
         setIsWalActive(undefined)
+      }
+      if (bridgeForHealth?.getActiveLocalProfile) {
+        bridgeForHealth
+          .getActiveLocalProfile()
+          .then((prof) => {
+            if (prof?.displayName) setActiveProfileLabel(prof.displayName)
+          })
+          .catch(() => {})
       }
     } else {
       setIsWalActive(false)
@@ -1249,6 +1260,38 @@ export const App: React.FC = () => {
             onClose={() => setPdfOverlayTarget(null)}
           />
         )}
+
+        {/* ── SUBTLE PROFILE & PERSONAL COMPASS PILL ── */}
+        <button
+          id="portolan-compass-trigger"
+          onClick={() => setIsCompassModalOpen(true)}
+          title="Local Profile & Personal Compass"
+          style={{
+            position: 'absolute',
+            bottom: '12px',
+            right: '16px',
+            zIndex: 30,
+            padding: '5px 10px',
+            borderRadius: '999px',
+            backgroundColor: '#14181B',
+            border: '1px solid #28323A',
+            color: '#D4A373',
+            fontSize: '11px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          🧭 {activeProfileLabel}
+        </button>
+
+        <PersonalCompassModal
+          isOpen={isCompassModalOpen}
+          tokens={currentTokens}
+          onClose={() => setIsCompassModalOpen(false)}
+          onProfileSwitched={() => {
+            window.location.reload()
+          }}
+        />
       </div>
 
       {/* ── 300PX COMPANION DIALOGUE FLAP (DOCKED ALONGSIDE WORKSPACE, NOT OCCLUDING) ── */}

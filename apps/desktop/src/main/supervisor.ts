@@ -149,7 +149,7 @@ export class DesktopSupervisor {
   private onError?: (err: SafeDesktopError) => void
   private onProjectionUpdate?: (projectionType: string) => void
   private readonly protocolVersion: string
-  private readonly dataRoot: string
+  private dataRoot: string
   private isShuttingDown = false
   private isStarting = false
   private readonly specialistRouter = new SpecialistModelRouter()
@@ -167,6 +167,10 @@ export class DesktopSupervisor {
 
   public getDataRoot(): string {
     return this.dataRoot
+  }
+
+  public setDataRoot(nextDataRoot: string): void {
+    this.dataRoot = nextDataRoot
   }
 
   public setOnProjectionUpdate(listener: (projectionType: string) => void): void {

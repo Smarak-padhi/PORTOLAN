@@ -688,6 +688,32 @@ const bridge: GravitasDesktopBridge = {
   restoreDatabase: async (backupPath: string, options?: { verifyManifest?: boolean; manifestPath?: string }) => {
     return ipcRenderer.invoke('gravitas:restore-database', { backupPath, options })
   },
+
+  // Local Profiles & Personal Compass (Product Evolution 016)
+  listLocalProfiles: async () => {
+    return ipcRenderer.invoke('gravitas:profiles-list')
+  },
+  getActiveLocalProfile: async () => {
+    return ipcRenderer.invoke('gravitas:profiles-active')
+  },
+  createLocalProfile: async (input: { displayName: string; avatarColor?: string }) => {
+    return ipcRenderer.invoke('gravitas:profiles-create', input)
+  },
+  switchLocalProfile: async (profileId: string) => {
+    return ipcRenderer.invoke('gravitas:profiles-switch', profileId)
+  },
+  getPersonalCompass: async () => {
+    return ipcRenderer.invoke('gravitas:compass-get')
+  },
+  savePersonalCompass: async (input: any) => {
+    return ipcRenderer.invoke('gravitas:compass-save', input)
+  },
+  resetPersonalCompass: async (section: any) => {
+    return ipcRenderer.invoke('gravitas:compass-reset', section)
+  },
+  exportPersonalCompass: async () => {
+    return ipcRenderer.invoke('gravitas:compass-export')
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

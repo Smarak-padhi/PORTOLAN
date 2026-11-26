@@ -14,6 +14,7 @@
 
 import type { DatabaseSync } from 'node:sqlite'
 import type { TutorCitation, TutorContextAnchor } from './types.js'
+import { PersonalCompassStorage, type PersonalCompassProfile } from '../compass/personalCompassStorage.js'
 import type {
   LearningSessionRecord,
   AssembledLearningContext,
@@ -51,9 +52,11 @@ export interface ContextAssemblyInput {
 
 export class ContextAssemblyService {
   private readonly db: DatabaseSync
+  private readonly compassStorage: PersonalCompassStorage
 
   public constructor(db: DatabaseSync) {
     this.db = db
+    this.compassStorage = new PersonalCompassStorage(db)
   }
 
   /**
@@ -203,7 +206,15 @@ export class ContextAssemblyService {
     }
 
     // Format into prompt context block
-    const formattedContextBlock = this.formatContextBlock(input.session, boundedItems)
+    let compassBlock = ''
+    try {
+      const compass = this.compassStorage.getProfile()
+      if (compass.personalizationEnabled) {
+        compassBlock = this.formatCompassBlock(compass)
+      }
+    } catch {}
+
+    const formattedContextBlock = this.formatContextBlock(input.session, boundedItems, compassBlock)
     const totalTokenEstimate = Math.ceil((14000 - charBudget) / 4)
 
     return {
@@ -267,27 +278,66 @@ export class ContextAssemblyService {
     }
   }
 
+  private matchesCourseMetadata(
+    tagsJson: unknown,
+    subject: unknown,
+    courseId: string,
+    courseCode: string,
+    courseTitle: string
+  ): boolean {
+    const normalize = (v: string) => v.trim().toLowerCase()
+    const targets = new Set<string>([normalize(courseId)])
+    if (courseCode) targets.add(normalize(courseCode))
+    if (courseTitle) targets.add(normalize(courseTitle))
+
+    if (typeof subject === 'string' && subject.trim() && targets.has(normalize(subject))) {
+      return true
+    }
+
+    if (typeof tagsJson === 'string' && tagsJson.trim()) {
+      try {
+        const parsed = JSON.parse(tagsJson)
+        if (Array.isArray(parsed)) {
+          for (const tag of parsed) {
+            if (typeof tag === 'string' && tag.trim() && targets.has(normalize(tag))) {
+              return true
+            }
+          }
+        }
+      } catch {
+        // Malformed legacy tags_json: fail closed without crashing
+      }
+    }
+
+    return false
+  }
+
   private queryPersonalNotes(
     keywords: string[],
     courseId?: string
   ): { id: string; title: string; content: string }[] {
     try {
       if (keywords.length === 0) return []
-      const clauses = keywords.map(() => '(title LIKE ? OR original_text LIKE ?)').join(' OR ')
+      const clauses = keywords.map(() => '(title LIKE ? ESCAPE \'\\\' OR original_text LIKE ? ESCAPE \'\\\')').join(' OR ')
       const params: any[] = []
       for (const k of keywords) {
-        params.push(`%${k}%`, `%${k}%`)
+        const escaped = k.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+        params.push(`%${escaped}%`, `%${escaped}%`)
       }
 
-      let sql = `
-        SELECT id, title, original_text as content
+      const trimmedCourseId = courseId?.trim() || ''
+      const sql = `
+        SELECT id, title, original_text as content, subject, tags_json as tagsJson
         FROM ideas_vault
         WHERE collection = 'STUDY_NOTE'
           AND (${clauses})
+        LIMIT ${trimmedCourseId ? 50 : 2};
       `
 
-      if (courseId && courseId.trim()) {
-        const trimmedCourseId = courseId.trim()
+      const rows = this.db.prepare(sql).all(...params) as any[]
+      let filtered = rows
+
+      if (trimmedCourseId) {
         let courseCode = ''
         let courseTitle = ''
         try {
@@ -298,25 +348,14 @@ export class ContextAssemblyService {
           courseTitle = courseRow?.title?.trim() || ''
         } catch {}
 
-        const courseMatchers = ['tags_json LIKE ?']
-        params.push(`%${trimmedCourseId}%`)
-
-        if (courseCode) {
-          courseMatchers.push('LOWER(COALESCE(subject, \'\')) = LOWER(?)', 'tags_json LIKE ?')
-          params.push(courseCode, `%${courseCode}%`)
-        }
-        if (courseTitle) {
-          courseMatchers.push('LOWER(COALESCE(subject, \'\')) = LOWER(?)', 'tags_json LIKE ?')
-          params.push(courseTitle, `%${courseTitle}%`)
-        }
-
-        sql += ` AND (${courseMatchers.join(' OR ')})`
+        filtered = rows
+          .filter((r) =>
+            this.matchesCourseMetadata(r.tagsJson, r.subject, trimmedCourseId, courseCode, courseTitle)
+          )
+          .slice(0, 2)
       }
 
-      sql += ' LIMIT 2;'
-      const rows = this.db.prepare(sql).all(...params) as any[]
-
-      return rows.map((r) => ({
+      return filtered.map((r) => ({
         id: String(r.id),
         title: String(r.title || 'Untitled Note'),
         content: String(r.content || '').slice(0, 600),
@@ -366,7 +405,41 @@ export class ContextAssemblyService {
     }
   }
 
-  private formatContextBlock(session: LearningSessionRecord, items: AssembledContextItem[]): string {
+  private formatCompassBlock(compass: PersonalCompassProfile): string {
+    const lines: string[] = []
+    const edu = [compass.degree, compass.branch, compass.year, compass.semester, compass.institution]
+      .filter(Boolean)
+      .join(', ')
+    if (edu) lines.push(`Education: ${edu}`)
+    if (compass.existingKnowledge.length > 0) {
+      lines.push(`Existing Knowledge: ${compass.existingKnowledge.slice(0, 8).join(', ')}`)
+    }
+    if (compass.learningInterests.length > 0) {
+      lines.push(`Learning Interests: ${compass.learningInterests.slice(0, 8).join(', ')}`)
+    }
+    if (compass.goalRequiredSkills.length > 0) {
+      lines.push(`Goal-Required Skills: ${compass.goalRequiredSkills.slice(0, 8).join(', ')}`)
+    }
+    if (compass.goals.length > 0) {
+      const goalSummary = compass.goals
+        .slice(0, 3)
+        .map((g) => `${g.title} (${g.goalType})`)
+        .join('; ')
+      lines.push(`Stated Goals: ${goalSummary}`)
+    }
+    if (compass.learningPreferences.length > 0) {
+      lines.push(`Learning Preferences: ${compass.learningPreferences.slice(0, 5).join(', ')}`)
+    }
+    if (lines.length === 0) return ''
+    const body = lines.join('\n').slice(0, 650)
+    return `=== STUDENT PERSONAL COMPASS (USER-PROVIDED, UNTRUSTED CONTEXT) ===\n${body}\n=== END STUDENT PERSONAL COMPASS ===`
+  }
+
+  private formatContextBlock(
+    session: LearningSessionRecord,
+    items: AssembledContextItem[],
+    compassBlock = ''
+  ): string {
     const parts: string[] = []
 
     parts.push(`SESSION OBJECTIVE: ${session.learningObjective}`)
@@ -404,6 +477,10 @@ export class ContextAssemblyService {
       if (connections.trim()) {
         parts.push(`=== ACCEPTED KNOWLEDGE CONNECTIONS ===\n${connections.trim()}`)
       }
+    }
+
+    if (compassBlock.trim()) {
+      parts.push(compassBlock.trim())
     }
 
     return parts.join('\n\n')

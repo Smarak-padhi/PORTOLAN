@@ -17,7 +17,8 @@ import { dirname, join, resolve, basename, isAbsolute } from 'node:path'
 import { existsSync, lstatSync, realpathSync, readFileSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { DesktopSupervisor } from './supervisor.js'
-import { resolvePortolanDataRoot, resolveGravitasDataRoot } from '@gravitas/core'
+import { resolvePortolanDataRoot, resolveGravitasDataRoot, LocalProfileRegistry } from '@gravitas/core'
+import { PersonalCompassStorage, type SavePersonalCompassInput, type CompassResetSection } from '../compass/personalCompassStorage.js'
 import {
   CANONICAL_VAULT_DOC_TYPES,
   MAX_VAULT_CONTENT_BYTES,
@@ -216,7 +217,7 @@ export function getRepositoryBindingService(customDataRoot?: string): Repository
   if (activeRepositoryBindingService) {
     return activeRepositoryBindingService
   }
-  const dataRoot = customDataRoot || process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+  const dataRoot = customDataRoot || getActiveProfileDataRoot()
   const vaultStore = new IdeasVaultStore(dataRoot)
   activeRepositoryBindingService = new RepositoryBindingService(vaultStore)
   return activeRepositoryBindingService
@@ -229,13 +230,60 @@ export function resetRepositoryBindingService(service?: RepositoryBindingService
   }
 }
 
+export function getBaseDataRoot(): string {
+  return process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+}
+
+export function getActiveProfileDataRoot(): string {
+  const baseRoot = getBaseDataRoot()
+  try {
+    return new LocalProfileRegistry(baseRoot).getActiveProfile().dataRoot
+  } catch {
+    return baseRoot
+  }
+}
+
+let activePersonalCompassStorage: PersonalCompassStorage | null = null
+
+export function getPersonalCompassStorage(customDataRoot?: string): PersonalCompassStorage {
+  if (activePersonalCompassStorage && !customDataRoot) {
+    return activePersonalCompassStorage
+  }
+  const ingestionSvc = getDocumentIngestionService(customDataRoot)
+  const storage = new PersonalCompassStorage(ingestionSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activePersonalCompassStorage = storage
+  }
+  return storage
+}
+
+export function resetAllProfileBoundServices(): void {
+  try {
+    activeDocumentIngestionService?.getStorage().close()
+  } catch {}
+  try {
+    activeLibraryService?.getStorage().close()
+  } catch {}
+  activeDocumentIngestionService = null
+  activeAssignmentBreakerEngine = null
+  activeSocraticTutorEngine = null
+  activeLibraryService = null
+  activeUnifiedSearchService = null
+  activeRecentActivityService = null
+  activeDiscoveryStorage = null
+  activeTopicDiscoveryService = null
+  activeConnectionSuggestionService = null
+  activePersonalCompassStorage = null
+  activeRepositoryBindingService = null
+}
+
 let activeDocumentIngestionService: DocumentIngestionService | null = null
 
 export function getDocumentIngestionService(customDataRoot?: string): DocumentIngestionService {
   if (activeDocumentIngestionService) {
     return activeDocumentIngestionService
   }
-  const dataRoot = customDataRoot || process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+  const dataRoot = customDataRoot || getActiveProfileDataRoot()
   activeDocumentIngestionService = new DocumentIngestionService(dataRoot)
   return activeDocumentIngestionService
 }
@@ -297,7 +345,7 @@ export function getLibraryService(customDataRoot?: string): LibraryService {
   if (activeLibraryService) {
     return activeLibraryService
   }
-  const dataRoot = customDataRoot || process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+  const dataRoot = customDataRoot || getActiveProfileDataRoot()
   const storage = new LibraryStorage(dataRoot)
   activeLibraryService = new LibraryService(storage)
   return activeLibraryService
@@ -3626,7 +3674,7 @@ export function initMainIpc(
     if (senderValidation.valid === false) {
       throw new Error(senderValidation.code)
     }
-    const dataRoot = process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+    const dataRoot = getActiveProfileDataRoot()
     const vault = new IdeasVaultStore(dataRoot)
     try {
       return vault.backupDatabase(targetDirectory)
@@ -3643,8 +3691,47 @@ export function initMainIpc(
     if (!payload?.backupPath) {
       throw new Error('backupPath is required')
     }
-    const dataRoot = process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+    const dataRoot = getActiveProfileDataRoot()
     return IdeasVaultStore.restoreDatabase(payload.backupPath, dataRoot, payload.options)
+  })
+
+  // Local Profiles & Personal Compass (Product Evolution 016)
+  handle('gravitas:profiles-list', async () => {
+    return new LocalProfileRegistry(getBaseDataRoot()).listProfiles()
+  })
+
+  handle('gravitas:profiles-active', async () => {
+    return new LocalProfileRegistry(getBaseDataRoot()).getActiveProfile()
+  })
+
+  handle('gravitas:profiles-create', async (_event, input: { displayName: string; avatarColor?: string }) => {
+    return new LocalProfileRegistry(getBaseDataRoot()).createProfile(input)
+  })
+
+  handle('gravitas:profiles-switch', async (_event, profileId: string) => {
+    const switched = new LocalProfileRegistry(getBaseDataRoot()).switchProfile(profileId)
+    resetAllProfileBoundServices()
+    sup.setDataRoot(switched.dataRoot)
+    try {
+      await sup.start()
+    } catch {}
+    return switched
+  })
+
+  handle('gravitas:compass-get', async () => {
+    return getPersonalCompassStorage().getProfile()
+  })
+
+  handle('gravitas:compass-save', async (_event, input: SavePersonalCompassInput) => {
+    return getPersonalCompassStorage().saveProfile(input)
+  })
+
+  handle('gravitas:compass-reset', async (_event, section: CompassResetSection) => {
+    return getPersonalCompassStorage().resetSection(section)
+  })
+
+  handle('gravitas:compass-export', async () => {
+    return getPersonalCompassStorage().exportProfileJson()
   })
 }
 
@@ -3670,16 +3757,17 @@ export async function bootstrapDesktopApp(): Promise<void> {
   await app.whenReady()
   configureSecurityPolicies()
 
-  const customDataRoot = process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
+  const customDataRoot = getActiveProfileDataRoot()
 
   supervisor = new DesktopSupervisor({
     dataRoot: customDataRoot,
     forkProcess: () => {
+      const activeRoot = getActiveProfileDataRoot()
       const child = utilityProcess.fork(KERNEL_HOST_PATH, [], {
         env: {
           ...process.env,
-          PORTOLAN_DATA_ROOT: customDataRoot,
-          GRAVITAS_DATA_ROOT: customDataRoot,
+          PORTOLAN_DATA_ROOT: activeRoot,
+          GRAVITAS_DATA_ROOT: activeRoot,
         },
       })
       return {

@@ -301,4 +301,14 @@ export {
   DEFAULT_MAX_OUTPUT_BYTES,
 } from './sanitizer.js'
 
+// Local Student Profile Registry
+export {
+  type LocalProfileRecord,
+  type LocalProfilesManifest,
+  isValidProfileId,
+  loadProfilesManifest,
+  saveProfilesManifest,
+  LocalProfileRegistry,
+} from './profiles.js'
+
 

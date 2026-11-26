@@ -1670,6 +1670,16 @@ export interface PortolanDesktopBridge {
   // Data Sovereignty & Backup (Work Loop 012)
   backupDatabase?(targetDirectory?: string): Promise<DatabaseBackupResult>
   restoreDatabase?(backupPath: string, options?: { verifyManifest?: boolean; manifestPath?: string }): Promise<DatabaseRestoreResult>
+
+  // Local Profiles & Personal Compass (Product Evolution 016)
+  listLocalProfiles?(): Promise<readonly import('@gravitas/core').LocalProfileRecord[]>
+  getActiveLocalProfile?(): Promise<import('@gravitas/core').LocalProfileRecord>
+  createLocalProfile?(input: { displayName: string; avatarColor?: string }): Promise<import('@gravitas/core').LocalProfileRecord>
+  switchLocalProfile?(profileId: string): Promise<import('@gravitas/core').LocalProfileRecord>
+  getPersonalCompass?(): Promise<import('./compass/personalCompassStorage.js').PersonalCompassProfile>
+  savePersonalCompass?(input: import('./compass/personalCompassStorage.js').SavePersonalCompassInput): Promise<import('./compass/personalCompassStorage.js').PersonalCompassProfile>
+  resetPersonalCompass?(section: import('./compass/personalCompassStorage.js').CompassResetSection): Promise<import('./compass/personalCompassStorage.js').PersonalCompassProfile>
+  exportPersonalCompass?(): Promise<string>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */
