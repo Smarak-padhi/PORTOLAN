@@ -130,6 +130,11 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
   const [newSessionObjective, setNewSessionObjective] = useState('')
   const [newSessionMode, setNewSessionMode] = useState<LearningSessionMode>('CONCEPT')
 
+  // Inline Note Capture
+  const [isCapturingNote, setIsCapturingNote] = useState(false)
+  const [noteCaptureText, setNoteCaptureText] = useState('')
+  const [noteCaptureTitle, setNoteCaptureTitle] = useState('')
+
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -1285,30 +1290,68 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
             Session Knowledge Capture
           </div>
 
-          <button
-            onClick={() => {
-              const noteText = prompt('Enter your personal note or synthesis for this session:')
-              if (noteText && noteText.trim()) {
-                handleSaveNote(noteText.trim(), 'STUDENT_AUTHORED', `${currentSession?.title} — Personal Reflection`)
-              }
-            }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 10px',
-              borderRadius: '6px',
-              backgroundColor: tokens.bgMain,
-              border: `1px solid ${tokens.borderMuted}`,
-              color: tokens.textPrimary,
-              fontSize: '11px',
-              cursor: 'pointer',
-              marginBottom: '14px',
-            }}
-          >
-            <Plus size={12} />
-            <span>+ Write Personal Note</span>
-          </button>
+          {isCapturingNote ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px', backgroundColor: tokens.bgMain, border: `1px solid ${tokens.borderMuted}`, borderRadius: '6px', marginBottom: '14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '10px', fontWeight: 700, color: '#D4A373', textTransform: 'uppercase' }}>Student Synthesis</span>
+                <button
+                  onClick={() => setIsCapturingNote(false)}
+                  style={{ background: 'none', border: 'none', color: tokens.textMuted, fontSize: '10px', cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+              </div>
+              <input
+                value={noteCaptureTitle}
+                onChange={(e) => setNoteCaptureTitle(e.target.value)}
+                placeholder="Note title..."
+                style={{ backgroundColor: tokens.bgSurface, border: `1px solid ${tokens.borderHairline}`, color: tokens.textPrimary, fontSize: '11px', padding: '6px 8px', borderRadius: '4px', outline: 'none' }}
+              />
+              <textarea
+                value={noteCaptureText}
+                onChange={(e) => setNoteCaptureText(e.target.value)}
+                placeholder="Enter your personal synthesis, reflection, or takeaway..."
+                rows={3}
+                style={{ backgroundColor: tokens.bgSurface, border: `1px solid ${tokens.borderHairline}`, color: tokens.textPrimary, fontSize: '11px', padding: '6px 8px', borderRadius: '4px', resize: 'vertical', outline: 'none' }}
+              />
+              <button
+                onClick={async () => {
+                  if (noteCaptureText.trim()) {
+                    await handleSaveNote(noteCaptureText.trim(), 'STUDENT_AUTHORED', noteCaptureTitle.trim() || `${currentSession?.title} — Personal Reflection`)
+                    setNoteCaptureText('')
+                    setNoteCaptureTitle('')
+                    setIsCapturingNote(false)
+                  }
+                }}
+                style={{ alignSelf: 'flex-end', padding: '5px 10px', borderRadius: '4px', backgroundColor: '#D4A373', color: '#0E1215', fontSize: '10px', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+              >
+                Save Synthesis Note
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => {
+                setNoteCaptureTitle(`${currentSession?.title || 'Session'} — Personal Reflection`)
+                setIsCapturingNote(true)
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 10px',
+                borderRadius: '6px',
+                backgroundColor: tokens.bgMain,
+                border: `1px solid ${tokens.borderMuted}`,
+                color: tokens.textPrimary,
+                fontSize: '11px',
+                cursor: 'pointer',
+                marginBottom: '14px',
+              }}
+            >
+              <Plus size={12} />
+              <span>+ Write Personal Note</span>
+            </button>
+          )}
 
           {currentSession?.savedNoteIds && currentSession.savedNoteIds.length > 0 && (
             <div>

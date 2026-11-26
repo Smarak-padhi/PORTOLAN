@@ -91,66 +91,9 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
         </svg>
       </div>
 
-      {/* ── SURFACE MODE SELECTORS ── */}
+      {/* ── SURFACE MODE SELECTORS: SIX CANONICAL ACADEMIC DESTINATIONS ── */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', alignItems: 'center' }}>
-        {/* Cartographic Knowledge Map: Wayfinding & Topological Chart */}
-        <button
-          id="spine-nav-map"
-          onClick={() => onSelectSurface('MAP')}
-          title="Knowledge Map — Cartographic Wayfinding & Topological Chart"
-          aria-label="Knowledge Map"
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '6px',
-            border: activeSurface === 'MAP' ? '1px solid #D4A373' : '1px solid transparent',
-            backgroundColor: activeSurface === 'MAP' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
-            color: activeSurface === 'MAP' ? '#D4A373' : '#8B949E',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            padding: 0,
-            transition: 'all 0.15s ease',
-          }}
-        >
-          {/* Navigational Map / Rhumb Lines Icon */}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-            <line x1="9" y1="3" x2="9" y2="18" />
-            <line x1="15" y1="6" x2="15" y2="21" />
-          </svg>
-        </button>
-
-        {/* Sanctuary Index: Personal Field Journal */}
-        <button
-          id="spine-nav-sanctuary"
-          onClick={() => onSelectSurface('SANCTUARY')}
-          title="Sanctuary Index — Personal Field Journal"
-          aria-label="Sanctuary Index"
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '6px',
-            border: activeSurface === 'SANCTUARY' ? '1px solid #D4A373' : '1px solid transparent',
-            backgroundColor: activeSurface === 'SANCTUARY' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
-            color: activeSurface === 'SANCTUARY' ? '#D4A373' : '#8B949E',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            padding: 0,
-            transition: 'all 0.15s ease',
-          }}
-        >
-          {/* Compass / Astrolabe Icon */}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill={activeSurface === 'SANCTUARY' ? '#D4A373' : 'currentColor'} stroke="none" />
-          </svg>
-        </button>
-
-        {/* Course Hub: Academic Learning & Assignment Breaker */}
+        {/* 1. Course Hub: Academic Learning & Coursework Workspaces */}
         <button
           id="spine-nav-courses"
           onClick={() => onSelectSurface('COURSES')}
@@ -178,7 +121,35 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
           </svg>
         </button>
 
-        {/* Personal Library: In-Place Academic & Project Index */}
+        {/* 2. Learning Sessions: Socratic Tutoring & Source-Grounded Learning */}
+        <button
+          id="spine-nav-sessions"
+          onClick={() => onSelectSurface('SESSIONS')}
+          title="Learning Sessions — Source-Grounded Socratic Tutoring"
+          aria-label="Learning Sessions"
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '6px',
+            border: activeSurface === 'SESSIONS' ? '1px solid #D4A373' : '1px solid transparent',
+            backgroundColor: activeSurface === 'SESSIONS' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
+            color: activeSurface === 'SESSIONS' ? '#D4A373' : '#8B949E',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            padding: 0,
+            transition: 'all 0.15s ease',
+          }}
+        >
+          {/* Graduation Cap / Socratic Tutor Icon */}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+          </svg>
+        </button>
+
+        {/* 3. Personal Library: In-Place Academic & Project Index */}
         <button
           id="spine-nav-library"
           onClick={() => onSelectSurface('LIBRARY')}
@@ -208,7 +179,7 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
           </svg>
         </button>
 
-        {/* Discovery Inbox: Explainable Connections & Academic Concepts */}
+        {/* 4. Discovery Inbox: Explainable Connections & Academic Concepts */}
         <button
           id="spine-nav-discovery"
           onClick={() => onSelectSurface('DISCOVERY')}
@@ -239,19 +210,19 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
           </svg>
         </button>
 
-        {/* Learning Sessions: Socratic Tutoring & Source-Grounded Learning */}
+        {/* 5. Cartographic Knowledge Map: Wayfinding & Topological Chart */}
         <button
-          id="spine-nav-sessions"
-          onClick={() => onSelectSurface('SESSIONS')}
-          title="Learning Sessions — Source-Grounded Socratic Tutoring"
-          aria-label="Learning Sessions"
+          id="spine-nav-map"
+          onClick={() => onSelectSurface('MAP')}
+          title="Knowledge Map — Cartographic Wayfinding & Topological Chart"
+          aria-label="Knowledge Map"
           style={{
             width: '32px',
             height: '32px',
             borderRadius: '6px',
-            border: activeSurface === 'SESSIONS' ? '1px solid #D4A373' : '1px solid transparent',
-            backgroundColor: activeSurface === 'SESSIONS' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
-            color: activeSurface === 'SESSIONS' ? '#D4A373' : '#8B949E',
+            border: activeSurface === 'MAP' ? '1px solid #D4A373' : '1px solid transparent',
+            backgroundColor: activeSurface === 'MAP' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
+            color: activeSurface === 'MAP' ? '#D4A373' : '#8B949E',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -260,14 +231,15 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             transition: 'all 0.15s ease',
           }}
         >
-          {/* Graduation Cap / Socratic Tutor Icon */}
+          {/* Navigational Map / Rhumb Lines Icon */}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+            <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+            <line x1="9" y1="3" x2="9" y2="18" />
+            <line x1="15" y1="6" x2="15" y2="21" />
           </svg>
         </button>
 
-        {/* Ada Study Folio */}
+        {/* 6. Ada Study Folio: KaTeX Knowledge Hub & Syntheses */}
         <button
           id="spine-nav-ada-folio"
           onClick={() => onSelectSurface('ADA_FOLIO')}
@@ -295,128 +267,6 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             <line x1="9" y1="7" x2="15" y2="7" />
             <line x1="9" y1="11" x2="13" y2="11" />
           </svg>
-        </button>
-
-        {/* Subjects Workspace Tree */}
-        <button
-          id="spine-nav-subjects"
-          onClick={() => onSelectSurface('SUBJECTS')}
-          title="Subjects — Academic Topics & Study Notes (SQLite Tree)"
-          aria-label="Academic Subjects Tree"
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '6px',
-            border: activeSurface === 'SUBJECTS' ? '1px solid #D4A373' : '1px solid transparent',
-            backgroundColor: activeSurface === 'SUBJECTS' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
-            color: activeSurface === 'SUBJECTS' ? '#D4A373' : '#8B949E',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            padding: 0,
-            transition: 'all 0.15s ease',
-          }}
-        >
-          {/* Graduation Cap / Course Icon */}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-            <path d="M6 12v5c3 3 9 3 12 0v-5" />
-          </svg>
-        </button>
-
-        {/* Projects Workspace Tree */}
-        <button
-          id="spine-nav-projects"
-          onClick={() => onSelectSurface('PROJECTS')}
-          title="Projects — Engineering Trees, Specs & Architecture (SQLite Tree)"
-          aria-label="Engineering Projects Tree"
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '6px',
-            border: activeSurface === 'PROJECTS' ? '1px solid #D4A373' : '1px solid transparent',
-            backgroundColor: activeSurface === 'PROJECTS' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
-            color: activeSurface === 'PROJECTS' ? '#D4A373' : '#8B949E',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            padding: 0,
-            transition: 'all 0.15s ease',
-          }}
-        >
-          {/* Blueprint / Architecture Layers Icon */}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-            <polyline points="2 17 12 22 22 17" />
-            <polyline points="2 12 12 17 22 12" />
-          </svg>
-        </button>
-
-        {/* Studio Scene */}
-        <button
-          id="spine-nav-studio"
-          onClick={() => onSelectSurface('STUDIO')}
-          title="Living Studio — 2D Environment & Mascot Quarters"
-          aria-label="Living Studio"
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '6px',
-            border: activeSurface === 'STUDIO' ? '1px solid #D4A373' : '1px solid transparent',
-            backgroundColor: activeSurface === 'STUDIO' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
-            color: activeSurface === 'STUDIO' ? '#D4A373' : '#8B949E',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            padding: 0,
-            transition: 'all 0.15s ease',
-          }}
-        >
-          {/* Studio Workspace Window Icon */}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <line x1="3" y1="9" x2="21" y2="9" />
-            <line x1="9" y1="21" x2="9" y2="9" />
-          </svg>
-        </button>
-
-        {/* Grav Astrolabe Lynx Identity Inspector */}
-        <button
-          id="spine-nav-grav-prototype"
-          onClick={() => onSelectSurface('GRAV_PROTOTYPE')}
-          title="Grav Character Identity — Astrolabe Lynx (Owner Approved)"
-          aria-label="Grav Astrolabe Lynx Identity"
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '6px',
-            border: activeSurface === 'GRAV_PROTOTYPE' ? '1px solid #D4A373' : '1px solid transparent',
-            backgroundColor: activeSurface === 'GRAV_PROTOTYPE' ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
-            color: activeSurface === 'GRAV_PROTOTYPE' ? '#D4A373' : '#8B949E',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            padding: 0,
-            transition: 'all 0.15s ease',
-            overflow: 'hidden',
-          }}
-        >
-          {/* Astrolabe Lynx 28px Identity Icon */}
-          <img
-            src="assets/grav/grav-head-icon-28.png"
-            width="22"
-            height="22"
-            alt="Grav Astrolabe Lynx"
-            style={{
-              objectFit: 'contain',
-              display: 'block',
-              filter: activeSurface === 'GRAV_PROTOTYPE' ? 'drop-shadow(0 0 4px rgba(212, 163, 115, 0.6))' : 'none',
-            }}
-          />
         </button>
       </div>
 

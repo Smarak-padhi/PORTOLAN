@@ -156,9 +156,14 @@ export function classifyGroundingBasis(
     return 'INSUFFICIENT_CONTEXT'
   }
 
-  if (verifiedCitations.length > 0) {
+  // Only citations verified against candidate document chunks (non-empty textSnippet) confer grounding
+  const genuinelyVerified = verifiedCitations.filter(
+    (c) => Boolean(c.textSnippet && c.textSnippet.trim().length > 0)
+  )
+
+  if (genuinelyVerified.length > 0) {
     // If it cited verified source chunks, is it fully grounded or mixed?
-    if (verifiedCitations.length >= 2 || response.length < 500) {
+    if (genuinelyVerified.length >= 2 || response.length < 500) {
       return 'SOURCE_GROUNDED'
     }
     return 'MIXED'
