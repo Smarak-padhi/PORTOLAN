@@ -153,11 +153,15 @@ async function run() {
     console.warn('Could not copy KaTeX assets:', err)
   }
 
-  // Copy PDF.js worker for offline, secure embedded PDF rendering
+  // Copy PDF.js worker for offline, secure embedded PDF rendering and main-process PDF ingestion
   try {
     const pdfWorkerSrc = join(__dirname, '../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs')
     if (existsSync(pdfWorkerSrc)) {
       copyFileSync(pdfWorkerSrc, join(__dirname, 'dist/renderer/assets/pdf.worker.min.mjs'))
+    }
+    const pdfMainWorkerSrc = join(__dirname, '../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs')
+    if (existsSync(pdfMainWorkerSrc)) {
+      copyFileSync(pdfMainWorkerSrc, join(__dirname, 'dist/main/pdf.worker.mjs'))
     }
   } catch (err) {
     console.warn('Could not copy PDF.js worker:', err)

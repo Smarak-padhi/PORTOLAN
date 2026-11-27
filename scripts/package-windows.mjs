@@ -595,14 +595,14 @@ $DesktopPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFo
 $Shortcut = $WshShell.CreateShortcut((Join-Path $DesktopPath "$AppName.lnk"))
 $Shortcut.TargetPath = (Join-Path $TargetDir "Portolan.exe")
 $Shortcut.WorkingDirectory = $TargetDir
-$Shortcut.Description = "Portolan — A map for navigating what you know"
+$Shortcut.Description = "Portolan - A map for navigating what you know"
 $Shortcut.Save()
 
 $StartMenuPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Programs)
 $StartShortcut = $WshShell.CreateShortcut((Join-Path $StartMenuPath "$AppName.lnk"))
 $StartShortcut.TargetPath = (Join-Path $TargetDir "Portolan.exe")
 $StartShortcut.WorkingDirectory = $TargetDir
-$StartShortcut.Description = "Portolan — A map for navigating what you know"
+$StartShortcut.Description = "Portolan - A map for navigating what you know"
 $StartShortcut.Save()
 
 # 7. Write self-contained uninstaller into installation directory
