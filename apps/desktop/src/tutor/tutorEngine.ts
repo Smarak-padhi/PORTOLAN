@@ -37,6 +37,7 @@ import {
   extractCitationsFromResponse,
   classifyGroundingBasis,
 } from './prompts.js'
+import { IDEAS_VAULT_DDL } from '../assistant/ideasVault.js'
 import { LearningSessionStorage } from './sessionStorage.js'
 import { ContextAssemblyService } from './contextAssemblyService.js'
 import { RecentActivityService } from '../activity/recentActivityService.js'
@@ -135,7 +136,9 @@ export class SocraticTutorEngine {
       : ''
     const fullText = `${prefix}${input.content.trim()}`
 
-    this.storage.getDatabase().prepare(`
+    const db = this.storage.getDatabase()
+    db.exec(IDEAS_VAULT_DDL)
+    db.prepare(`
       INSERT INTO ideas_vault (
         id, collection, title, original_text, category, subject, tags_json, persistence_status, created_at, updated_at
       ) VALUES (?, 'STUDY_NOTE', ?, ?, ?, ?, ?, 'PERSISTED', ?, ?);

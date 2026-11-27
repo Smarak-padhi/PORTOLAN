@@ -564,7 +564,7 @@ export interface DatabaseRestoreResult {
   readonly integrityCheck: string
 }
 
-const IDEAS_VAULT_DDL = `
+export const IDEAS_VAULT_DDL = `
 CREATE TABLE IF NOT EXISTS ideas_vault (
   id TEXT PRIMARY KEY,
   collection TEXT NOT NULL DEFAULT 'IDEA' CHECK (collection IN ('IDEA', 'STUDY_NOTE', 'PROJECT', 'PLAN_TASK')),
