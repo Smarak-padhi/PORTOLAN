@@ -47,15 +47,35 @@ export class OllamaAnalysisLlmClient implements AssignmentAnalysisLlmClient {
     }
 
     try {
+      let modelToUse = req.model
+      if (!modelToUse && !process.env['LOCAL_LLM_MODEL']) {
+        const discovered = await this.adapter.listModels()
+        if (discovered.daemonAvailable) {
+          if (discovered.models.length === 0) {
+            throw new AnalysisLlmError(
+              'MODEL_NOT_FOUND',
+              'Ollama is running, but no local models are installed yet.'
+            )
+          }
+          if (!discovered.models.some((m) => m === 'llama3.2' || m.startsWith('llama3.2:'))) {
+            modelToUse = discovered.models[0]
+          } else {
+            const exact = discovered.models.find((m) => m === 'llama3.2')
+            modelToUse = exact || discovered.models.find((m) => m.startsWith('llama3.2:'))
+          }
+        }
+      }
+
       let accumulated = ''
       const stream = this.adapter.streamChat(
         {
           messages: req.messages as any,
-          model: req.model,
+          model: modelToUse,
         },
         {
           signal: req.signal,
-          timeoutMs: req.timeoutMs ?? 30000,
+          initialLoadTimeoutMs: Math.max(req.timeoutMs ?? 45000, 90000),
+          timeoutMs: req.timeoutMs ?? 20000,
           absoluteDeadlineMs: 120000,
         }
       )
@@ -74,6 +94,9 @@ export class OllamaAnalysisLlmClient implements AssignmentAnalysisLlmClient {
         throw err
       }
       if (err instanceof LocalOllamaStreamError) {
+        if (err.code === 'MODEL_NOT_FOUND') {
+          throw new AnalysisLlmError('MODEL_NOT_FOUND', err.message)
+        }
         if (err.code === 'DAEMON_UNAVAILABLE') {
           throw new AnalysisLlmError(
             'MODEL_UNAVAILABLE',

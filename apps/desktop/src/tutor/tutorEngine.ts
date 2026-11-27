@@ -413,6 +413,14 @@ export class SocraticTutorEngine {
       }
 
       if (err instanceof AnalysisLlmError) {
+        if (err.code === 'MODEL_NOT_FOUND') {
+          return {
+            success: false,
+            helpLevel,
+            errorCode: 'MODEL_NOT_FOUND',
+            errorMessage: err.message,
+          }
+        }
         if (err.code === 'MODEL_UNAVAILABLE') {
           return {
             success: false,

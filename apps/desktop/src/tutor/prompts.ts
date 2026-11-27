@@ -133,9 +133,63 @@ export function getSystemPromptForMode(
   }
 }
 
+const CITATION_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'with', 'this', 'from', 'have', 'which', 'what', 'when',
+  'where', 'they', 'their', 'about', 'into', 'your', 'will', 'does', 'could', 'would',
+  'should', 'using', 'each', 'more', 'some', 'such', 'than', 'then', 'there', 'these',
+  'also', 'however', 'example', 'method', 'value', 'system', 'state', 'time', 'problem',
+  'because', 'therefore', 'since', 'while', 'between', 'through', 'other', 'first', 'only',
+  'page', 'document', 'notes', 'lecture',
+])
+
+const TECHNICAL_SHORT_TOKENS = new Set([
+  'bfs', 'dfs', 'mst', 'dag', 'lru', 'avl', 'sql', 'tcp', 'udp', 'cpu', 'gpu', 'ram', 'ast', 'api', 'ipc', 'wal',
+])
+
+function tokenizeSalient(text: string): Set<string> {
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => (t.length >= 4 || TECHNICAL_SHORT_TOKENS.has(t)) && !CITATION_STOP_WORDS.has(t))
+    .map((t) => (t.length >= 6 ? t.slice(0, 5) : t))
+  return new Set(tokens)
+}
+
 /**
- * Classifies the grounding basis of a tutor response based on cited sources
- * and presence of relevant course material.
+ * Counts salient lexical overlap between tutor response and citation snippet.
+ */
+function countCitationOverlap(response: string, citation: TutorCitation): { overlap: number; snippetSize: number } {
+  if (!citation.textSnippet || !citation.textSnippet.trim()) {
+    return { overlap: 0, snippetSize: 0 }
+  }
+  const respTokens = tokenizeSalient(response)
+  const snipTokens = tokenizeSalient(citation.textSnippet)
+  if (respTokens.size === 0 || snipTokens.size === 0) {
+    return { overlap: 0, snippetSize: snipTokens.size }
+  }
+  let overlap = 0
+  for (const t of snipTokens) {
+    if (respTokens.has(t)) overlap++
+  }
+  return { overlap, snippetSize: snipTokens.size }
+}
+
+/**
+ * Evaluates whether a verified citation snippet substantively supports the tutor response.
+ */
+export function isCitationClaimSupported(response: string, citation: TutorCitation): boolean {
+  const { overlap, snippetSize } = countCitationOverlap(response, citation)
+  if (snippetSize === 0) return false
+  // Require >= 2 shared domain stems on longer multi-sentence chunks; >= 1 for concise 1-sentence snippets
+  const threshold = snippetSize <= 8 ? 1 : 2
+  return overlap >= threshold
+}
+
+/**
+ * Classifies the grounding basis of a tutor response based on verified cited sources,
+ * claim support against retrieved excerpts, and presence of course material.
  */
 export function classifyGroundingBasis(
   response: string,
@@ -156,14 +210,18 @@ export function classifyGroundingBasis(
     return 'INSUFFICIENT_CONTEXT'
   }
 
-  // Only citations verified against candidate document chunks (non-empty textSnippet) confer grounding
+  // Only citations verified against actual retrieved chunks (never manufactured or unverified) count
   const genuinelyVerified = verifiedCitations.filter(
-    (c) => Boolean(c.textSnippet && c.textSnippet.trim().length > 0)
+    (c) =>
+      c.verificationStatus !== 'MENTIONED_UNVERIFIED' &&
+      Boolean(c.textSnippet && c.textSnippet.trim().length > 0)
   )
 
   if (genuinelyVerified.length > 0) {
-    // If it cited verified source chunks, is it fully grounded or mixed?
-    if (genuinelyVerified.length >= 2 || response.length < 500) {
+    const supported = genuinelyVerified.filter(
+      (c) => c.claimSupported !== false && (c.claimSupported === true || isCitationClaimSupported(response, c))
+    )
+    if (supported.length > 0 && (supported.length >= 2 || response.length < 500)) {
       return 'SOURCE_GROUNDED'
     }
     return 'MIXED'
@@ -401,30 +459,30 @@ export function extractCitationsFromResponse(
       continue
     }
 
-    const matchedCandidate = retrievedCitations.find((c) => {
+    const matchingCandidates = retrievedCitations.filter((c) => {
+      if (!c.textSnippet || !c.textSnippet.trim() || c.pageNumber !== rawPage) return false
       const candidateDoc = c.fileName.toLowerCase()
-      const docMatches = candidateDoc.includes(rawDocLower) || rawDocLower.includes(candidateDoc)
-      const pageMatches = c.pageNumber === rawPage
-      return docMatches && pageMatches
+      const candidateStem = candidateDoc.replace(/\.pdf$/i, '')
+      const rawStem = rawDocLower.replace(/\.pdf$/i, '')
+      if (candidateDoc === rawDocLower || candidateStem === rawStem) return true
+      // Allow prefix match only for meaningful (>= 4 char) stems; reject loose arbitrary substrings like FakeNotes -> notes
+      return rawStem.length >= 4 && (candidateStem.startsWith(rawStem) || candidateStem.endsWith(`-${rawStem}`))
     })
+
+    // Among multiple chunks on the same page, prefer the chunk with highest response overlap
+    matchingCandidates.sort((a, b) => countCitationOverlap(response, b).overlap - countCitationOverlap(response, a).overlap)
+    const matchedCandidate = matchingCandidates[0]
 
     if (matchedCandidate) {
       if (!found.some((f) => f.fileName === matchedCandidate.fileName && f.pageNumber === matchedCandidate.pageNumber)) {
-        found.push(matchedCandidate)
-      }
-    } else {
-      // Record the citation as mentioned in response if it looks like a valid document reference
-      if (
-        rawDoc.length >= 2 &&
-        !found.some((f) => f.fileName.toLowerCase() === rawDocLower && f.pageNumber === rawPage)
-      ) {
         found.push({
-          fileName: rawDoc,
-          pageNumber: rawPage,
-          textSnippet: '',
+          ...matchedCandidate,
+          verificationStatus: 'VERIFIED',
+          claimSupported: isCitationClaimSupported(response, matchedCandidate),
         })
       }
     }
+    // Never manufacture citations from model-generated document names or page numbers that do not match retrieved candidates.
   }
 
   return found

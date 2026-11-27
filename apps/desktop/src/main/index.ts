@@ -2780,6 +2780,8 @@ export function initMainIpc(
             errorCode = 'MALFORMED_STREAM'
           } else if (err?.message === 'OUTPUT_LIMIT') {
             errorCode = 'OUTPUT_LIMIT'
+          } else if (err?.message === 'MODEL_NOT_FOUND') {
+            errorCode = 'MODEL_NOT_FOUND'
           } else if (err?.message === 'DAEMON_UNAVAILABLE') {
             errorCode = 'DAEMON_UNAVAILABLE'
           }
@@ -2854,6 +2856,21 @@ export function initMainIpc(
     return {
       requestId: req.requestId,
       cancelled: false,
+    }
+  })
+
+  handle('gravitas:ollama-status', async (event) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) {
+      throw new Error(senderValidation.code)
+    }
+    const adapter = new LocalOllamaAdapter()
+    const status = await adapter.listModels(1500)
+    return {
+      daemonAvailable: status.daemonAvailable,
+      models: status.models,
+      configuredModel: process.env['LOCAL_LLM_MODEL'] || status.models[0] || 'llama3.2',
+      error: status.error,
     }
   })
 

@@ -14,10 +14,17 @@ export interface TutorContextAnchor {
   readonly excerpt?: string
 }
 
+export type CitationVerificationStatus = 'VERIFIED' | 'MENTIONED_UNVERIFIED'
+
 export interface TutorCitation {
+  readonly documentId?: string
+  readonly chunkId?: string
   readonly fileName: string
   readonly pageNumber: number
   readonly textSnippet: string
+  readonly relevanceScore?: number
+  readonly verificationStatus?: CitationVerificationStatus
+  readonly claimSupported?: boolean
 }
 
 export interface TutorQueryInput {
@@ -42,6 +49,7 @@ export interface TutorQueryInput {
 export type TutorErrorCode =
   | 'VALIDATION_FAILED'
   | 'MODEL_UNAVAILABLE'
+  | 'MODEL_NOT_FOUND'
   | 'TIMEOUT'
   | 'CANCELLED'
   | 'INTERNAL_ERROR'

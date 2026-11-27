@@ -471,9 +471,9 @@ describe('Socratic Tutor Engine & Contextual Progressive Assistance', () => {
       const legitimate = extracted.find((c) => c.fileName === 'Lecture01.pdf')
       expect(legitimate?.textSnippet).toBe('Legitimate course text')
 
-      // Fabricated citation has empty snippet
+      // Fabricated citation MUST NOT be manufactured or returned
       const fabricated = extracted.find((c) => c.fileName.includes('MaliciousInjection'))
-      expect(fabricated?.textSnippet).toBe('')
+      expect(fabricated).toBeUndefined()
 
       // Grounding classification without verified citations evaluates correctly
       const fakeOnlyExtracted = extracted.filter((c) => c.fileName.includes('MaliciousInjection'))

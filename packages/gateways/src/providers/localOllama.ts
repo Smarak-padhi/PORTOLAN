@@ -28,6 +28,7 @@ export type OllamaStreamErrorCode =
   | 'VALIDATION_FAILED'
   | 'STREAM_ALREADY_ACTIVE'
   | 'DAEMON_UNAVAILABLE'
+  | 'MODEL_NOT_FOUND'
   | 'TIMEOUT'
   | 'MALFORMED_STREAM'
   | 'OUTPUT_LIMIT'
@@ -60,13 +61,22 @@ export interface OllamaStreamChunk {
 }
 
 export interface OllamaStreamOptions {
-  readonly timeoutMs?: number // Idle timeout (default: 15000 ms)
+  readonly timeoutMs?: number // Idle timeout between chunks (default: 15000 ms)
+  readonly initialLoadTimeoutMs?: number // Initial model-load / first-token timeout (defaults to timeoutMs)
   readonly absoluteDeadlineMs?: number // Hard deadline (default: 60000 ms)
   readonly maxOutputBytes?: number // Cap on output UTF-8 bytes (default: 1048576)
   readonly signal?: AbortSignal
 }
 
-function validateLoopbackChatEndpoint(baseUrl: string): string {
+interface ResolvedLoopbackEndpoints {
+  readonly origin: string
+  readonly v1Base: string
+  readonly modelsEndpoint: string
+  readonly chatEndpoint: string
+  readonly tagsEndpoint: string
+}
+
+function resolveLoopbackEndpoints(baseUrl: string): ResolvedLoopbackEndpoints {
   try {
     const url = new URL(baseUrl)
     if (url.protocol !== 'http:') {
@@ -85,21 +95,37 @@ function validateLoopbackChatEndpoint(baseUrl: string): string {
       throw new LocalOllamaStreamError('VALIDATION_FAILED', `Prohibited host: ${hostname}. Only loopback allowed.`)
     }
     const cleanPath = url.pathname.replace(/\/+$/, '')
-    const baseWithPort = `${url.protocol}//${url.host}`
-    if (cleanPath.endsWith('/v1')) {
-      return `${baseWithPort}${cleanPath}/chat/completions`
-    }
+    const origin = `${url.protocol}//${url.host}`
+    let chatEndpoint: string
+    let v1Base: string
     if (cleanPath.endsWith('/v1/chat/completions')) {
-      return `${baseWithPort}${cleanPath}`
+      chatEndpoint = `${origin}${cleanPath}`
+      v1Base = `${origin}${cleanPath.slice(0, -'/chat/completions'.length)}`
+    } else if (cleanPath.endsWith('/v1')) {
+      v1Base = `${origin}${cleanPath}`
+      chatEndpoint = `${v1Base}/chat/completions`
+    } else if (cleanPath.length === 0 || cleanPath === '/') {
+      v1Base = `${origin}/v1`
+      chatEndpoint = `${v1Base}/chat/completions`
+    } else {
+      v1Base = `${origin}${cleanPath}`
+      chatEndpoint = `${v1Base}/chat/completions`
     }
-    if (cleanPath.length === 0 || cleanPath === '/') {
-      return `${baseWithPort}/v1/chat/completions`
+    return {
+      origin,
+      v1Base,
+      modelsEndpoint: `${v1Base}/models`,
+      chatEndpoint,
+      tagsEndpoint: `${origin}/api/tags`,
     }
-    return `${baseWithPort}${cleanPath}/chat/completions`
   } catch (err: any) {
     if (err instanceof LocalOllamaStreamError) throw err
     throw new LocalOllamaStreamError('VALIDATION_FAILED', `Invalid endpoint URL: ${err?.message || err}`)
   }
+}
+
+function validateLoopbackChatEndpoint(baseUrl: string): string {
+  return resolveLoopbackEndpoints(baseUrl).chatEndpoint
 }
 
 export interface LocalLlmConfig {
@@ -154,10 +180,11 @@ export class LocalOllamaAdapter implements ProviderAdapter {
         signal.addEventListener('abort', () => controller.abort(), { once: true })
       }
 
-      const endpoint = `${this.baseUrl}/models`
+      const endpoint = resolveLoopbackEndpoints(this.baseUrl).modelsEndpoint
       const res = await fetch(endpoint, {
         method: 'GET',
         headers: { Accept: 'application/json' },
+        redirect: 'error',
         signal: controller.signal,
       })
       clearTimeout(timer)
@@ -188,6 +215,59 @@ export class LocalOllamaAdapter implements ProviderAdapter {
   }
 
   /**
+   * Discovers installed local models via Ollama /api/tags (loopback-only).
+   */
+  public async listModels(probeTimeoutMs = 1500): Promise<{
+    readonly daemonAvailable: boolean
+    readonly models: readonly string[]
+    readonly error?: string
+  }> {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), probeTimeoutMs)
+    try {
+      const { tagsEndpoint, modelsEndpoint } = resolveLoopbackEndpoints(this.baseUrl)
+      const res = await fetch(tagsEndpoint, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        redirect: 'error',
+        signal: controller.signal,
+      })
+      if (res.ok) {
+        const json = (await res.json()) as { models?: Array<{ name?: string; model?: string }> }
+        const models = Array.isArray(json?.models)
+          ? json.models.map((m) => String(m?.name || m?.model || '').trim()).filter(Boolean)
+          : []
+        return { daemonAvailable: true, models }
+      }
+      // Fallback to OpenAI-compatible /v1/models (e.g., LM Studio) if /api/tags returns 404
+      if (res.status === 404) {
+        const fallbackRes = await fetch(modelsEndpoint, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          redirect: 'error',
+          signal: controller.signal,
+        })
+        if (fallbackRes.ok) {
+          const json = (await fallbackRes.json()) as { data?: Array<{ id?: string }> }
+          const models = Array.isArray(json?.data)
+            ? json.data.map((m) => String(m?.id || '').trim()).filter(Boolean)
+            : []
+          return { daemonAvailable: true, models }
+        }
+      }
+      return { daemonAvailable: false, models: [], error: `HTTP ${res.status}` }
+    } catch (err: any) {
+      return {
+        daemonAvailable: false,
+        models: [],
+        error: err?.message || 'Local Ollama service unreachable',
+      }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /**
    * Executes inference via local endpoint using standard OpenAI-compatible format.
    */
   public async execute(
@@ -205,7 +285,7 @@ export class LocalOllamaAdapter implements ProviderAdapter {
     }
 
     try {
-      const endpoint = `${this.baseUrl}/chat/completions`
+      const endpoint = resolveLoopbackEndpoints(this.baseUrl).chatEndpoint
       const payload = {
         model: modelToUse,
         messages: request.messages.map((m) => ({
@@ -234,6 +314,7 @@ export class LocalOllamaAdapter implements ProviderAdapter {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
+        redirect: 'error',
         signal: controller.signal,
       })
       clearTimeout(timer)
@@ -363,6 +444,7 @@ export class LocalOllamaAdapter implements ProviderAdapter {
 
     const modelToUse = request.model || this.defaultModel
     const idleTimeoutMs = options?.timeoutMs ?? 15000
+    const initialLoadTimeoutMs = options?.initialLoadTimeoutMs ?? idleTimeoutMs
     const absoluteDeadlineMs = options?.absoluteDeadlineMs ?? 60000
     const maxOutputBytes = options?.maxOutputBytes ?? 1048576
 
@@ -376,15 +458,16 @@ export class LocalOllamaAdapter implements ProviderAdapter {
     }, absoluteDeadlineMs)
 
     let idleTimer: NodeJS.Timeout | null = null
-    const resetIdleTimer = () => {
+    const startTimer = (ms: number) => {
       if (idleTimer) clearTimeout(idleTimer)
       idleTimer = setTimeout(() => {
         timedOut = true
         controller.abort()
-      }, idleTimeoutMs)
+      }, ms)
     }
+    const resetIdleTimer = () => startTimer(idleTimeoutMs)
 
-    resetIdleTimer()
+    startTimer(initialLoadTimeoutMs)
 
     if (options?.signal) {
       if (options.signal.aborted) {
@@ -436,9 +519,18 @@ export class LocalOllamaAdapter implements ProviderAdapter {
     if (response.status !== 200) {
       if (idleTimer) clearTimeout(idleTimer)
       clearTimeout(absoluteTimer)
+      const errorBody = await response.text().catch(() => '')
+      const isModelMissing =
+        response.status === 404 || /model\s+['"]?[^'"]+['"]?\s+not\s+found/i.test(errorBody)
+      if (isModelMissing) {
+        throw new LocalOllamaStreamError(
+          'MODEL_NOT_FOUND',
+          `Model "${modelToUse}" is not installed in local Ollama (HTTP ${response.status})`
+        )
+      }
       throw new LocalOllamaStreamError(
         'DAEMON_UNAVAILABLE',
-        `Local daemon returned HTTP ${response.status}`
+        `Local daemon returned HTTP ${response.status}${errorBody ? `: ${errorBody.slice(0, 160)}` : ''}`
       )
     }
 

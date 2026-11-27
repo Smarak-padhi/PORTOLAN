@@ -1680,6 +1680,12 @@ export interface PortolanDesktopBridge {
   savePersonalCompass?(input: import('./compass/personalCompassStorage.js').SavePersonalCompassInput): Promise<import('./compass/personalCompassStorage.js').PersonalCompassProfile>
   resetPersonalCompass?(section: import('./compass/personalCompassStorage.js').CompassResetSection): Promise<import('./compass/personalCompassStorage.js').PersonalCompassProfile>
   exportPersonalCompass?(): Promise<string>
+  getLocalAiStatus?(): Promise<{
+    readonly daemonAvailable: boolean
+    readonly models: readonly string[]
+    readonly configuredModel: string
+    readonly error?: string
+  }>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */
@@ -2153,6 +2159,7 @@ export type OllamaStreamErrorCode =
   | 'VALIDATION_FAILED'
   | 'STREAM_ALREADY_ACTIVE'
   | 'DAEMON_UNAVAILABLE'
+  | 'MODEL_NOT_FOUND'
   | 'TIMEOUT'
   | 'MALFORMED_STREAM'
   | 'OUTPUT_LIMIT'

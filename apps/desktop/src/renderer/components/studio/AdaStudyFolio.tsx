@@ -497,7 +497,20 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                       <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
                         {note.subject}
                       </span>
-                      <span style={{ fontSize: '9.5px', color: tokens.textMuted }}>{note.lastModified.slice(11)}</span>
+                      <span style={{ fontSize: '9.5px', color: tokens.textMuted }}>
+                        {(() => {
+                          const parsed = Date.parse(note.lastModified)
+                          if (!isNaN(parsed) && note.lastModified.includes('T')) {
+                            return new Date(parsed).toLocaleString([], {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          }
+                          return note.lastModified.length > 16 ? note.lastModified.slice(0, 16) : note.lastModified
+                        })()}
+                      </span>
                     </div>
                     <div style={{ fontSize: '12.5px', fontWeight: 600, lineHeight: 1.3 }}>
                       {note.title.replace(/^[^:]+:\s*/, '')}

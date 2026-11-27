@@ -123,6 +123,40 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
   const [savedNoteSuccess, setSavedNoteSuccess] = useState<string | null>(null)
   const [isLeftPaneCollapsed, setIsLeftPaneCollapsed] = useState(false)
   const [isRightPaneCollapsed, setIsRightPaneCollapsed] = useState(false)
+  const [localAiStatus, setLocalAiStatus] = useState<{
+    checking: boolean
+    daemonAvailable: boolean
+    models: readonly string[]
+    configuredModel: string
+  }>({ checking: true, daemonAvailable: false, models: [], configuredModel: '' })
+  const [selectedModel, setSelectedModel] = useState<string>('')
+
+  const refreshLocalAiStatus = useCallback(async () => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.getLocalAiStatus) {
+      setLocalAiStatus({ checking: false, daemonAvailable: false, models: [], configuredModel: '' })
+      return
+    }
+    try {
+      const st = await bridge.getLocalAiStatus()
+      setLocalAiStatus({
+        checking: false,
+        daemonAvailable: st.daemonAvailable,
+        models: st.models || [],
+        configuredModel: st.configuredModel || '',
+      })
+      setSelectedModel((prev) => {
+        if (prev && (st.models || []).includes(prev)) return prev
+        return (st.models && st.models[0]) || st.configuredModel || ''
+      })
+    } catch {
+      setLocalAiStatus({ checking: false, daemonAvailable: false, models: [], configuredModel: '' })
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshLocalAiStatus()
+  }, [refreshLocalAiStatus])
 
   // Modals / Panels
   const [showNewSessionModal, setShowNewSessionModal] = useState(false)
@@ -258,6 +292,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
           mode: currentSession.mode,
           helpLevel: activeHelpLevel,
           studentAction,
+          model: selectedModel || undefined,
           requestId: reqId,
         })
 
@@ -269,14 +304,28 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                 id: `msg_canc_${Date.now()}`,
                 sessionId: currentSession.id,
                 role: 'system_transition',
-                content: '_Session query was cancelled._',
+                content: '_Request cancelled. Your previous notes and messages remain saved._',
                 groundingBasis: 'INSUFFICIENT_CONTEXT',
                 citations: [],
                 timestamp: new Date().toISOString(),
               },
             ])
+          } else if (result.errorCode === 'MODEL_NOT_FOUND') {
+            setErrorMessage(
+              `The selected local AI model isn't installed in Ollama yet. Pull a model locally or continue using your course PDFs and Study Folio offline.`
+            )
+            refreshLocalAiStatus()
+          } else if (result.errorCode === 'MODEL_UNAVAILABLE') {
+            setErrorMessage(
+              'Local AI (Ollama) is currently offline. Start Ollama locally to resume AI tutoring — all your course PDFs, Knowledge Map, and Study Folio remain 100% usable.'
+            )
+            refreshLocalAiStatus()
+          } else if (result.errorCode === 'TIMEOUT') {
+            setErrorMessage(
+              'The local model took too long to respond (cold startup can take ~60–90 seconds). Try sending again or cancel anytime.'
+            )
           } else {
-            setErrorMessage(result.errorMessage || 'Failed to get tutor response.')
+            setErrorMessage(result.errorMessage || 'Unable to reach the local AI tutor right now.')
           }
         } else {
           // Re-fetch authoritative messages from SQLite
@@ -284,13 +333,13 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
           setMessages(refreshed || [])
         }
       } catch (err: any) {
-        setErrorMessage(err.message || 'An unexpected error occurred while communicating with Tutor.')
+        setErrorMessage(err.message || 'Unable to communicate with the local AI tutor.')
       } finally {
         setIsSubmitting(false)
         setActiveRequestId(null)
       }
     },
-    [currentSession, inputText, isSubmitting, activeHelpLevel]
+    [currentSession, inputText, isSubmitting, activeHelpLevel, selectedModel, refreshLocalAiStatus]
   )
 
   // Handle Cancel Query
@@ -503,6 +552,75 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Honest Local AI Status & Model Selector */}
+          <div
+            id="sessions-local-ai-status"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 8px',
+              borderRadius: '6px',
+              border: `1px solid ${tokens.borderMuted}`,
+              backgroundColor: tokens.bgMain,
+              fontSize: '11px',
+              color: isSubmitting
+                ? tokens.accentBrass
+                : !localAiStatus.daemonAvailable
+                ? tokens.textMuted
+                : localAiStatus.models.length === 0
+                ? '#F59E0B'
+                : '#10B981',
+            }}
+            title="Click to refresh local Ollama status"
+          >
+            <button
+              type="button"
+              onClick={refreshLocalAiStatus}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'inherit',
+                fontSize: '11px',
+                fontWeight: 600,
+                padding: 0,
+                cursor: 'pointer',
+              }}
+            >
+              {isSubmitting
+                ? '● Loading / Thinking'
+                : localAiStatus.checking
+                ? '○ Checking AI...'
+                : !localAiStatus.daemonAvailable
+                ? '○ Local AI Offline'
+                : localAiStatus.models.length === 0
+                ? '◐ No Model Installed'
+                : '● Local AI Ready'}
+            </button>
+            {localAiStatus.daemonAvailable && localAiStatus.models.length > 0 && (
+              <select
+                aria-label="Local AI model"
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                style={{
+                  backgroundColor: 'transparent',
+                  color: tokens.textSecondary,
+                  border: 'none',
+                  fontSize: '11px',
+                  fontFamily: tokens.fontMono,
+                  cursor: 'pointer',
+                  outline: 'none',
+                }}
+              >
+                {localAiStatus.models.map((mName) => (
+                  <option key={mName} value={mName} style={{ backgroundColor: tokens.bgSurface, color: tokens.textPrimary }}>
+                    {mName}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
           <button
             onClick={() => setShowNewSessionModal(true)}
             style={{
@@ -870,7 +988,27 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
 
                       {/* Content */}
                       <div style={{ whiteSpace: 'pre-wrap' }}>
-                        {m.content.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, pIdx) => {
+                        {m.content.split(/(```[\s\S]*?```|\*\*[^*]+\*\*|`[^`]+`)/g).map((part, pIdx) => {
+                          if (part.startsWith('```') && part.endsWith('```') && part.length >= 6) {
+                            const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\r?\n/, '')
+                            return (
+                              <pre
+                                key={pIdx}
+                                style={{
+                                  fontFamily: tokens.fontMono,
+                                  fontSize: '11.5px',
+                                  backgroundColor: tokens.codeBg,
+                                  border: `1px solid ${tokens.codeBorder}`,
+                                  padding: '10px 12px',
+                                  borderRadius: '6px',
+                                  overflowX: 'auto',
+                                  margin: '8px 0',
+                                }}
+                              >
+                                <code>{inner.trim()}</code>
+                              </pre>
+                            )
+                          }
                           if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
                             return <strong key={pIdx}>{part.slice(2, -2)}</strong>
                           }
@@ -898,7 +1036,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                       {m.citations && m.citations.length > 0 && (
                         <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: `1px solid ${tokens.borderHairline}` }}>
                           <div style={{ fontSize: '10px', color: tokens.textMuted, marginBottom: '4px' }}>
-                            Cited Sources:
+                            Verified Source Citations:
                           </div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                             {m.citations.map((cite, cIdx) => {
@@ -909,11 +1047,16 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                                   (r.title.toLowerCase() === cite.fileName.toLowerCase() ||
                                     r.title.toLowerCase().includes(cite.fileName.toLowerCase()))
                               )
-                              const targetDoc = matchedRef?.documentId || cite.fileName
+                              const targetDoc = cite.documentId || matchedRef?.documentId || cite.fileName
                               return (
                                 <button
                                   key={cIdx}
                                   onClick={() => onOpenPdfPage?.(targetDoc, cite.pageNumber)}
+                                  title={
+                                    cite.textSnippet
+                                      ? `Page ${cite.pageNumber} excerpt: "${cite.textSnippet}"`
+                                      : `Open ${cite.fileName} at page ${cite.pageNumber}`
+                                  }
                                   style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',

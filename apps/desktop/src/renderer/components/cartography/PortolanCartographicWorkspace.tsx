@@ -211,11 +211,33 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
             setActionFeedback(`Map target "${initialPlaceId}" was not found in the knowledge graph.`)
           }
         } else if (resolved.places.length > 0 && !selectedPlaceId) {
-          // Default selection to first course or place
+          // Default selection to first course or place, and fit visible nodes alongside inspector drawer
           const firstCourse = resolved.places.find((p) => p.placeType === 'COURSE') || resolved.places[0]
           setSelectedPlaceId(firstCourse.id)
           setHistory([firstCourse.id])
           setHistoryIndex(0)
+
+          if (containerRef.current) {
+            const xs = resolved.places.map((p) => p.x)
+            const ys = resolved.places.map((p) => p.y)
+            const minX = Math.min(...xs)
+            const maxX = Math.max(...xs)
+            const minY = Math.min(...ys)
+            const maxY = Math.max(...ys)
+            const graphW = Math.max(maxX - minX, 240)
+            const graphH = Math.max(maxY - minY, 200)
+            const drawerOffset = 340
+            const availW = Math.max(containerRef.current.clientWidth - drawerOffset - 80, 320)
+            const availH = Math.max(containerRef.current.clientHeight - 120, 260)
+            const fitScale = Math.min(Math.max(Math.min(availW / graphW, availH / graphH), 0.55), 1.0)
+            const cx = (minX + maxX) / 2
+            const cy = (minY + maxY) / 2
+            setTransform({
+              x: drawerOffset + availW / 2 - cx * fitScale + 20,
+              y: containerRef.current.clientHeight / 2 - cy * fitScale,
+              scale: fitScale,
+            })
+          }
         }
       }
     }

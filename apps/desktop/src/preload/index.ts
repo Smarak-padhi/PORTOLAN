@@ -714,6 +714,9 @@ const bridge: GravitasDesktopBridge = {
   exportPersonalCompass: async () => {
     return ipcRenderer.invoke('gravitas:compass-export')
   },
+  getLocalAiStatus: async () => {
+    return ipcRenderer.invoke('gravitas:ollama-status')
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

@@ -38,17 +38,28 @@ describe('LocalOllamaAdapter — Streaming & Protocol Hardening Suite', () => {
     })
   }
 
-  it('REQ-SEC-PRO-01: rejects non-200 HTTP status with DAEMON_UNAVAILABLE', async () => {
+  it('REQ-SEC-PRO-01: classifies HTTP 404 as MODEL_NOT_FOUND and HTTP 503 as DAEMON_UNAVAILABLE', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain' } })
+      new Response(JSON.stringify({ error: "model 'missing-model' not found" }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      })
     )
 
     const adapter = new LocalOllamaAdapter({ baseUrl: 'http://127.0.0.1:11434/v1' })
-    const gen = adapter.streamChat({
-      messages: [{ role: 'user', content: 'hello' }],
-    })
+    await expect(
+      (async () => {
+        for await (const _ of adapter.streamChat({
+          model: 'missing-model',
+          messages: [{ role: 'user', content: 'hello' }],
+        })) {}
+      })()
+    ).rejects.toMatchObject({ code: 'MODEL_NOT_FOUND' })
 
-    await expect(gen.next()).rejects.toThrow(LocalOllamaStreamError)
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response('Service Unavailable', { status: 503, headers: { 'Content-Type': 'text/plain' } })
+    )
+
     await expect(
       (async () => {
         for await (const _ of adapter.streamChat({ messages: [{ role: 'user', content: 'hello' }] })) {}
@@ -325,5 +336,83 @@ describe('LocalOllamaAdapter — Streaming & Protocol Hardening Suite', () => {
     await expect(
       adapter.streamChat({ messages: [{ role: 'user', content: 'x'.repeat(70000) }] }).next()
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' })
+  })
+
+  it('Loop 023: normalizes bare OLLAMA_HOST without /v1 across health(), execute(), and listModels()', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url === 'http://127.0.0.1:11434/v1/models') {
+        return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url === 'http://127.0.0.1:11434/api/tags') {
+        return new Response(JSON.stringify({ models: [{ name: 'llama3.2:1b' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url === 'http://127.0.0.1:11434/v1/chat/completions') {
+        return new Response(JSON.stringify({ model: 'llama3.2:1b', choices: [{ message: { content: 'OK' } }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      return new Response('Bad Path', { status: 404 })
+    })
+    globalThis.fetch = fetchMock
+
+    const adapter = new LocalOllamaAdapter({ baseUrl: 'http://127.0.0.1:11434' })
+    const h = await adapter.health()
+    expect(h.isHealthy).toBe(true)
+
+    const tags = await adapter.listModels()
+    expect(tags.daemonAvailable).toBe(true)
+    expect(tags.models).toEqual(['llama3.2:1b'])
+
+    const exec = await adapter.execute({
+      model: 'llama3.2:1b',
+      messages: [{ role: 'user', content: 'hi' }],
+    })
+    expect(exec.terminationStatus).toBe('COMPLETED')
+    expect(exec.outputContent).toBe('OK')
+  })
+
+  it('Loop 023: separates initialLoadTimeoutMs from inter-token idle timeout', async () => {
+    let readCall = 0
+    const slowFirstTokenReader = {
+      read: vi.fn().mockImplementation(async () => {
+        readCall++
+        if (readCall === 1) {
+          await new Promise((r) => setTimeout(r, 80))
+          return {
+            done: false,
+            value: new TextEncoder().encode('data: {"choices":[{"delta":{"content":"First"}}]}\n\n'),
+          }
+        }
+        if (readCall === 2) {
+          return {
+            done: false,
+            value: new TextEncoder().encode('data: [DONE]\n\n'),
+          }
+        }
+        return { done: true, value: undefined }
+      }),
+      cancel: vi.fn().mockResolvedValue(undefined),
+      releaseLock: vi.fn(),
+    }
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      status: 200,
+      headers: new Headers({ 'Content-Type': 'text/event-stream' }),
+      body: { getReader: () => slowFirstTokenReader },
+    } as any)
+
+    const adapter = new LocalOllamaAdapter({ baseUrl: 'http://127.0.0.1:11434/v1' })
+    const chunks: string[] = []
+    for await (const chunk of adapter.streamChat(
+      { messages: [{ role: 'user', content: 'slow load' }] },
+      { initialLoadTimeoutMs: 250, timeoutMs: 30, absoluteDeadlineMs: 1000 }
+    )) {
+      chunks.push(chunk.delta)
+    }
+    expect(chunks.join('')).toBe('First')
   })
 })

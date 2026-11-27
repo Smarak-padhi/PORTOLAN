@@ -80,9 +80,12 @@ export class ContextAssemblyService {
       })
 
       candidateCitations.push({
+        documentId: input.selectedExcerpt.documentId,
         fileName: docName,
         pageNumber: input.selectedExcerpt.pageNumber,
-        textSnippet: input.selectedExcerpt.text.slice(0, 150),
+        textSnippet: input.selectedExcerpt.text.slice(0, 220),
+        relevanceScore: 1,
+        verificationStatus: 'VERIFIED',
       })
     }
 
@@ -112,9 +115,12 @@ export class ContextAssemblyService {
 
         if (ref.pageNumber) {
           candidateCitations.push({
+            documentId: ref.documentId || ref.id,
             fileName: ref.title,
             pageNumber: ref.pageNumber,
-            textSnippet: ref.excerpt.slice(0, 150),
+            textSnippet: ref.excerpt.slice(0, 220),
+            relevanceScore: 0.9,
+            verificationStatus: 'VERIFIED',
           })
         }
       }
@@ -140,9 +146,13 @@ export class ContextAssemblyService {
           })
 
           candidateCitations.push({
+            documentId: hit.documentId,
+            chunkId: hit.chunkId,
             fileName: hit.fileName,
             pageNumber: hit.pageNumber,
-            textSnippet: hit.content.slice(0, 150),
+            textSnippet: hit.content.slice(0, 220),
+            relevanceScore: hit.relevanceScore,
+            verificationStatus: 'VERIFIED',
           })
         }
       }
@@ -245,12 +255,12 @@ export class ContextAssemblyService {
   private queryDocumentChunksFts(
     keywords: string[],
     courseId?: string
-  ): { chunkId: string; fileName: string; pageNumber: number; courseId: string; content: string }[] {
+  ): { chunkId: string; documentId: string; fileName: string; pageNumber: number; courseId: string; content: string; relevanceScore: number }[] {
     try {
       if (keywords.length === 0) return []
       const clauses = keywords.map(() => 'c.content LIKE ?').join(' OR ')
       let sql = `
-        SELECT c.id as chunkId, c.page_number as pageNumber, c.content as content,
+        SELECT c.id as chunkId, c.document_id as documentId, c.page_number as pageNumber, c.content as content,
                c.course_id as courseId, d.file_name as fileName
         FROM document_chunks c
         JOIN course_documents d ON c.document_id = d.id
@@ -263,16 +273,26 @@ export class ContextAssemblyService {
         params.push(courseId)
       }
 
-      sql += ' LIMIT 4;'
+      sql += ' LIMIT 20;'
       const rows = this.db.prepare(sql).all(...params) as any[]
 
-      return rows.map((r) => ({
-        chunkId: String(r.chunkId),
-        fileName: String(r.fileName || 'Document'),
-        pageNumber: typeof r.pageNumber === 'number' ? r.pageNumber : 1,
-        courseId: String(r.courseId || ''),
-        content: String(r.content || ''),
-      }))
+      const scored = rows.map((r) => {
+        const contentStr = String(r.content || '')
+        const lowerContent = contentStr.toLowerCase()
+        const matchedCount = keywords.reduce((acc, kw) => (lowerContent.includes(kw) ? acc + 1 : acc), 0)
+        return {
+          chunkId: String(r.chunkId),
+          documentId: String(r.documentId || ''),
+          fileName: String(r.fileName || 'Document'),
+          pageNumber: typeof r.pageNumber === 'number' ? r.pageNumber : 1,
+          courseId: String(r.courseId || ''),
+          content: contentStr,
+          relevanceScore: matchedCount / keywords.length,
+        }
+      })
+
+      scored.sort((a, b) => b.relevanceScore - a.relevanceScore)
+      return scored.slice(0, 4)
     } catch {
       return []
     }
