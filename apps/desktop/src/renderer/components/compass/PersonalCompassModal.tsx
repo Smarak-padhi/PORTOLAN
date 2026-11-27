@@ -330,7 +330,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
           <input value={goalRequiredSkills} onChange={(e) => setGoalRequiredSkills(e.target.value)} placeholder="Goal-Required Skills (comma-separated, e.g. DBMS, System Design, DSA)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
             <input value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} placeholder="Primary Goal (optional)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
-            <select value={goalType} onChange={(e) => setGoalType(e.target.value as CompassGoalType)} style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}>
+            <select aria-label="Primary learning goal" value={goalType} onChange={(e) => setGoalType(e.target.value as CompassGoalType)} style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}>
               <option value="GENERAL_LEARNING">General Learning</option>
               <option value="PLACEMENTS">Placements</option>
               <option value="GATE">GATE / Competitive Exam</option>
@@ -340,7 +340,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
               <option value="ENTREPRENEURSHIP">Entrepreneurship</option>
               <option value="PERSONAL_PROJECT">Personal Project</option>
             </select>
-            <select value={certainty} onChange={(e) => setCertainty(e.target.value as CompassCertainty)} style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}>
+            <select aria-label="Goal certainty" value={certainty} onChange={(e) => setCertainty(e.target.value as CompassCertainty)} style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}>
               <option value="EXPLORING">Exploring</option>
               <option value="LEANING">Leaning Towards</option>
               <option value="DECIDED">Decided</option>
@@ -373,7 +373,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
             <button onClick={onClose} style={{ padding: '6px 12px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: 'transparent', color: tokens.textSecondary, fontSize: '12px', cursor: 'pointer' }}>
               Skip / Close
             </button>
-            <button onClick={handleSaveCompass} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 14px', borderRadius: '5px', border: 'none', backgroundColor: '#D4A373', color: '#0B0D0F', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}>
+            <button onClick={handleSaveCompass} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '6px 14px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}>
               <Check size={14} />
               <span>Save Compass</span>
             </button>

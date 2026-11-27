@@ -126,7 +126,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   const currentNote: StudyNote | null = notes.find((n) => n.id === selectedNoteId) || notes[0] || null
   const [editTitle, setEditTitle] = useState<string>(currentNote?.title || '')
   const [editContent, setEditContent] = useState<string>(currentNote?.content || '')
-  const [saveStatus, setSaveStatus] = useState<string>('Saved to WAL')
+  const [saveStatus, setSaveStatus] = useState<string>('Saved locally')
 
   // Load persisted study notes strictly from SQLite on mount (never mix synthetic defaults)
   useEffect(() => {
@@ -177,7 +177,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     }
     setEditTitle(currentNote.title)
     setEditContent(currentNote.content)
-    setSaveStatus(currentNote.isSample ? 'Sample Template (Unsaved)' : 'Saved to WAL')
+    setSaveStatus(currentNote.isSample ? 'Sample Template (Unsaved)' : 'Saved locally')
 
     // Record recent note activity only for real persisted notes
     const bridge = getDesktopBridge()
@@ -206,7 +206,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
 
   const handleManualSave = async () => {
     if (!currentNote) return
-    setSaveStatus('Writing to WAL...')
+    setSaveStatus('Saving...')
     const updatedNotes = notes.map((n) =>
       n.id === currentNote.id ? { ...n, title: editTitle, content: editContent, lastModified: 'Just now', isSample: false } : n
     )
@@ -229,7 +229,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
         })
         .catch(() => {})
     }
-    setSaveStatus('Saved to WAL')
+    setSaveStatus('Saved locally')
   }
 
   const handleCreateNewNote = async () => {
@@ -798,7 +798,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                 <button
                   id="ada-save-wal-btn"
                   onClick={handleManualSave}
-                  title="Persist changes to SQLite WAL"
+                  title="Save note locally"
                   style={{
                     padding: '5px 12px',
                     borderRadius: '6px',
@@ -806,12 +806,12 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                     backgroundColor: tokens.bgElevated,
                     color: tokens.accentBrass,
                     fontSize: '11.5px',
-                    fontFamily: tokens.fontMono,
+                    fontFamily: tokens.fontSans,
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  Save WAL
+                  Save Note
                 </button>
 
                 <button

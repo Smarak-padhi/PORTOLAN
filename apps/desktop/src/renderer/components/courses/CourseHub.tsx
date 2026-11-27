@@ -455,7 +455,7 @@ export const CourseHub: React.FC<CourseHubProps> = ({ tokens, onOpenCourse }) =>
                         {sub.code}
                       </span>
                       <span style={{ fontSize: '10.5px', color: tokens.textMuted, fontFamily: tokens.fontSans }}>
-                        {sub.pdfCount} PDFs · {sub.fileCount} files
+                        {sub.pdfCount} {sub.pdfCount === 1 ? 'PDF' : 'PDFs'} · {sub.fileCount} {sub.fileCount === 1 ? 'file' : 'files'}
                       </span>
                     </div>
                     <div style={{ fontSize: '13px', fontWeight: 600, color: tokens.textPrimary, fontFamily: tokens.fontSans, marginBottom: '6px' }}>
@@ -500,10 +500,10 @@ export const CourseHub: React.FC<CourseHubProps> = ({ tokens, onOpenCourse }) =>
                       justifyContent: 'center',
                       gap: '6px',
                       padding: '6px 10px',
-                      backgroundColor: tokens.accentBrass,
-                      color: '#0B0D0F',
-                      border: 'none',
-                      borderRadius: '4px',
+                      backgroundColor: tokens.bgMain,
+                      color: tokens.accentBrass,
+                      border: `1px solid ${tokens.borderMuted}`,
+                      borderRadius: '6px',
                       fontSize: '11.5px',
                       fontWeight: 600,
                       cursor: addingSubjectId === sub.id ? 'not-allowed' : 'pointer',

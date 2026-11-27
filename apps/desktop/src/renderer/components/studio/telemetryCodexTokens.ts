@@ -27,8 +27,11 @@ export interface FolioThemeTokens {
   readonly accentBrass: string
   readonly accentBrassHover: string
   readonly accentBrassLight: string
+  readonly textOnAccent: string
   readonly accentTelemetry: string
   readonly accentTelemetryBg: string
+  readonly accentSuccess: string
+  readonly accentDanger: string
   readonly codeBg: string
   readonly codeBorder: string
   readonly mathDisplayBg: string
@@ -58,8 +61,11 @@ export const SLATE_TOKENS: FolioThemeTokens = {
   accentBrass: '#D4A373',
   accentBrassHover: '#E8B98A',
   accentBrassLight: 'rgba(212, 163, 115, 0.12)',
+  textOnAccent: '#0D0F11',
   accentTelemetry: '#56B6C2',
   accentTelemetryBg: 'rgba(86, 182, 194, 0.12)',
+  accentSuccess: '#34D399',
+  accentDanger: '#E06C75',
   codeBg: '#090B0D',
   codeBorder: '#232A31',
   mathDisplayBg: '#111417',
@@ -89,8 +95,11 @@ export const VELLUM_TOKENS: FolioThemeTokens = {
   accentBrass: '#9E542C', // Restrained warm burnished sienna
   accentBrassHover: '#B86537',
   accentBrassLight: 'rgba(158, 84, 44, 0.12)',
+  textOnAccent: '#FFFFFF',
   accentTelemetry: '#256D6E',
   accentTelemetryBg: 'rgba(37, 109, 110, 0.12)',
+  accentSuccess: '#1E7E5A',
+  accentDanger: '#B91C1C',
   codeBg: '#E6DFC9',
   codeBorder: '#CFC5AA',
   mathDisplayBg: '#EFE9DC',
@@ -106,6 +115,7 @@ export const VELLUM_TOKENS: FolioThemeTokens = {
 
 export const CODEX_LAYOUT = {
   spineWidth: 44, // Permanent 44px instrument spine
+  spineExpandedWidth: 184, // Expanded labelled navigation rail
   dialogueFlapWidth: 300, // 300px fold-out companion dialogue flap
   telemetryBezelHeight: 74,
   headerHeight: 48,

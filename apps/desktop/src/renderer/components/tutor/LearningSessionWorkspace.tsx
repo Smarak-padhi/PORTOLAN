@@ -869,7 +869,30 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                       </div>
 
                       {/* Content */}
-                      <div style={{ whiteSpace: 'pre-wrap' }}>{m.content}</div>
+                      <div style={{ whiteSpace: 'pre-wrap' }}>
+                        {m.content.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, pIdx) => {
+                          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+                            return <strong key={pIdx}>{part.slice(2, -2)}</strong>
+                          }
+                          if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+                            return (
+                              <code
+                                key={pIdx}
+                                style={{
+                                  fontFamily: tokens.fontMono,
+                                  fontSize: '0.9em',
+                                  backgroundColor: tokens.codeBg,
+                                  padding: '1px 4px',
+                                  borderRadius: '3px',
+                                }}
+                              >
+                                {part.slice(1, -1)}
+                              </code>
+                            )
+                          }
+                          return <React.Fragment key={pIdx}>{part}</React.Fragment>
+                        })}
+                      </div>
 
                       {/* Citations if any */}
                       {m.citations && m.citations.length > 0 && (
@@ -1359,7 +1382,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
               }}
             >
               <Plus size={12} />
-              <span>+ Write Personal Note</span>
+              <span>Write Personal Note</span>
             </button>
           )}
 

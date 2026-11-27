@@ -428,7 +428,7 @@ export const App: React.FC = () => {
         .catch((err) => console.warn('Could not load resume context:', err))
     }
 
-    // Keyboard shortcut handlers (Ctrl+P / Ctrl+K: Universal Search, Alt+Space: Dialogue, Esc: Close)
+    // Keyboard shortcut handlers (Ctrl+K / Ctrl+P: Universal Search, Alt+1..6: Destinations, Alt+Space: Dialogue, Esc: Close)
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 'k' || e.key === 'K')) {
         // If on map and key is 'k', let map handle local place filtering
@@ -437,13 +437,29 @@ export const App: React.FC = () => {
         }
         e.preventDefault()
         setIsSearchModalOpen((prev) => !prev)
-      } else if (e.altKey && e.code === 'Space') {
-        e.preventDefault()
-        setIsDialogueFlapOpen((prev) => !prev)
-        setActiveAgent(activeSpecialist)
-        setActivePanel('NONE')
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const destMap: Record<string, SurfaceMode> = {
+          '1': 'COURSES',
+          '2': 'SESSIONS',
+          '3': 'LIBRARY',
+          '4': 'DISCOVERY',
+          '5': 'MAP',
+          '6': 'ADA_FOLIO',
+        }
+        if (destMap[e.key]) {
+          e.preventDefault()
+          setActiveRichDocument(null)
+          setPdfOverlayTarget(null)
+          setActiveSurface(destMap[e.key])
+        } else if (e.code === 'Space') {
+          e.preventDefault()
+          setIsDialogueFlapOpen((prev) => !prev)
+          setActiveAgent(activeSpecialist)
+          setActivePanel('NONE')
+        }
       } else if (e.key === 'Escape') {
         setIsSearchModalOpen(false)
+        setIsCompassModalOpen(false)
         setActivePanel('NONE')
         setIsDialogueFlapOpen(false)
         setActiveAgent(null)
@@ -866,62 +882,77 @@ export const App: React.FC = () => {
           backgroundColor: currentTokens.bgMain,
         }}
       >
-        {/* ── RESUME LEARNING BANNER (Phase 5) ── */}
-        {resumeContext && !isResumeBannerDismissed && (
+        {/* ── GLOBAL UTILITY & RESUME HEADER BAR ── */}
+        {((resumeContext && !isResumeBannerDismissed) || true) && (
           <div
             id="portolan-resume-learning-banner"
             style={{
               padding: '8px 20px',
-              backgroundColor: '#12161A',
-              borderBottom: '1px solid #28323A',
+              backgroundColor: currentTokens.bgSurface,
+              borderBottom: `1px solid ${currentTokens.borderMuted}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: '12px',
               fontSize: '12px',
               color: currentTokens.textSecondary,
               zIndex: 10,
               flexShrink: 0,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '13px' }}>🧭</span>
-              <span style={{ fontWeight: 600, color: '#D4A373' }}>Resume Learning:</span>
-              {resumeContext.lastDocument && (
-                <span>
-                  Document: <strong>{resumeContext.lastDocument.title}</strong>
-                  {resumeContext.lastDocument.pageNumber > 1 && ` (Page ${resumeContext.lastDocument.pageNumber})`}
-                </span>
-              )}
-              {resumeContext.incompleteMilestones && resumeContext.incompleteMilestones.length > 0 && (
-                <span style={{ color: '#34D399', fontSize: '11.5px', marginLeft: '6px' }}>
-                  • {resumeContext.incompleteMilestones.length} incomplete milestone
-                  {resumeContext.incompleteMilestones.length === 1 ? '' : 's'} pending
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
+              <span style={{ fontSize: '13px', flexShrink: 0 }}>🧭</span>
+              {resumeContext && !isResumeBannerDismissed ? (
+                <>
+                  <span style={{ fontWeight: 600, color: currentTokens.accentBrass, flexShrink: 0 }}>Continue:</span>
+                  {resumeContext.lastDocument ? (
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: currentTokens.textPrimary }}>
+                      <strong>{resumeContext.lastDocument.title}</strong>
+                      {resumeContext.lastDocument.pageNumber > 1 && ` (Page ${resumeContext.lastDocument.pageNumber})`}
+                    </span>
+                  ) : resumeContext.lastSession ? (
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: currentTokens.textPrimary }}>
+                      <strong>{resumeContext.lastSession.title}</strong>
+                    </span>
+                  ) : (
+                    <span>Ready to study</span>
+                  )}
+                  {resumeContext.incompleteMilestones && resumeContext.incompleteMilestones.length > 0 && (
+                    <span style={{ color: currentTokens.accentSuccess, fontSize: '11.5px', flexShrink: 0 }}>
+                      • {resumeContext.incompleteMilestones.length} milestone
+                      {resumeContext.incompleteMilestones.length === 1 ? '' : 's'} pending
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span style={{ fontWeight: 600, color: currentTokens.textSecondary }}>
+                  Portolan Local Academic Workspace
                 </span>
               )}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              {resumeContext.lastSession && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              {resumeContext && !isResumeBannerDismissed && resumeContext.lastSession && (
                 <button
                   onClick={() => {
                     setActiveLearningSessionId(resumeContext.lastSession!.sessionId)
                     setActiveSurface('SESSIONS')
                   }}
                   style={{
-                    padding: '3px 10px',
-                    borderRadius: '4px',
-                    backgroundColor: '#D4A373',
-                    color: '#0B0D0F',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    backgroundColor: currentTokens.accentBrass,
+                    color: currentTokens.textOnAccent,
                     border: 'none',
                     fontWeight: 600,
-                    fontSize: '11px',
+                    fontSize: '11.5px',
                     cursor: 'pointer',
                   }}
                 >
-                  Resume Session: {resumeContext.lastSession.title}
+                  Resume Session
                 </button>
               )}
-              {resumeContext.lastDocument && (
+              {resumeContext && !isResumeBannerDismissed && resumeContext.lastDocument && (
                 <button
                   onClick={() => {
                     if (resumeContext.lastDocument?.courseId) {
@@ -932,13 +963,13 @@ export const App: React.FC = () => {
                     }
                   }}
                   style={{
-                    padding: '3px 10px',
-                    borderRadius: '4px',
-                    backgroundColor: '#D4A373',
-                    color: '#0B0D0F',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    backgroundColor: currentTokens.accentBrass,
+                    color: currentTokens.textOnAccent,
                     border: 'none',
                     fontWeight: 600,
-                    fontSize: '11px',
+                    fontSize: '11.5px',
                     cursor: 'pointer',
                   }}
                 >
@@ -948,12 +979,12 @@ export const App: React.FC = () => {
               <button
                 onClick={() => setActiveSurface('DISCOVERY')}
                 style={{
-                  padding: '3px 10px',
-                  borderRadius: '4px',
-                  backgroundColor: '#161B22',
-                  color: '#56B6C2',
-                  border: '1px solid #28323A',
-                  fontSize: '11px',
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  backgroundColor: currentTokens.bgElevated,
+                  color: currentTokens.accentTelemetry,
+                  border: `1px solid ${currentTokens.borderMuted}`,
+                  fontSize: '11.5px',
                   fontWeight: 500,
                   cursor: 'pointer',
                 }}
@@ -963,30 +994,52 @@ export const App: React.FC = () => {
               <button
                 onClick={() => setIsSearchModalOpen(true)}
                 style={{
-                  padding: '3px 10px',
-                  borderRadius: '4px',
-                  backgroundColor: '#161B22',
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  backgroundColor: currentTokens.bgElevated,
                   color: currentTokens.textPrimary,
-                  border: '1px solid #30363D',
-                  fontSize: '11px',
+                  border: `1px solid ${currentTokens.borderMuted}`,
+                  fontSize: '11.5px',
+                  fontWeight: 500,
                   cursor: 'pointer',
                 }}
               >
-                Search (Ctrl+P)
+                Search (Ctrl+K)
               </button>
               <button
-                onClick={() => setIsResumeBannerDismissed(true)}
-                title="Dismiss resume banner"
+                id="portolan-compass-trigger"
+                onClick={() => setIsCompassModalOpen(true)}
+                title="Local Profile & Personal Compass"
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  color: currentTokens.textMuted,
+                  padding: '4px 10px',
+                  borderRadius: '999px',
+                  backgroundColor: currentTokens.accentBrassLight,
+                  border: `1px solid ${currentTokens.borderMuted}`,
+                  color: currentTokens.accentBrass,
+                  fontSize: '11.5px',
+                  fontWeight: 600,
                   cursor: 'pointer',
-                  fontSize: '12px',
                 }}
               >
-                ✕
+                {activeProfileLabel}
               </button>
+              {resumeContext && !isResumeBannerDismissed && (
+                <button
+                  onClick={() => setIsResumeBannerDismissed(true)}
+                  title="Dismiss resume context"
+                  aria-label="Dismiss resume context"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: currentTokens.textMuted,
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    padding: '2px 4px',
+                  }}
+                >
+                  ✕
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1260,29 +1313,6 @@ export const App: React.FC = () => {
             onClose={() => setPdfOverlayTarget(null)}
           />
         )}
-
-        {/* ── SUBTLE PROFILE & PERSONAL COMPASS PILL ── */}
-        <button
-          id="portolan-compass-trigger"
-          onClick={() => setIsCompassModalOpen(true)}
-          title="Local Profile & Personal Compass"
-          style={{
-            position: 'absolute',
-            bottom: '12px',
-            right: '16px',
-            zIndex: 30,
-            padding: '5px 10px',
-            borderRadius: '999px',
-            backgroundColor: '#14181B',
-            border: '1px solid #28323A',
-            color: '#D4A373',
-            fontSize: '11px',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          🧭 {activeProfileLabel}
-        </button>
 
         <PersonalCompassModal
           isOpen={isCompassModalOpen}

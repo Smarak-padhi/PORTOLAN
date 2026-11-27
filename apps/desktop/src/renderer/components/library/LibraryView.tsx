@@ -471,24 +471,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 style={{ fontSize: '18px', fontWeight: 700, margin: 0, letterSpacing: '0.05em', color: tokens.textPrimary }}>
-              PERSONAL LIBRARY
+            <h1 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: tokens.textPrimary }}>
+              Personal Library
             </h1>
             <span
               style={{
                 fontSize: '11px',
                 padding: '2px 8px',
                 borderRadius: '4px',
-                backgroundColor: 'rgba(212, 163, 115, 0.16)',
-                color: '#D4A373',
+                backgroundColor: tokens.accentBrassLight,
+                color: tokens.accentBrass,
                 fontWeight: 600,
               }}
             >
-              IN-PLACE INDEX
+              In-Place Index
             </span>
           </div>
           <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: tokens.textMuted }}>
-            Filesystem sovereignty • Discover and search your local coursework, notes, code, and notebooks in-place.
+            Local folders indexed in-place • Search your coursework, notes, code, and notebooks offline.
           </p>
         </div>
 

@@ -1401,7 +1401,15 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                   </span>
                 </div>
                 <div style={{ fontSize: '12px', color: tokens.textSecondary, marginBottom: '4px' }}>
-                  <strong>Origin:</strong> {selectedPlace.provenance.originType}
+                  <strong>Origin:</strong>{' '}
+                  {({
+                    COURSE_DOC: 'Course Document',
+                    LOCAL_FILE: 'Local File',
+                    SQLITE_RECORD: 'Saved Record',
+                    GIT_REPO: 'Code Repository',
+                    EXTRACTED_CHUNK: 'Indexed Excerpt',
+                  } as Record<string, string>)[selectedPlace.provenance.originType] ??
+                    selectedPlace.provenance.originType.replace(/_/g, ' ')}
                 </div>
                 {selectedPlace.provenance.sourcePath && (
                   <div
@@ -1410,7 +1418,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
                       color: tokens.textMuted,
                       wordBreak: 'break-all',
                       fontFamily: tokens.fontMono,
-                      backgroundColor: '#0E1114',
+                      backgroundColor: tokens.codeBg,
                       padding: '6px',
                       borderRadius: '4px',
                       marginBottom: '8px',
