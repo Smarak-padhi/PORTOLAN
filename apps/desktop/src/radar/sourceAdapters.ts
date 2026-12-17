@@ -569,8 +569,12 @@ function parseBoundedXml(xmlText: string): XmlNode {
     }
 
     if (xmlText.startsWith('<!', pos)) {
-      const head = xmlText.slice(pos, pos + 32)
-      if (/^<!\s*(DOCTYPE|ENTITY)\b/i.test(head)) {
+      let declStart = pos + 2
+      while (declStart < len && /\s/.test(xmlText[declStart]!)) {
+        declStart++
+      }
+      const head = xmlText.slice(declStart, declStart + 16)
+      if (/^(DOCTYPE|ENTITY)\b/i.test(head)) {
         throw new Error('UNSAFE_XML: DOCTYPE and ENTITY declarations are forbidden')
       }
       const end = xmlText.indexOf('>', pos + 2)
@@ -644,8 +648,9 @@ function parseBoundedXml(xmlText: string): XmlNode {
 function collectNodesByLocalName(root: XmlNode, targetLocalNames: ReadonlySet<string>): XmlNode[] {
   const out: XmlNode[] = []
   const queue: XmlNode[] = [...root.children]
-  while (queue.length > 0) {
-    const node = queue.shift()!
+  let head = 0
+  while (head < queue.length) {
+    const node = queue[head++]!
     if (targetLocalNames.has(node.localName.toLowerCase())) {
       out.push(node)
     } else {

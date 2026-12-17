@@ -501,6 +501,11 @@ describe('Phase 5 Radar Desktop — Profile Isolation, Applications, Workspaces 
       <rss><channel><item><title>&lol2;</title><link>https://example.org/2</link></item></channel></rss>`
     expect(() => parseRssOrAtomFeed(billionLaughs, feedSrc)).toThrow(/UNSAFE_XML/)
 
+    const paddedDoctype = `<?xml version="1.0"?>
+      <!${' '.repeat(40)}DOCTYPE rss [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+      <rss><channel><item><title>&xxe;</title><link>https://example.org/3</link></item></channel></rss>`
+    expect(() => parseRssOrAtomFeed(paddedDoctype, feedSrc)).toThrow(/UNSAFE_XML/)
+
     // 2. Bounded XML node limit (> 10,000 nodes)
     const manyNodes = `<rss><channel>${'<item/>'.repeat(10_005)}</channel></rss>`
     expect(() => parseRssOrAtomFeed(manyNodes, feedSrc)).toThrow(/XML_NODE_LIMIT_EXCEEDED/)
