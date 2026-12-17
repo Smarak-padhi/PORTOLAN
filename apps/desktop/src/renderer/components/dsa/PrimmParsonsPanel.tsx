@@ -6,6 +6,18 @@ interface PrimmParsonsPanelProps {
   onActivityComplete?: (kind: 'primm' | 'parsons', passed: boolean) => void
 }
 
+const cardStyle: React.CSSProperties = {
+  borderRadius: '8px',
+  border: '1px solid #334155',
+  backgroundColor: 'rgba(15, 23, 42, 0.75)',
+  padding: '14px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '10px',
+  color: '#e2e8f0',
+  fontSize: '12px',
+}
+
 export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
   problem,
   onActivityComplete,
@@ -61,24 +73,31 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
 
   if (!problem.primmPredict && !problem.parsons) {
     return (
-      <div className="text-xs p-3 rounded border" style={{ borderColor: 'var(--border-subtle, #334155)' }}>
+      <div style={cardStyle}>
         No PRIMM prediction or Parsons block puzzle attached to this problem. Use the code editor and tests directly.
       </div>
     )
   }
 
   return (
-    <div className="space-y-3 text-xs" data-testid="dsa-primm-parsons">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} data-testid="dsa-primm-parsons">
       {problem.primmPredict && (
-        <div className="rounded border p-3 space-y-2" style={{ borderColor: 'var(--border-subtle, #334155)' }}>
-          <div className="font-semibold">PRIMM — {problem.primmPredict.question}</div>
+        <div style={cardStyle}>
+          <div style={{ fontWeight: 600 }}>PRIMM — {problem.primmPredict.question}</div>
           <pre
-            className="p-2 rounded font-mono text-[11px] overflow-x-auto"
-            style={{ backgroundColor: 'rgba(15, 23, 42, 0.7)' }}
+            style={{
+              margin: 0,
+              padding: '8px',
+              borderRadius: '6px',
+              fontFamily: 'monospace',
+              fontSize: '11px',
+              overflowX: 'auto',
+              backgroundColor: 'rgba(2, 6, 23, 0.8)',
+            }}
           >
             {problem.primmPredict.codeSnippet}
           </pre>
-          <div className="flex gap-2">
+          <div style={{ display: 'flex', gap: '8px' }}>
             <input
               type="text"
               aria-label="Predicted output"
@@ -88,14 +107,27 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
                 setPrimmChecked(null)
               }}
               placeholder="Type exact predicted output..."
-              className="flex-1 rounded border px-2 py-1 bg-transparent"
-              style={{ borderColor: 'var(--border-subtle, #334155)' }}
+              style={{
+                flex: 1,
+                borderRadius: '6px',
+                border: '1px solid #334155',
+                padding: '6px 8px',
+                backgroundColor: '#0f172a',
+                color: '#f8fafc',
+              }}
             />
             <button
               type="button"
               onClick={checkPrimm}
-              className="px-2.5 py-1 rounded border font-medium"
-              style={{ borderColor: '#38bdf8', color: '#38bdf8' }}
+              style={{
+                padding: '6px 12px',
+                borderRadius: '6px',
+                border: '1px solid #38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                color: '#38bdf8',
+                cursor: 'pointer',
+                fontWeight: 600,
+              }}
             >
               Check Prediction
             </button>
@@ -111,24 +143,33 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
       )}
 
       {problem.parsons && (
-        <div className="rounded border p-3 space-y-2" style={{ borderColor: 'var(--border-subtle, #334155)' }}>
-          <div className="font-semibold">Parsons Problem — {problem.parsons.prompt}</div>
-          <div className="space-y-1">
+        <div style={cardStyle}>
+          <div style={{ fontWeight: 600 }}>Parsons Problem — {problem.parsons.prompt}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {blocks.map((block, idx) => (
               <div
                 key={`${idx}-${block}`}
-                className="flex items-center justify-between gap-2 rounded border px-2 py-1 font-mono text-[11px]"
-                style={{ borderColor: 'var(--border-subtle, #334155)' }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  borderRadius: '6px',
+                  border: '1px solid #334155',
+                  padding: '6px 8px',
+                  fontFamily: 'monospace',
+                  fontSize: '11px',
+                  backgroundColor: 'rgba(30, 41, 59, 0.5)',
+                }}
               >
-                <span className="truncate">{block}</span>
-                <div className="flex gap-1 shrink-0">
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{block}</span>
+                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                   <button
                     type="button"
                     aria-label={`Move block ${idx + 1} up`}
                     disabled={idx === 0}
                     onClick={() => moveBlock(idx, -1)}
-                    className="px-1.5 py-0.5 rounded border disabled:opacity-40"
-                    style={{ borderColor: 'var(--border-subtle, #334155)' }}
+                    style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', backgroundColor: '#0f172a', color: '#e2e8f0', cursor: 'pointer', opacity: idx === 0 ? 0.4 : 1 }}
                   >
                     ↑
                   </button>
@@ -137,8 +178,7 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
                     aria-label={`Move block ${idx + 1} down`}
                     disabled={idx === blocks.length - 1}
                     onClick={() => moveBlock(idx, 1)}
-                    className="px-1.5 py-0.5 rounded border disabled:opacity-40"
-                    style={{ borderColor: 'var(--border-subtle, #334155)' }}
+                    style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', backgroundColor: '#0f172a', color: '#e2e8f0', cursor: 'pointer', opacity: idx === blocks.length - 1 ? 0.4 : 1 }}
                   >
                     ↓
                   </button>
@@ -149,8 +189,16 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
           <button
             type="button"
             onClick={checkParsons}
-            className="px-2.5 py-1 rounded border font-medium"
-            style={{ borderColor: '#38bdf8', color: '#38bdf8' }}
+            style={{
+              alignSelf: 'flex-start',
+              padding: '6px 12px',
+              borderRadius: '6px',
+              border: '1px solid #38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.12)',
+              color: '#38bdf8',
+              cursor: 'pointer',
+              fontWeight: 600,
+            }}
           >
             Verify Block Order
           </button>

@@ -7,4 +7,4 @@
    - Run `npm run build`
    - Run targeted `npx vitest run <path>` during iteration, then full `npm test` and `npm run test:kernel` before completion.
 4. **Live Smoke Check:** Launch `@portolan/desktop` (`apps/desktop/dist/main/index.js`) against an isolated `PORTOLAN_DATA_ROOT` and `--user-data-dir` to verify Electron startup, IPC auth, and UI rendering.
-5. **Documentation:** Keep `MEMORY.md`, `ROADMAP.md`, and `docs/research/` synchronized with actual verified state.
+5. **Documentation:** Keep `MEMORY.md`, `ROADMAP.md`, `AGENTS.md`, and `docs/phase-3/` synchronized with actual verified state.

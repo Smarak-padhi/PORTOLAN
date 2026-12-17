@@ -237,29 +237,73 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
     }
   }
 
+  const selectStyle: React.CSSProperties = {
+    width: '100%',
+    borderRadius: '6px',
+    border: `1px solid ${tokens.borderHairline}`,
+    padding: '6px 8px',
+    fontSize: '12px',
+    backgroundColor: tokens.bgMain,
+    color: tokens.textPrimary,
+  }
+
+  const btnStyle: React.CSSProperties = {
+    padding: '5px 10px',
+    borderRadius: '6px',
+    border: `1px solid ${tokens.borderHairline}`,
+    backgroundColor: tokens.bgElevated,
+    color: tokens.textPrimary,
+    cursor: 'pointer',
+    fontSize: '12px',
+  }
+
+  const cardStyle: React.CSSProperties = {
+    borderRadius: '8px',
+    border: `1px solid ${tokens.borderHairline}`,
+    backgroundColor: tokens.bgSurface,
+    padding: '12px',
+  }
+
   return (
     <div
       data-testid="dsa-workspace"
-      className="h-full w-full flex overflow-hidden text-xs"
-      style={{ backgroundColor: tokens.bgMain, color: tokens.textPrimary }}
+      style={{
+        height: '100%',
+        width: '100%',
+        display: 'flex',
+        flexDirection: 'row',
+        overflow: 'hidden',
+        fontSize: '12px',
+        backgroundColor: tokens.bgMain,
+        color: tokens.textPrimary,
+      }}
     >
       {/* Left Roadmap & Problem Selector */}
       <aside
         aria-label="DSA Curriculum Roadmap"
-        className="w-72 shrink-0 border-r flex flex-col overflow-hidden"
-        style={{ borderColor: tokens.borderHairline, backgroundColor: tokens.bgSurface }}
+        style={{
+          width: '280px',
+          flexShrink: 0,
+          borderRight: `1px solid ${tokens.borderHairline}`,
+          backgroundColor: tokens.bgSurface,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        }}
       >
-        <div className="p-3 border-b space-y-2" style={{ borderColor: tokens.borderHairline }}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">DSA & Coding Lab</h2>
+        <div style={{ padding: '12px', borderBottom: `1px solid ${tokens.borderHairline}`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>DSA & Coding Lab</h2>
             <span
-              className="text-[10px] px-1.5 py-0.5 rounded border"
               style={{
-                borderColor: runtimeAvailable ? '#22c55e' : '#f59e0b',
+                fontSize: '10px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: `1px solid ${runtimeAvailable ? '#22c55e' : '#f59e0b'}`,
                 color: runtimeAvailable ? '#4ade80' : '#fbbf24',
               }}
             >
-              {runtimeAvailable ? 'Python Sandbox Ready' : 'Python Unavailable'}
+              {runtimeAvailable ? 'Python Ready' : 'Unavailable'}
             </span>
           </div>
 
@@ -267,8 +311,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
             aria-label="Filter by ability level"
             value={difficultyFilter}
             onChange={(e) => setDifficultyFilter(e.target.value as any)}
-            className="w-full rounded border px-2 py-1 text-xs bg-transparent"
-            style={{ borderColor: tokens.borderHairline, color: tokens.textPrimary }}
+            style={selectStyle}
           >
             <option value="ALL">All Levels ({problems.length} problems)</option>
             <option value="BEGINNER">Beginner</option>
@@ -281,8 +324,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
             aria-label="Filter by curriculum topic"
             value={selectedTopicId}
             onChange={(e) => setSelectedTopicId(e.target.value)}
-            className="w-full rounded border px-2 py-1 text-xs bg-transparent"
-            style={{ borderColor: tokens.borderHairline, color: tokens.textPrimary }}
+            style={selectStyle}
           >
             <option value="ALL">All 19 Curriculum Topics</option>
             {topics.map((t) => (
@@ -293,7 +335,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
           </select>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        <div style={{ flex: 1, overflowY: 'auto', padding: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
           {filteredProblems.map((p) => {
             const active = selectedProblem?.id === p.id
             return (
@@ -301,14 +343,19 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                 key={p.id}
                 type="button"
                 onClick={() => setSelectedProblemId(p.id)}
-                className="w-full text-left rounded px-2.5 py-2 border transition-colors"
                 style={{
-                  borderColor: active ? '#D4A373' : 'transparent',
-                  backgroundColor: active ? 'rgba(212, 163, 115, 0.14)' : 'transparent',
+                  width: '100%',
+                  textAlign: 'left',
+                  borderRadius: '6px',
+                  padding: '8px 10px',
+                  border: `1px solid ${active ? '#D4A373' : 'transparent'}`,
+                  backgroundColor: active ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
+                  color: tokens.textPrimary,
+                  cursor: 'pointer',
                 }}
               >
-                <div className="font-medium truncate">{p.title}</div>
-                <div className="flex items-center justify-between text-[10px] mt-0.5" style={{ color: tokens.textSecondary }}>
+                <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', marginTop: '3px', color: tokens.textSecondary }}>
                   <span>{p.difficulty}</span>
                   {p.isAppliedTransfer && <span style={{ color: '#38bdf8' }}>Applied</span>}
                 </div>
@@ -319,12 +366,20 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
       </aside>
 
       {/* Main Workspace */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
         <header
-          className="px-4 py-2 border-b flex flex-wrap items-center justify-between gap-2"
-          style={{ borderColor: tokens.borderHairline, backgroundColor: tokens.bgSurface }}
+          style={{
+            padding: '10px 16px',
+            borderBottom: `1px solid ${tokens.borderHairline}`,
+            backgroundColor: tokens.bgSurface,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+          }}
         >
-          <div className="flex items-center gap-1.5" role="tablist" aria-label="DSA Workspace Views">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }} role="tablist" aria-label="DSA Workspace Views">
             {(
               [
                 ['PRACTICE', 'Problem & Editor'],
@@ -339,10 +394,15 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                 aria-selected={activeTab === tab}
                 type="button"
                 onClick={() => setActiveTab(tab)}
-                className="px-2.5 py-1 rounded border text-xs font-medium"
                 style={{
-                  borderColor: activeTab === tab ? '#D4A373' : tokens.borderHairline,
+                  padding: '5px 10px',
+                  borderRadius: '6px',
+                  border: `1px solid ${activeTab === tab ? '#D4A373' : tokens.borderHairline}`,
+                  backgroundColor: activeTab === tab ? 'rgba(212, 163, 115, 0.14)' : tokens.bgElevated,
                   color: activeTab === tab ? '#D4A373' : tokens.textSecondary,
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 500,
                 }}
               >
                 {label}
@@ -350,7 +410,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
             ))}
           </div>
 
-          <label className="flex items-center gap-1.5 text-[11px]" style={{ color: tokens.textSecondary }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: tokens.textSecondary }}>
             <input
               type="checkbox"
               checked={pyodideOptIn}
@@ -361,39 +421,46 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
         </header>
 
         {activeTab === 'PRACTICE' && selectedProblem && (
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0 overflow-hidden">
+          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr)', minHeight: 0, overflow: 'hidden' }}>
             {/* Problem Statement & Coaching */}
-            <section className="p-4 overflow-y-auto border-r space-y-3" style={{ borderColor: tokens.borderHairline }}>
+            <section style={{ padding: '16px', overflowY: 'auto', borderRight: `1px solid ${tokens.borderHairline}`, display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <div className="text-[11px] uppercase tracking-wider" style={{ color: '#D4A373' }}>
+                <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#D4A373' }}>
                   {selectedProblem.topicId.replace(/-/g, ' ')} · {selectedProblem.difficulty}
                 </div>
-                <h1 className="text-base font-semibold mt-0.5">{selectedProblem.title}</h1>
-                <p className="mt-1 text-xs" style={{ color: tokens.textSecondary }}>
+                <h1 style={{ fontSize: '18px', fontWeight: 600, margin: '4px 0' }}>{selectedProblem.title}</h1>
+                <p style={{ margin: 0, color: tokens.textSecondary }}>
                   <strong>Objective:</strong> {selectedProblem.learningObjective}
                 </p>
               </div>
 
-              <p className="whitespace-pre-wrap leading-relaxed">{selectedProblem.statement}</p>
+              <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{selectedProblem.statement}</p>
 
-              <div className="rounded border p-2.5 space-y-1" style={{ borderColor: tokens.borderHairline }}>
-                <div className="font-semibold">Contract & Constraints</div>
+              <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ fontWeight: 600 }}>Contract & Constraints</div>
                 <div>Input: {selectedProblem.inputContract}</div>
                 <div>Output: {selectedProblem.outputContract}</div>
-                <ul className="list-disc pl-4" style={{ color: tokens.textSecondary }}>
+                <ul style={{ margin: '4px 0 0 16px', padding: 0, color: tokens.textSecondary }}>
                   {selectedProblem.constraints.map((c, idx) => (
                     <li key={idx}>{c}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="font-semibold">Examples</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ fontWeight: 600 }}>Examples</div>
                 {selectedProblem.examples.map((ex, idx) => (
                   <pre
                     key={idx}
-                    className="p-2 rounded font-mono text-[11px] overflow-x-auto"
-                    style={{ backgroundColor: 'rgba(15, 23, 42, 0.5)' }}
+                    style={{
+                      margin: 0,
+                      padding: '8px 10px',
+                      borderRadius: '6px',
+                      fontFamily: 'monospace',
+                      fontSize: '11px',
+                      overflowX: 'auto',
+                      backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                    }}
                   >
                     Input: {ex.input}
                     {'\n'}Output: {ex.output}
@@ -402,44 +469,37 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                 ))}
               </div>
 
-              {/* Adaptive Assistance Controls */}
-              <div className="rounded border p-2.5 space-y-2" style={{ borderColor: tokens.borderHairline }}>
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold">Adaptive Hints (Level {assistanceLevel}/3)</span>
-                  <div className="flex gap-2">
+              <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontWeight: 600 }}>Adaptive Hints (Level {assistanceLevel}/3)</span>
+                  <div style={{ display: 'flex', gap: '8px' }}>
                     <button
                       type="button"
                       onClick={handleRevealHint}
                       disabled={revealedHints >= selectedProblem.progressiveHints.length}
-                      className="px-2 py-0.5 rounded border disabled:opacity-40"
-                      style={{ borderColor: tokens.borderHairline }}
+                      style={{ ...btnStyle, opacity: revealedHints >= selectedProblem.progressiveHints.length ? 0.45 : 1 }}
                     >
                       Hint ({revealedHints}/{selectedProblem.progressiveHints.length})
                     </button>
-                    <button
-                      type="button"
-                      onClick={handleRevealSolution}
-                      className="px-2 py-0.5 rounded border"
-                      style={{ borderColor: tokens.borderHairline }}
-                    >
+                    <button type="button" onClick={handleRevealSolution} style={btnStyle}>
                       Show Reference
                     </button>
                   </div>
                 </div>
                 {selectedProblem.progressiveHints.slice(0, revealedHints).map((h, i) => (
-                  <div key={i} className="p-2 rounded text-[11px]" style={{ backgroundColor: 'rgba(56, 189, 248, 0.1)' }}>
+                  <div key={i} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', backgroundColor: 'rgba(56, 189, 248, 0.12)' }}>
                     <strong>Hint {i + 1}:</strong> {h}
                   </div>
                 ))}
                 {showReference && (
-                  <div className="space-y-1">
-                    <div className="text-[11px]" style={{ color: '#fbbf24' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ fontSize: '11px', color: '#fbbf24' }}>
                       Viewing reference solution caps this attempt at Guided level in Learning Evidence.
                     </div>
-                    <pre className="p-2 rounded font-mono text-[11px] overflow-x-auto" style={{ backgroundColor: 'rgba(15, 23, 42, 0.7)' }}>
+                    <pre style={{ margin: 0, padding: '8px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '11px', overflowX: 'auto', backgroundColor: 'rgba(15, 23, 42, 0.8)' }}>
                       {selectedProblem.referenceSolutionPython}
                     </pre>
-                    <p className="text-[11px]" style={{ color: tokens.textSecondary }}>
+                    <p style={{ margin: 0, fontSize: '11px', color: tokens.textSecondary }}>
                       Optimal: {selectedProblem.complexityDiscussion.optimalTime} time, {selectedProblem.complexityDiscussion.optimalSpace} space — {selectedProblem.complexityDiscussion.notes}
                     </p>
                   </div>
@@ -448,15 +508,14 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
             </section>
 
             {/* Code Editor, Test Results & Optimization Mentor */}
-            <section className="p-4 flex flex-col min-h-0 overflow-y-auto space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">Python 3 Sandbox (Explicit Run Only)</span>
-                <div className="flex items-center gap-2">
+            <section style={{ padding: '16px', display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 600 }}>Python 3 Sandbox (Explicit Run Only)</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
                     type="button"
                     onClick={() => void handleSaveDraft(selectedProblem.starterCodePython)}
-                    className="px-2 py-1 rounded border"
-                    style={{ borderColor: tokens.borderHairline }}
+                    style={btnStyle}
                   >
                     Reset
                   </button>
@@ -464,8 +523,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                     type="button"
                     disabled={running}
                     onClick={() => void handleRun()}
-                    className="px-3 py-1 rounded border font-medium"
-                    style={{ borderColor: '#38bdf8', color: '#38bdf8' }}
+                    style={{ ...btnStyle, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600 }}
                   >
                     {running ? 'Running...' : 'Run Tests'}
                   </button>
@@ -473,8 +531,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                     type="button"
                     disabled={running}
                     onClick={() => void handleSubmit()}
-                    className="px-3 py-1 rounded border font-medium"
-                    style={{ borderColor: '#22c55e', color: '#4ade80' }}
+                    style={{ ...btnStyle, borderColor: '#22c55e', color: '#4ade80', fontWeight: 600 }}
                   >
                     Submit & Record Evidence
                   </button>
@@ -503,19 +560,30 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                   }
                 }}
                 spellCheck={false}
-                className="w-full h-56 rounded border p-3 font-mono text-xs resize-y bg-transparent"
-                style={{ borderColor: tokens.borderHairline, color: tokens.textPrimary }}
+                style={{
+                  width: '100%',
+                  minHeight: '220px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderHairline}`,
+                  padding: '10px 12px',
+                  fontFamily: 'monospace',
+                  fontSize: '12px',
+                  lineHeight: 1.5,
+                  resize: 'vertical',
+                  backgroundColor: 'rgba(15, 23, 42, 0.45)',
+                  color: tokens.textPrimary,
+                }}
               />
 
               {lastSubmitInfo && (
-                <div className="p-2 rounded border text-[11px]" style={{ borderColor: '#22c55e', color: '#4ade80' }}>
+                <div style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #22c55e', color: '#4ade80', fontSize: '11px' }}>
                   {lastSubmitInfo}
                 </div>
               )}
 
               {execution && (
-                <div className="rounded border p-2.5 space-y-2" style={{ borderColor: tokens.borderHairline }}>
-                  <div className="flex items-center justify-between font-semibold">
+                <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
                     <span style={{ color: execution.passed ? '#4ade80' : '#f87171' }}>
                       {execution.passed
                         ? `All ${execution.passedCount}/${execution.totalCount} Tests Passed`
@@ -524,21 +592,27 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                     <span style={{ color: tokens.textSecondary }}>{execution.durationMs} ms</span>
                   </div>
                   {execution.stderr && (
-                    <pre className="p-2 rounded font-mono text-[11px] text-red-400 overflow-x-auto">
+                    <pre style={{ margin: 0, padding: '8px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '11px', color: '#f87171', overflowX: 'auto' }}>
                       {execution.stderr}
                     </pre>
                   )}
-                  <div className="space-y-1">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     {execution.results.map((r) => (
                       <div
                         key={r.testId}
-                        className="flex items-center justify-between rounded px-2 py-1 font-mono text-[11px]"
-                        style={{ backgroundColor: r.passed ? 'rgba(34,197,94,0.1)' : 'rgba(248,113,113,0.1)' }}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          borderRadius: '4px',
+                          padding: '5px 8px',
+                          fontFamily: 'monospace',
+                          fontSize: '11px',
+                          backgroundColor: r.passed ? 'rgba(34,197,94,0.12)' : 'rgba(248,113,113,0.12)',
+                        }}
                       >
-                        <span>
-                          {r.testId}: {r.passed ? 'PASS' : 'FAIL'}
-                        </span>
-                        <span className="truncate max-w-xs">
+                        <span>{r.testId}: {r.passed ? 'PASS' : 'FAIL'}</span>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {r.error ? r.error : `got ${JSON.stringify(r.actual)} (expected ${JSON.stringify(r.expected)})`}
                         </span>
                       </div>
@@ -550,14 +624,13 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
               {coaching && (
                 <div
                   data-testid="dsa-optimization-mentor"
-                  className="rounded border p-2.5 space-y-1.5"
-                  style={{ borderColor: tokens.borderHairline }}
+                  style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '6px' }}
                 >
-                  <div className="font-semibold" style={{ color: '#D4A373' }}>
+                  <div style={{ fontWeight: 600, color: '#D4A373' }}>
                     Optimization & Complexity Mentor {coaching.optimizationRecommended ? '(Optimization Suggested)' : ''}
                   </div>
-                  <p className="whitespace-pre-wrap">{coaching.mentorFeedback}</p>
-                  <div className="text-[11px]" style={{ color: tokens.textSecondary }}>
+                  <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{coaching.mentorFeedback}</p>
+                  <div style={{ fontSize: '11px', color: tokens.textSecondary }}>
                     Heuristic cue: {coaching.complexity.heuristicCategory}
                     {coaching.complexity.empiricalGrowthRatio !== null
                       ? ` (empirical 2xN growth=${coaching.complexity.empiricalGrowthRatio.toFixed(2)}x)`
@@ -571,34 +644,41 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
         )}
 
         {activeTab === 'VISUALIZE' && selectedProblem && (
-          <div className="flex-1 p-4 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div style={{ flex: 1, padding: '16px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '16px', alignItems: 'start' }}>
             <AlgorithmVisualizer initialKind={pickVisualizerForTopic(selectedProblem.topicId)} />
             <PrimmParsonsPanel problem={selectedProblem} />
           </div>
         )}
 
         {activeTab === 'REVIEWS' && (
-          <div className="flex-1 p-4 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded border p-3 space-y-2" style={{ borderColor: tokens.borderHairline }}>
-              <div className="font-semibold text-sm">FSRS Spaced Algorithm Revision</div>
+          <div style={{ flex: 1, padding: '16px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '16px', alignItems: 'start' }}>
+            <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontWeight: 600, fontSize: '14px' }}>FSRS Spaced Algorithm Revision</div>
               {allReviews.length === 0 ? (
-                <p style={{ color: tokens.textSecondary }}>
+                <p style={{ margin: 0, color: tokens.textSecondary }}>
                   No DSA problems scheduled yet. Solve and submit a problem to start FSRS spaced review.
                 </p>
               ) : (
                 allReviews.map((rev) => (
                   <div
                     key={rev.problemId}
-                    className="flex items-center justify-between gap-2 rounded border p-2"
-                    style={{ borderColor: tokens.borderHairline }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      borderRadius: '6px',
+                      border: `1px solid ${tokens.borderHairline}`,
+                      padding: '8px',
+                    }}
                   >
                     <div>
-                      <div className="font-medium">{rev.title}</div>
-                      <div className="text-[11px]" style={{ color: tokens.textSecondary }}>
+                      <div style={{ fontWeight: 500 }}>{rev.title}</div>
+                      <div style={{ fontSize: '11px', color: tokens.textSecondary }}>
                         Due: {rev.due.slice(0, 10)} · Reps: {rev.reps} · Lapses: {rev.lapses}
                       </div>
                     </div>
-                    <div className="flex gap-1">
+                    <div style={{ display: 'flex', gap: '4px' }}>
                       {([1, 2, 3, 4] as const).map((g) => (
                         <button
                           key={g}
@@ -607,8 +687,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                             await api?.dsaReviewFsrs?.(rev.problemId, rev.title, g)
                             await refreshSidebarData(selectedProblem?.id)
                           }}
-                          className="px-2 py-0.5 rounded border text-[11px]"
-                          style={{ borderColor: tokens.borderHairline }}
+                          style={{ ...btnStyle, padding: '3px 7px', fontSize: '11px' }}
                         >
                           {g === 1 ? 'Again' : g === 2 ? 'Hard' : g === 3 ? 'Good' : 'Easy'}
                         </button>
@@ -619,15 +698,20 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
               )}
             </div>
 
-            <div className="rounded border p-3 space-y-2" style={{ borderColor: tokens.borderHairline }}>
-              <div className="font-semibold text-sm">Attempt History & Mistake Intelligence</div>
+            <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontWeight: 600, fontSize: '14px' }}>Attempt History & Mistake Intelligence</div>
               {mistakes.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {mistakes.map((m) => (
                     <span
                       key={m.category}
-                      className="px-2 py-0.5 rounded border text-[11px]"
-                      style={{ borderColor: '#f59e0b', color: '#fbbf24' }}
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid #f59e0b',
+                        color: '#fbbf24',
+                        fontSize: '11px',
+                      }}
                     >
                       {m.category}: {m.count}
                     </span>
@@ -635,13 +719,18 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                 </div>
               )}
               {attempts.length === 0 ? (
-                <p style={{ color: tokens.textSecondary }}>No recorded attempts for this problem yet.</p>
+                <p style={{ margin: 0, color: tokens.textSecondary }}>No recorded attempts for this problem yet.</p>
               ) : (
                 attempts.slice(0, 12).map((a) => (
                   <div
                     key={a.id}
-                    className="rounded border p-2 flex items-center justify-between"
-                    style={{ borderColor: tokens.borderHairline }}
+                    style={{
+                      borderRadius: '6px',
+                      border: `1px solid ${tokens.borderHairline}`,
+                      padding: '8px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                    }}
                   >
                     <span>
                       {a.problemId} · {a.passedCount}/{a.totalCount} · {a.durationMs}ms
@@ -657,19 +746,17 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
         )}
 
         {activeTab === 'EXTERNAL' && (
-          <div className="flex-1 p-4 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div style={{ flex: 1, padding: '16px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '16px', alignItems: 'start' }}>
             <form
               onSubmit={(e) => void handleSaveExternal(e)}
-              className="rounded border p-3 space-y-2"
-              style={{ borderColor: tokens.borderHairline }}
+              style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}
             >
-              <div className="font-semibold text-sm">Save External Practice Link (No Scraping)</div>
+              <div style={{ fontWeight: 600, fontSize: '14px' }}>Save External Practice Link (No Scraping)</div>
               <select
                 aria-label="External platform"
                 value={extPlatform}
                 onChange={(e) => setExtPlatform(e.target.value as ExternalPlatformId)}
-                className="w-full rounded border px-2 py-1 bg-transparent"
-                style={{ borderColor: tokens.borderHairline }}
+                style={selectStyle}
               >
                 <option value="leetcode">LeetCode (Manual Deep-Link)</option>
                 <option value="codeforces">Codeforces</option>
@@ -684,8 +771,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                 placeholder="Problem Title (e.g. Two Sum)"
                 value={extTitle}
                 onChange={(e) => setExtTitle(e.target.value)}
-                className="w-full rounded border px-2 py-1 bg-transparent"
-                style={{ borderColor: tokens.borderHairline }}
+                style={selectStyle}
               />
               <input
                 type="url"
@@ -693,15 +779,13 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                 placeholder="https://leetcode.com/problems/two-sum/"
                 value={extUrl}
                 onChange={(e) => setExtUrl(e.target.value)}
-                className="w-full rounded border px-2 py-1 bg-transparent"
-                style={{ borderColor: tokens.borderHairline }}
+                style={selectStyle}
               />
               <select
                 aria-label="Self-reported status"
                 value={extStatus}
                 onChange={(e) => setExtStatus(e.target.value as any)}
-                className="w-full rounded border px-2 py-1 bg-transparent"
-                style={{ borderColor: tokens.borderHairline }}
+                style={selectStyle}
               >
                 <option value="TODO">To Do</option>
                 <option value="SOLVED_SELF_REPORTED">Solved (Self-Reported)</option>
@@ -709,35 +793,32 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
               </select>
               <button
                 type="submit"
-                className="px-3 py-1 rounded border font-medium"
-                style={{ borderColor: '#38bdf8', color: '#38bdf8' }}
+                style={{ ...btnStyle, alignSelf: 'flex-start', borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600 }}
               >
                 Save External Problem
               </button>
-              {extError && <div className="text-red-400 text-[11px]">{extError}</div>}
+              {extError && <div style={{ color: '#f87171', fontSize: '11px' }}>{extError}</div>}
 
-              <div className="pt-3 border-t space-y-2" style={{ borderColor: tokens.borderHairline }}>
-                <div className="font-semibold">Official Codeforces Public API Sync (1 req/2s)</div>
-                <div className="flex gap-2">
+              <div style={{ paddingTop: '10px', borderTop: `1px solid ${tokens.borderHairline}`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ fontWeight: 600 }}>Official Codeforces Public API Sync (1 req/2s)</div>
+                <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type="text"
                     placeholder="Codeforces handle"
                     value={cfHandle}
                     onChange={(e) => setCfHandle(e.target.value)}
-                    className="flex-1 rounded border px-2 py-1 bg-transparent"
-                    style={{ borderColor: tokens.borderHairline }}
+                    style={{ ...selectStyle, flex: 1 }}
                   />
                   <button
                     type="button"
                     onClick={() => void handleFetchCodeforces()}
-                    className="px-2.5 py-1 rounded border"
-                    style={{ borderColor: tokens.borderHairline }}
+                    style={btnStyle}
                   >
                     Fetch Recent
                   </button>
                 </div>
                 {cfResults.map((s) => (
-                  <div key={s.id} className="text-[11px] flex justify-between">
+                  <div key={s.id} style={{ fontSize: '11px', display: 'flex', justifyContent: 'space-between' }}>
                     <span>{s.name}</span>
                     <span>{s.verdict}</span>
                   </div>
@@ -745,22 +826,29 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
               </div>
             </form>
 
-            <div className="rounded border p-3 space-y-2" style={{ borderColor: tokens.borderHairline }}>
-              <div className="font-semibold text-sm">Saved External Problems</div>
+            <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontWeight: 600, fontSize: '14px' }}>Saved External Problems</div>
               {externalLinks.length === 0 ? (
-                <p style={{ color: tokens.textSecondary }}>No external problems saved yet.</p>
+                <p style={{ margin: 0, color: tokens.textSecondary }}>No external problems saved yet.</p>
               ) : (
                 externalLinks.map((link) => (
                   <div
                     key={link.id}
-                    className="rounded border p-2 flex items-center justify-between gap-2"
-                    style={{ borderColor: tokens.borderHairline }}
+                    style={{
+                      borderRadius: '6px',
+                      border: `1px solid ${tokens.borderHairline}`,
+                      padding: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                    }}
                   >
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         [{link.platform}] {link.title}
                       </div>
-                      <div className="text-[11px] truncate" style={{ color: tokens.textSecondary }}>
+                      <div style={{ fontSize: '11px', color: tokens.textSecondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {link.selfReportedStatus} · {link.provenanceOrigin}
                       </div>
                     </div>
@@ -770,8 +858,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                         await api?.dsaDeleteExternal?.(link.id)
                         await refreshSidebarData(selectedProblem?.id)
                       }}
-                      className="px-2 py-0.5 rounded border text-[11px]"
-                      style={{ borderColor: tokens.borderHairline }}
+                      style={{ ...btnStyle, padding: '3px 8px', fontSize: '11px' }}
                     >
                       Remove
                     </button>

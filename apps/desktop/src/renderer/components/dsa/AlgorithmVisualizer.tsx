@@ -339,6 +339,16 @@ interface AlgorithmVisualizerProps {
   initialKind?: VisualizerKind
 }
 
+const btnStyle: React.CSSProperties = {
+  padding: '5px 10px',
+  borderRadius: '6px',
+  border: '1px solid #334155',
+  backgroundColor: 'rgba(15, 23, 42, 0.7)',
+  color: '#e2e8f0',
+  cursor: 'pointer',
+  fontSize: '12px',
+}
+
 export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
   initialKind = 'array',
 }) => {
@@ -373,20 +383,19 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
   return (
     <div
       data-testid="dsa-algorithm-visualizer"
-      className="rounded-lg border p-3 text-xs"
       style={{
-        borderColor: 'var(--border-subtle, #334155)',
-        backgroundColor: 'var(--bg-surface, #0f172a)',
+        borderRadius: '8px',
+        border: '1px solid #334155',
+        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+        padding: '14px',
+        fontSize: '12px',
+        color: '#e2e8f0',
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
         <div>
-          <div className="font-semibold text-sm" style={{ color: 'var(--text-primary, #f8fafc)' }}>
-            {viz.title}
-          </div>
-          <div className="text-[11px]" style={{ color: 'var(--text-secondary, #94a3b8)' }}>
-            {viz.subtitle}
-          </div>
+          <div style={{ fontWeight: 600, fontSize: '14px', color: '#f8fafc' }}>{viz.title}</div>
+          <div style={{ fontSize: '11px', color: '#94a3b8' }}>{viz.subtitle}</div>
         </div>
         <select
           aria-label="Select algorithm visualization"
@@ -396,8 +405,14 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             setStepIdx(0)
             setPlaying(false)
           }}
-          className="rounded border px-2 py-1 text-xs bg-transparent"
-          style={{ borderColor: 'var(--border-subtle, #334155)', color: 'var(--text-primary, #f8fafc)' }}
+          style={{
+            borderRadius: '6px',
+            border: '1px solid #334155',
+            padding: '4px 8px',
+            fontSize: '12px',
+            backgroundColor: '#0f172a',
+            color: '#f8fafc',
+          }}
         >
           <option value="array">Array & Prefix</option>
           <option value="sorting">Sorting</option>
@@ -411,7 +426,7 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
         </select>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 my-2" role="list" aria-label="Algorithm state cells">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', margin: '10px 0' }} role="list" aria-label="Algorithm state cells">
         {current.values.map((val, idx) => {
           const isActive = current.activeIndices.includes(idx)
           const isSecondary = current.secondaryIndices?.includes(idx) ?? false
@@ -419,19 +434,17 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             <div
               key={`${idx}-${String(val)}`}
               role="listitem"
-              className="px-2.5 py-1.5 rounded border font-mono text-xs transition-colors"
               style={{
-                borderColor: isActive
-                  ? '#38bdf8'
-                  : isSecondary
-                  ? '#f59e0b'
-                  : 'var(--border-subtle, #334155)',
+                padding: '6px 10px',
+                borderRadius: '6px',
+                border: `1px solid ${isActive ? '#38bdf8' : isSecondary ? '#f59e0b' : '#334155'}`,
                 backgroundColor: isActive
-                  ? 'rgba(56, 189, 248, 0.18)'
+                  ? 'rgba(56, 189, 248, 0.2)'
                   : isSecondary
-                  ? 'rgba(245, 158, 11, 0.14)'
-                  : 'rgba(15, 23, 42, 0.6)',
-                color: 'var(--text-primary, #f8fafc)',
+                  ? 'rgba(245, 158, 11, 0.16)'
+                  : 'rgba(30, 41, 59, 0.6)',
+                fontFamily: 'monospace',
+                color: '#f8fafc',
               }}
             >
               {String(val)}
@@ -441,15 +454,20 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
       </div>
 
       {current.auxLabel && (
-        <div className="mb-2 text-[11px] font-mono" style={{ color: 'var(--text-secondary, #cbd5e1)' }}>
+        <div style={{ marginBottom: '8px', fontSize: '11px', fontFamily: 'monospace', color: '#cbd5e1' }}>
           {current.auxLabel}: [{(current.auxValues ?? []).map(String).join(', ')}]
         </div>
       )}
 
       <p
         aria-live="polite"
-        className="mb-2 p-2 rounded text-xs"
-        style={{ backgroundColor: 'rgba(30, 41, 59, 0.55)', color: 'var(--text-primary, #e2e8f0)' }}
+        style={{
+          margin: '0 0 10px 0',
+          padding: '8px 10px',
+          borderRadius: '6px',
+          backgroundColor: 'rgba(30, 41, 59, 0.65)',
+          color: '#e2e8f0',
+        }}
       >
         <strong>
           Step {stepIdx + 1}/{viz.steps.length} ({current.label}):
@@ -457,7 +475,7 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
         {current.explanation}
       </p>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
         <button
           type="button"
           onClick={() => {
@@ -465,8 +483,7 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             setStepIdx((s) => Math.max(0, s - 1))
           }}
           disabled={stepIdx === 0}
-          className="px-2 py-1 rounded border disabled:opacity-40"
-          style={{ borderColor: 'var(--border-subtle, #334155)' }}
+          style={{ ...btnStyle, opacity: stepIdx === 0 ? 0.45 : 1 }}
         >
           Prev
         </button>
@@ -476,8 +493,7 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             if (stepIdx + 1 >= viz.steps.length) setStepIdx(0)
             setPlaying((p) => !p)
           }}
-          className="px-2.5 py-1 rounded border font-medium"
-          style={{ borderColor: '#38bdf8', color: '#38bdf8' }}
+          style={{ ...btnStyle, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600 }}
         >
           {playing ? 'Pause' : 'Play'}
         </button>
@@ -488,8 +504,7 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             setStepIdx((s) => Math.min(viz.steps.length - 1, s + 1))
           }}
           disabled={stepIdx >= viz.steps.length - 1}
-          className="px-2 py-1 rounded border disabled:opacity-40"
-          style={{ borderColor: 'var(--border-subtle, #334155)' }}
+          style={{ ...btnStyle, opacity: stepIdx >= viz.steps.length - 1 ? 0.45 : 1 }}
         >
           Next
         </button>
@@ -499,19 +514,23 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             setPlaying(false)
             setStepIdx(0)
           }}
-          className="px-2 py-1 rounded border"
-          style={{ borderColor: 'var(--border-subtle, #334155)' }}
+          style={btnStyle}
         >
           Restart
         </button>
-        <label className="ml-auto flex items-center gap-1.5 text-[11px]">
+        <label style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px' }}>
           Speed
           <select
             aria-label="Visualization speed"
             value={speedMs}
             onChange={(e) => setSpeedMs(Number(e.target.value))}
-            className="rounded border px-1.5 py-0.5 bg-transparent"
-            style={{ borderColor: 'var(--border-subtle, #334155)' }}
+            style={{
+              borderRadius: '6px',
+              border: '1px solid #334155',
+              padding: '3px 6px',
+              backgroundColor: '#0f172a',
+              color: '#f8fafc',
+            }}
           >
             <option value={1600}>0.7x</option>
             <option value={1100}>1.0x</option>
