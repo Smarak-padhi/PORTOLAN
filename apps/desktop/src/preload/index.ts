@@ -808,6 +808,73 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:dsa:delete-external', { id }),
   dsaFetchCodeforces: async (handle: string) =>
     ipcRenderer.invoke('portolan:dsa:fetch-codeforces', { handle }),
+
+  // ── Project Studio (Phase 4) ──
+  projectsDiscover: async (input?: {
+    disciplineFilter?: string
+    targetDifficulty?: string
+    budgetConstraint?: 'ZERO' | 'LOW' | 'FLEXIBLE'
+  }) => ipcRenderer.invoke('portolan:projects:discover', input ?? {}),
+  projectsList: async () => ipcRenderer.invoke('portolan:projects:list'),
+  projectsGet: async (projectId: string) => ipcRenderer.invoke('portolan:projects:get', { projectId }),
+  projectsCreateFromDossier: async (input: {
+    dossierId: string
+    variation?: 'LEARNING' | 'PORTFOLIO' | 'AMBITIOUS'
+    provenance?: 'INDEPENDENT' | 'MENTORED' | 'CODE_GEN_ASSISTED'
+  }) => ipcRenderer.invoke('portolan:projects:create-from-dossier', input),
+  projectsCreateCustom: async (input: {
+    title: string
+    discipline?: string
+    difficulty?: string
+    problemSummary?: string
+    provenance?: string
+  }) => ipcRenderer.invoke('portolan:projects:create-custom', input),
+  projectsCompleteMilestone: async (input: {
+    projectId: string
+    milestoneId: string
+    evidenceRef: string
+    manualVerificationConfirmed: boolean
+    aiAssistedOnly?: boolean
+  }) => ipcRenderer.invoke('portolan:projects:complete-milestone', input),
+  projectsRecordRetrospective: async (input: {
+    projectId: string
+    whatWorked: string
+    whatBroke: string
+    architecturalLessons: string
+    nextTimeChange: string
+  }) => ipcRenderer.invoke('portolan:projects:record-retrospective', input),
+  projectsDelete: async (projectId: string) =>
+    ipcRenderer.invoke('portolan:projects:delete', { projectId }),
+  projectsMentorStart: async (input: {
+    projectId: string
+    mode: 'MENTORSHIP' | 'CONSULTING'
+    problemStatement: string
+    discipline: string
+    usersAndConstraints?: string[]
+  }) => ipcRenderer.invoke('portolan:projects:mentor-start', input),
+  projectsMentorAdvance: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:projects:mentor-advance', input),
+  projectsAdrRevise: async (input: {
+    projectId: string
+    adrId: string
+    newApproach: string
+    trigger: string
+    reasoning: string
+  }) => ipcRenderer.invoke('portolan:projects:adr-revise', input),
+  projectsRepoIndex: async (projectId: string, repoPath: string) =>
+    ipcRenderer.invoke('portolan:projects:repo-index', { projectId, repoPath }),
+  projectsRepoCancel: async (projectId: string) =>
+    ipcRenderer.invoke('portolan:projects:repo-cancel', { projectId }),
+  projectsRepoLearn: async (projectId: string) =>
+    ipcRenderer.invoke('portolan:projects:repo-learn', { projectId }),
+  projectsDefenseQuestions: async (projectId: string, difficulty?: string) =>
+    ipcRenderer.invoke('portolan:projects:defense-questions', { projectId, difficulty }),
+  projectsDefenseAssess: async (projectId: string, questionId: string, responseText: string) =>
+    ipcRenderer.invoke('portolan:projects:defense-assess', { projectId, questionId, responseText }),
+  projectsPortfolioGet: async (projectId: string) =>
+    ipcRenderer.invoke('portolan:projects:portfolio-get', { projectId }),
+  projectsPortfolioSaveNotes: async (projectId: string, notes: string) =>
+    ipcRenderer.invoke('portolan:projects:portfolio-save-notes', { projectId, notes }),
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

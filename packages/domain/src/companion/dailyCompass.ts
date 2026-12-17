@@ -17,13 +17,15 @@ export type DailyCompassItemKind =
   | 'UNFINISHED_SESSION'
   | 'DEADLINE'
   | 'USER_PRIORITY'
+  | 'PROJECT_PREREQUISITE'
+  | 'PROJECT_RESCUE'
 
 export interface DailyCompassRecommendation {
   readonly id: string
   readonly kind: DailyCompassItemKind
   readonly title: string
   readonly rationale: string
-  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA'
+  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA' | 'PROJECTS'
   readonly priorityScore: number
   readonly disposition: CompassDisposition
 }
@@ -38,6 +40,17 @@ export interface DailyCompassInput {
   readonly dispositions: Record<string, CompassDisposition>
   readonly dueDsaReviews?: readonly { problemId: string; title: string; dueAt: string }[]
   readonly recurringDsaMistakes?: readonly { category: string; count: number }[]
+  readonly projectPrerequisites?: readonly {
+    readonly projectId: string
+    readonly projectTitle: string
+    readonly conceptTitle: string
+  }[]
+  readonly stalledProjects?: readonly {
+    readonly projectId: string
+    readonly projectTitle: string
+    readonly daysInactive: number
+    readonly nextAction: string
+  }[]
 }
 
 export interface DailyCompassSummary {
@@ -155,6 +168,32 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       rationale: 'Explicitly listed in your Engineering Passport priorities.',
       targetSurface: 'COMPASS',
       priorityScore: 80,
+      disposition: input.dispositions[id] ?? 'PENDING',
+    })
+  }
+
+  for (const prereq of (input.projectPrerequisites ?? []).slice(0, 2)) {
+    const id = `compass_project_prereq_${prereq.projectId}_${prereq.conceptTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`
+    items.push({
+      id,
+      kind: 'PROJECT_PREREQUISITE',
+      title: `Project prerequisite: ${prereq.conceptTitle}`,
+      rationale: `Unlocks progress on project "${prereq.projectTitle}".`,
+      targetSurface: 'PROJECTS',
+      priorityScore: 82,
+      disposition: input.dispositions[id] ?? 'PENDING',
+    })
+  }
+
+  for (const stalled of (input.stalledProjects ?? []).slice(0, 2)) {
+    const id = `compass_project_rescue_${stalled.projectId}`
+    items.push({
+      id,
+      kind: 'PROJECT_RESCUE',
+      title: `Project Rescue: ${stalled.projectTitle}`,
+      rationale: `${stalled.daysInactive}d inactive — ${stalled.nextAction}`,
+      targetSurface: 'PROJECTS',
+      priorityScore: 83,
       disposition: input.dispositions[id] ?? 'PENDING',
     })
   }

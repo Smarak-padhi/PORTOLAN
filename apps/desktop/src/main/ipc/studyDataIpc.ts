@@ -3,7 +3,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { LocalProfileRegistry } from '@gravitas/core'
 import { ModelCredentialBroker, createByokAdapter, type ByokProviderId } from '@gravitas/gateways'
-import { buildDailyCompass, type CompassDisposition } from '@portolan/domain'
+import { buildDailyCompass, diagnoseStalledProjects, type CompassDisposition } from '@portolan/domain'
 import { extractPdfWithOcr } from '../../ingestion/ocrService.js'
 import { IdeasVaultStore } from '../../assistant/ideasVault.js'
 import type { SavePersonalCompassInput, CompassResetSection } from '../../compass/personalCompassStorage.js'
@@ -15,6 +15,7 @@ import {
   getEvidenceStorage,
   getFlashcardService,
   getPersonalCompassStorage,
+  getProjectStorage,
   getSocraticTutorEngine,
 } from '../academicServices.js'
 import type { DiscoveryStorage, TopicDiscoveryService, ConnectionSuggestionService } from '../../discovery/index.js'
@@ -371,6 +372,31 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     const dueDsaReviews = dsaStore.getDueReviews()
     const recurringDsaMistakes = dsaStore.listMistakes().slice(0, 3)
 
+    let projectPrerequisites: { projectId: string; projectTitle: string; conceptTitle: string }[] = []
+    let stalledProjects: { projectId: string; projectTitle: string; daysInactive: number; nextAction: string }[] = []
+    try {
+      const projects = getProjectStorage().listProjects()
+      for (const proj of projects) {
+        if (proj.status === 'ACTIVE' || proj.status === 'DESIGNING') {
+          for (const pre of proj.learningPrerequisites) {
+            if (pre.status === 'PENDING') {
+              projectPrerequisites.push({
+                projectId: proj.id,
+                projectTitle: proj.title,
+                conceptTitle: pre.conceptTitle,
+              })
+            }
+          }
+        }
+      }
+      stalledProjects = diagnoseStalledProjects(projects).map((d) => ({
+        projectId: d.projectId,
+        projectTitle: d.projectTitle,
+        daysInactive: d.daysInactive,
+        nextAction: d.nextManageableAction,
+      }))
+    } catch {}
+
     return buildDailyCompass({
       dueFlashcardsCount: dueCards.length,
       dueSubjects,
@@ -381,6 +407,8 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       dispositions: compass.compassDispositions || {},
       dueDsaReviews,
       recurringDsaMistakes,
+      projectPrerequisites,
+      stalledProjects,
     })
   })
 

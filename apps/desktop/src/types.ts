@@ -1748,6 +1748,64 @@ export interface PortolanDesktopBridge {
   dsaSaveExternal?(input: any): Promise<any>
   dsaDeleteExternal?(id: string): Promise<{ ok: boolean }>
   dsaFetchCodeforces?(handle: string): Promise<any[]>
+
+  // ── Project Studio (Phase 4) ──
+  projectsDiscover?(input?: {
+    disciplineFilter?: string
+    targetDifficulty?: string
+    budgetConstraint?: 'ZERO' | 'LOW' | 'FLEXIBLE'
+  }): Promise<any>
+  projectsList?(): Promise<{ projects: any[]; rescue: any[] }>
+  projectsGet?(projectId: string): Promise<any>
+  projectsCreateFromDossier?(input: {
+    dossierId: string
+    variation?: 'LEARNING' | 'PORTFOLIO' | 'AMBITIOUS'
+    provenance?: 'INDEPENDENT' | 'MENTORED' | 'CODE_GEN_ASSISTED'
+  }): Promise<any>
+  projectsCreateCustom?(input: {
+    title: string
+    discipline?: string
+    difficulty?: string
+    problemSummary?: string
+    provenance?: string
+  }): Promise<any>
+  projectsCompleteMilestone?(input: {
+    projectId: string
+    milestoneId: string
+    evidenceRef: string
+    manualVerificationConfirmed: boolean
+    aiAssistedOnly?: boolean
+  }): Promise<any>
+  projectsRecordRetrospective?(input: {
+    projectId: string
+    whatWorked: string
+    whatBroke: string
+    architecturalLessons: string
+    nextTimeChange: string
+  }): Promise<any>
+  projectsDelete?(projectId: string): Promise<{ deleted: boolean }>
+  projectsMentorStart?(input: {
+    projectId: string
+    mode: 'MENTORSHIP' | 'CONSULTING'
+    problemStatement: string
+    discipline: string
+    usersAndConstraints?: string[]
+  }): Promise<any>
+  projectsMentorAdvance?(input: Record<string, unknown>): Promise<any>
+  projectsAdrRevise?(input: {
+    projectId: string
+    adrId: string
+    newApproach: string
+    trigger: string
+    reasoning: string
+  }): Promise<any>
+  projectsRepoIndex?(projectId: string, repoPath: string): Promise<any>
+  projectsRepoCancel?(projectId: string): Promise<{ cancelled: boolean }>
+  projectsRepoLearn?(projectId: string): Promise<any>
+  projectsDefenseQuestions?(projectId: string, difficulty?: string): Promise<any[]>
+  projectsDefenseAssess?(projectId: string, questionId: string, responseText: string): Promise<any>
+  projectsPortfolioGet?(projectId: string): Promise<any>
+  projectsPortfolioSaveNotes?(projectId: string, notes: string): Promise<{ ok: boolean }>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

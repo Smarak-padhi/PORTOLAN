@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react'
 import { FloatingPanels, ActivePanel, ChatMessage } from './components/studio/FloatingPanels.js'
 import { MascotId, MascotState, MascotBubbleData } from './components/studio/MascotFamily.js'
 import { parseAssistantCommand } from '../assistant/commandParser.js'
@@ -41,6 +41,12 @@ import { LearningSessionWorkspace } from './components/tutor/LearningSessionWork
 import { PersonalCompassModal } from './components/compass/PersonalCompassModal.js'
 import { DailyCompassView } from './components/compass/DailyCompassView.js'
 import { DsaWorkspace } from './components/dsa/DsaWorkspace.js'
+
+const ProjectStudioWorkspace = lazy(() =>
+  import('./components/projects/ProjectStudioWorkspace.js').then((m) => ({
+    default: m.ProjectStudioWorkspace,
+  }))
+)
 import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
@@ -1230,12 +1236,25 @@ export const App: React.FC = () => {
             {activeSurface === 'DSA' && <DsaWorkspace tokens={currentTokens} />}
 
             {activeSurface === 'PROJECTS' && (
-              <WorkspaceExplorer
-                initialCollection="PROJECT"
-                tokens={currentTokens}
-                onOpenDialogueFlap={() => setIsDialogueFlapOpen(true)}
-                onSetActiveWorkspaceContext={setActiveWorkspaceContext}
-              />
+              <Suspense
+                fallback={
+                  <div
+                    style={{
+                      padding: '32px',
+                      color: currentTokens.textSecondary,
+                      fontFamily: currentTokens.fontMono,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Loading Project Studio...
+                  </div>
+                }
+              >
+                <ProjectStudioWorkspace
+                  tokens={currentTokens}
+                  onNavigateToDsa={() => setActiveSurface('DSA')}
+                />
+              </Suspense>
             )}
           </>
         )}

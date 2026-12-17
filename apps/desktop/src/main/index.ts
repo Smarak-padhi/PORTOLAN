@@ -20,6 +20,7 @@ import { DesktopSupervisor } from './supervisor.js'
 import { buildAuthorizedRestartCaller, buildValidateOllamaStreamSender } from './ipcAuth.js'
 import { registerStudyDataIpcHandlers } from './ipc/studyDataIpc.js'
 import { registerDsaIpcHandlers } from './ipc/dsaIpc.js'
+import { registerProjectIpcHandlers } from './ipc/projectIpc.js'
 import {
   activeTutorQueries,
   getBaseDataRoot,
@@ -3414,6 +3415,13 @@ export function initMainIpc(
   })
 
   registerDsaIpcHandlers({
+    handle,
+    validateSender: validateOllamaStreamSender,
+    winGetter,
+    companionWinGetter,
+  })
+
+  registerProjectIpcHandlers({
     handle,
     validateSender: validateOllamaStreamSender,
     winGetter,
