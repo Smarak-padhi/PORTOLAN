@@ -76,15 +76,52 @@ function normalizeOpportunityKind(rawKind: unknown, fallback: OpportunityKind): 
   return fallback
 }
 
+const MAX_XML_BYTES = 2 * 1024 * 1024
+const MAX_XML_NODES = 10_000
+
+function decodeXmlEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (match, entity: string) => {
+    const lower = entity.toLowerCase()
+    switch (lower) {
+      case 'amp':
+        return '&'
+      case 'lt':
+        return '<'
+      case 'gt':
+        return '>'
+      case 'quot':
+        return '"'
+      case 'apos':
+        return "'"
+      case 'nbsp':
+        return ' '
+      default: {
+        if (lower.startsWith('#x')) {
+          const code = Number.parseInt(lower.slice(2), 16)
+          if (Number.isInteger(code) && code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)) {
+            return String.fromCodePoint(code)
+          }
+          return ''
+        }
+        if (lower.startsWith('#')) {
+          const code = Number.parseInt(lower.slice(1), 10)
+          if (Number.isInteger(code) && code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)) {
+            return String.fromCodePoint(code)
+          }
+          return ''
+        }
+        return match
+      }
+    }
+  })
+}
+
 function stripHtml(html: string): string {
-  return html
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  return decodeXmlEntities(
+    html
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+      .replace(/<[^>]+>/g, ' ')
+  )
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -263,6 +300,7 @@ export function parseGreenhouseJobsResponse(
       location?: { name?: string }
       content?: string
       updated_at?: string
+      application_deadline?: string | null
       departments?: Array<{ name?: string }>
     }>
   }
@@ -273,6 +311,12 @@ export function parseGreenhouseJobsResponse(
     const locName = String(job.location?.name ?? '')
     const isRemote = /remote/i.test(locName)
     const tags = (job.departments ?? []).map((d) => String(d.name ?? '')).filter(Boolean)
+    const deadlineIso =
+      typeof job.application_deadline === 'string' &&
+      job.application_deadline.trim() &&
+      !Number.isNaN(Date.parse(job.application_deadline))
+        ? new Date(job.application_deadline).toISOString()
+        : undefined
     return buildNormalizedOpportunity({
       idSeed: String(job.id),
       title,
@@ -280,6 +324,7 @@ export function parseGreenhouseJobsResponse(
       kind: inferKindFromTitle(title, source.defaultOpportunityKind ?? 'INTERNSHIP'),
       summary: stripHtml(String(job.content ?? title)),
       url: String(job.absolute_url ?? source.url),
+      deadlineIso,
       locationText: locName || undefined,
       locations: locName ? [locName] : [],
       isRemote,
@@ -350,6 +395,7 @@ export function parseAshbyJobsResponse(
       isRemote?: boolean
       department?: string
       descriptionPlain?: string
+      publishedAt?: string
     }>
   }
   const jobs = Array.isArray(data?.jobs) ? data.jobs : []
@@ -358,6 +404,12 @@ export function parseAshbyJobsResponse(
     const title = String(job.title ?? 'Engineering Role')
     const locName = String(job.location ?? '')
     const isRemote = Boolean(job.isRemote) || /remote/i.test(locName)
+    const startIso =
+      typeof job.publishedAt === 'string' &&
+      job.publishedAt.trim() &&
+      !Number.isNaN(Date.parse(job.publishedAt))
+        ? new Date(job.publishedAt).toISOString()
+        : undefined
     return buildNormalizedOpportunity({
       idSeed: String(job.id),
       title,
@@ -365,6 +417,7 @@ export function parseAshbyJobsResponse(
       kind: inferKindFromTitle(title, source.defaultOpportunityKind ?? 'INTERNSHIP'),
       summary: String(job.descriptionPlain ?? title),
       url: String(job.jobUrl ?? job.applyUrl ?? source.url),
+      startIso,
       locationText: locName || undefined,
       locations: locName ? [locName] : [],
       isRemote,
@@ -431,16 +484,236 @@ export function parseCodeforcesContestsResponse(
 
 // ── 4. Permitted Public RSS/Atom & Manual Import ──────────────────────────────
 
-function extractXmlTag(block: string, tag: string): string {
-  const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i')
-  const m = block.match(re)
-  return m?.[1] ? stripHtml(m[1]) : ''
+interface XmlNode {
+  readonly name: string
+  readonly localName: string
+  readonly attrs: Record<string, string>
+  readonly children: XmlNode[]
+  readonly textParts: string[]
 }
 
-function extractAtomLink(block: string): string {
-  const m = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*\/?>/i)
-  if (m?.[1]) return m[1].trim()
-  return extractXmlTag(block, 'link')
+function readTagEndIndex(xmlText: string, startIndex: number): number {
+  let quote: '"' | "'" | null = null
+  for (let i = startIndex; i < xmlText.length; i++) {
+    const ch = xmlText[i]!
+    if (quote) {
+      if (ch === quote) quote = null
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === '>') {
+      return i
+    }
+  }
+  return -1
+}
+
+function parseXmlAttributes(attrText: string): Record<string, string> {
+  const attrs: Record<string, string> = {}
+  const re = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g
+  let match: RegExpExecArray | null
+  while ((match = re.exec(attrText)) !== null) {
+    const key = match[1]!.toLowerCase()
+    const rawVal = match[2] ?? match[3] ?? match[4] ?? ''
+    attrs[key] = decodeXmlEntities(rawVal)
+  }
+  return attrs
+}
+
+function parseBoundedXml(xmlText: string): XmlNode {
+  if (Buffer.byteLength(xmlText, 'utf8') > MAX_XML_BYTES) {
+    throw new Error(`XML_TOO_LARGE: Feed exceeds ${MAX_XML_BYTES} bytes limit`)
+  }
+
+  const root: XmlNode = {
+    name: '#root',
+    localName: '#root',
+    attrs: {},
+    children: [],
+    textParts: [],
+  }
+  const stack: XmlNode[] = [root]
+  let nodeCount = 0
+  let pos = 0
+  const len = xmlText.length
+
+  while (pos < len) {
+    const lt = xmlText.indexOf('<', pos)
+    const current = stack[stack.length - 1]!
+    if (lt === -1) {
+      if (pos < len) {
+        current.textParts.push(decodeXmlEntities(xmlText.slice(pos)))
+      }
+      break
+    }
+
+    if (lt > pos) {
+      current.textParts.push(decodeXmlEntities(xmlText.slice(pos, lt)))
+    }
+
+    pos = lt
+    if (xmlText.startsWith('<![CDATA[', pos)) {
+      const end = xmlText.indexOf(']]>', pos + 9)
+      if (end === -1) {
+        current.textParts.push(xmlText.slice(pos + 9))
+        break
+      }
+      current.textParts.push(xmlText.slice(pos + 9, end))
+      pos = end + 3
+      continue
+    }
+
+    if (xmlText.startsWith('<!--', pos)) {
+      const end = xmlText.indexOf('-->', pos + 4)
+      pos = end === -1 ? len : end + 3
+      continue
+    }
+
+    if (xmlText.startsWith('<!', pos)) {
+      const head = xmlText.slice(pos, pos + 32)
+      if (/^<!\s*(DOCTYPE|ENTITY)\b/i.test(head)) {
+        throw new Error('UNSAFE_XML: DOCTYPE and ENTITY declarations are forbidden')
+      }
+      const end = xmlText.indexOf('>', pos + 2)
+      pos = end === -1 ? len : end + 1
+      continue
+    }
+
+    if (xmlText.startsWith('<?', pos)) {
+      const end = xmlText.indexOf('?>', pos + 2)
+      pos = end === -1 ? len : end + 2
+      continue
+    }
+
+    if (xmlText.startsWith('</', pos)) {
+      const gt = xmlText.indexOf('>', pos + 2)
+      if (gt === -1) break
+      const closingName = xmlText.slice(pos + 2, gt).trim().toLowerCase()
+      for (let i = stack.length - 1; i >= 1; i--) {
+        if (stack[i]!.name.toLowerCase() === closingName) {
+          stack.length = i
+          break
+        }
+      }
+      pos = gt + 1
+      continue
+    }
+
+    const gt = readTagEndIndex(xmlText, pos + 1)
+    if (gt === -1) break
+
+    let tagBody = xmlText.slice(pos + 1, gt).trim()
+    if (!tagBody || !/^[a-zA-Z_:]/.test(tagBody)) {
+      current.textParts.push('<')
+      pos += 1
+      continue
+    }
+
+    const selfClosing = tagBody.endsWith('/')
+    if (selfClosing) {
+      tagBody = tagBody.slice(0, -1).trimEnd()
+    }
+
+    const spaceIdx = tagBody.search(/\s/)
+    const name = spaceIdx === -1 ? tagBody : tagBody.slice(0, spaceIdx)
+    const attrText = spaceIdx === -1 ? '' : tagBody.slice(spaceIdx + 1)
+    const colonIdx = name.indexOf(':')
+    const localName = colonIdx === -1 ? name : name.slice(colonIdx + 1)
+
+    nodeCount++
+    if (nodeCount > MAX_XML_NODES) {
+      throw new Error(`XML_NODE_LIMIT_EXCEEDED: Feed exceeds ${MAX_XML_NODES} XML nodes`)
+    }
+
+    const node: XmlNode = {
+      name,
+      localName,
+      attrs: attrText ? parseXmlAttributes(attrText) : {},
+      children: [],
+      textParts: [],
+    }
+    current.children.push(node)
+    if (!selfClosing) {
+      stack.push(node)
+    }
+    pos = gt + 1
+  }
+
+  return root
+}
+
+function collectNodesByLocalName(root: XmlNode, targetLocalNames: ReadonlySet<string>): XmlNode[] {
+  const out: XmlNode[] = []
+  const queue: XmlNode[] = [...root.children]
+  while (queue.length > 0) {
+    const node = queue.shift()!
+    if (targetLocalNames.has(node.localName.toLowerCase())) {
+      out.push(node)
+    } else {
+      for (const child of node.children) {
+        queue.push(child)
+      }
+    }
+  }
+  return out
+}
+
+function getNodeText(node: XmlNode): string {
+  const parts: string[] = [...node.textParts]
+  for (const child of node.children) {
+    parts.push(getNodeText(child))
+  }
+  return parts.join('').trim()
+}
+
+function findFirstChildText(parent: XmlNode, localNames: readonly string[]): string {
+  for (const wanted of localNames) {
+    const child = parent.children.find((c) => c.localName.toLowerCase() === wanted)
+    if (child) {
+      const text = getNodeText(child)
+      if (text) return text
+    }
+  }
+  return ''
+}
+
+function selectBestFeedLink(parent: XmlNode): string {
+  const linkNodes = parent.children.filter((c) => c.localName.toLowerCase() === 'link')
+
+  for (const node of linkNodes) {
+    const relTokens = (node.attrs.rel ?? '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+    const href = node.attrs.href?.trim() ?? ''
+    if (relTokens.includes('alternate') && href && isHttpOrHttpsUrl(href)) {
+      return href
+    }
+  }
+
+  for (const node of linkNodes) {
+    const rel = node.attrs.rel?.trim() ?? ''
+    const href = node.attrs.href?.trim() ?? ''
+    if (!rel && href && isHttpOrHttpsUrl(href)) {
+      return href
+    }
+  }
+
+  for (const node of linkNodes) {
+    const text = getNodeText(node)
+    if (text && isHttpOrHttpsUrl(text)) {
+      return text
+    }
+  }
+
+  for (const node of linkNodes) {
+    const rel = (node.attrs.rel ?? '').toLowerCase()
+    const href = node.attrs.href?.trim() ?? ''
+    if (rel !== 'self' && href && isHttpOrHttpsUrl(href)) {
+      return href
+    }
+  }
+
+  return ''
 }
 
 export function parseRssOrAtomFeed(
@@ -448,27 +721,20 @@ export function parseRssOrAtomFeed(
   source: RadarSourceConfig,
   nowIso = new Date().toISOString()
 ): Opportunity[] {
-  const blocks: string[] = []
-  const itemMatches = xmlText.match(/<item\b[\s\S]*?<\/item>/gi)
-  if (itemMatches && itemMatches.length > 0) {
-    blocks.push(...itemMatches)
-  } else {
-    const entryMatches = xmlText.match(/<entry\b[\s\S]*?<\/entry>/gi)
-    if (entryMatches) blocks.push(...entryMatches)
-  }
+  const root = parseBoundedXml(xmlText)
+  const itemNodes = collectNodesByLocalName(root, new Set(['item']))
+  const entryNodes = itemNodes.length > 0 ? itemNodes : collectNodesByLocalName(root, new Set(['entry']))
 
   const max = source.maxItems ?? 40
   const results: Opportunity[] = []
-  for (const block of blocks.slice(0, max)) {
-    const title = extractXmlTag(block, 'title')
-    const link = extractAtomLink(block)
+  for (const node of entryNodes.slice(0, max)) {
+    const title = findFirstChildText(node, ['title']).replace(/\s+/g, ' ').trim()
+    const link = selectBestFeedLink(node)
     if (!title || !link || !isHttpOrHttpsUrl(link)) continue
-    const summary =
-      extractXmlTag(block, 'description') ||
-      extractXmlTag(block, 'summary') ||
-      extractXmlTag(block, 'content') ||
-      title
-    const pubDate = extractXmlTag(block, 'pubDate') || extractXmlTag(block, 'updated')
+
+    const rawSummary = findFirstChildText(node, ['description', 'summary', 'content', 'encoded'])
+    const summary = (rawSummary ? stripHtml(rawSummary) : '') || title
+    const pubDate = findFirstChildText(node, ['pubdate', 'updated', 'published', 'date'])
     const startIso = pubDate && !Number.isNaN(Date.parse(pubDate)) ? new Date(pubDate).toISOString() : undefined
 
     results.push(
@@ -617,9 +883,16 @@ export class RadarIngestionManager {
     if (health.etag) headers['If-None-Match'] = health.etag
     if (health.lastModified) headers['If-Modified-Since'] = health.lastModified
 
+    const isAtsSource =
+      config.kind === 'GREENHOUSE_ATS' ||
+      config.kind === 'LEVER_ATS' ||
+      config.kind === 'ASHBY_ATS'
+    const maxBytes = isAtsSource ? 8 * 1024 * 1024 : 2 * 1024 * 1024
+
     try {
       const resp = await safeFetchPublicUrl(config.url, {
         headers,
+        maxBytes,
         signal: options.signal,
         fetchFn: this.fetchFn,
         dnsLookup: this.dnsLookup,

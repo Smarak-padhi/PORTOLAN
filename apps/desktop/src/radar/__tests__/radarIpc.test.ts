@@ -196,6 +196,35 @@ describe('Phase 5 Radar IPC Handlers & UI Render', () => {
     ).rejects.toThrow(/INVALID_PAYLOAD: invalid OpportunityKind/)
   })
 
+  it('preserves createdAt on portolan:radar:save-source upserts', async () => {
+    const { invoke, radarStore } = setupRadarIpc(true)
+    const originalCreatedAt = '2026-01-15T08:00:00.000Z'
+    radarStore.saveSource({
+      id: 'src_preserve',
+      name: 'Initial Name',
+      kind: 'RSS_ATOM_FEED',
+      url: 'https://example.org/feed.xml',
+      enabled: true,
+      rateLimitMs: 60_000,
+      createdAt: originalCreatedAt,
+      updatedAt: originalCreatedAt,
+    })
+
+    const updated = (await invoke('portolan:radar:save-source', {
+      id: 'src_preserve',
+      name: 'Updated Name',
+      kind: 'RSS_ATOM_FEED',
+      url: 'https://example.org/feed-v2.xml',
+      enabled: false,
+      rateLimitMs: 120_000,
+    })) as { config: { createdAt: string; updatedAt: string; name: string; enabled: boolean } }
+
+    expect(updated.config.name).toBe('Updated Name')
+    expect(updated.config.enabled).toBe(false)
+    expect(updated.config.createdAt).toBe(originalCreatedAt)
+    expect(updated.config.updatedAt).not.toBe(originalCreatedAt)
+  })
+
   it('renders RadarWorkspace cleanly with Telemetry Codex tokens', () => {
     const html = renderToStaticMarkup(
       React.createElement(RadarWorkspace, {

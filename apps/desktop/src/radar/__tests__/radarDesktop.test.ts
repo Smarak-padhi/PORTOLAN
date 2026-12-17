@@ -474,4 +474,171 @@ describe('Phase 5 Radar Desktop — Profile Isolation, Applications, Workspaces 
     expect(rssOpps).toHaveLength(1)
     expect(rssOpps[0]!.sourceFacts.title).toBe('Good Hackathon')
   })
+
+  it('rejects XXE/DOCTYPE/ENTITY, enforces XML node and size limits, decodes CDATA/entities, and prefers Atom rel="alternate"', () => {
+    const feedSrc: RadarSourceConfig = {
+      id: 'src_xml_sec',
+      name: 'XML Security Feed',
+      kind: 'RSS_ATOM_FEED',
+      url: 'https://example.org/atom.xml',
+      enabled: true,
+      rateLimitMs: 1000,
+      createdAt: '2026-06-01T00:00:00Z',
+      updatedAt: '2026-06-01T00:00:00Z',
+    }
+
+    // 1. XXE / <!DOCTYPE> / <!ENTITY> rejection
+    const xxePayload = `<?xml version="1.0"?>
+      <!DOCTYPE rss [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+      <rss><channel><item><title>&xxe;</title><link>https://example.org/1</link></item></channel></rss>`
+    expect(() => parseRssOrAtomFeed(xxePayload, feedSrc)).toThrow(/UNSAFE_XML/)
+
+    const billionLaughs = `<?xml version="1.0"?>
+      <!DOCTYPE lolz [
+        <!ENTITY lol "lol">
+        <!ENTITY lol2 "&lol;&lol;&lol;&lol;">
+      ]>
+      <rss><channel><item><title>&lol2;</title><link>https://example.org/2</link></item></channel></rss>`
+    expect(() => parseRssOrAtomFeed(billionLaughs, feedSrc)).toThrow(/UNSAFE_XML/)
+
+    // 2. Bounded XML node limit (> 10,000 nodes)
+    const manyNodes = `<rss><channel>${'<item/>'.repeat(10_005)}</channel></rss>`
+    expect(() => parseRssOrAtomFeed(manyNodes, feedSrc)).toThrow(/XML_NODE_LIMIT_EXCEEDED/)
+
+    // 3. Bounded XML size limit (> 2 MB)
+    const hugeXml = `<rss><channel><item><title>Big</title><link>https://example.org/big</link><description>${'a'.repeat(2 * 1024 * 1024 + 100)}</description></item></channel></rss>`
+    expect(() => parseRssOrAtomFeed(hugeXml, feedSrc)).toThrow(/XML_TOO_LARGE/)
+
+    // 4. Atom rel="alternate" preference, non-http(s) rejection, CDATA, numeric entities, and namespaced tags
+    const atomFeed = `<?xml version="1.0" encoding="UTF-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <entry>
+          <title>AI &amp; Systems &#39;26 &#x2014; &apos;Go&apos; &quot;Now&quot; &#65;</title>
+          <link rel="self" href="https://example.org/self-link" />
+          <link rel="enclosure" href="https://example.org/enclosure.zip" />
+          <link rel="alternate" href="https://example.org/preferred-alternate" />
+          <summary><![CDATA[<p>Build <strong>distributed</strong> systems &amp; tools.</p>]]></summary>
+          <dc:date>2026-08-15T10:00:00Z</dc:date>
+        </entry>
+        <entry>
+          <title>Unsafe Alternate Link</title>
+          <link rel="alternate" href="javascript:alert(1)" />
+          <summary>Should be skipped because alternate is unsafe</summary>
+        </entry>
+      </feed>`
+    const parsedAtom = parseRssOrAtomFeed(atomFeed, feedSrc)
+    expect(parsedAtom).toHaveLength(1)
+    expect(parsedAtom[0]!.sourceFacts.title).toBe(`AI & Systems '26 — 'Go' "Now" A`)
+    expect(parsedAtom[0]!.sourceFacts.canonicalUrl).toBe('https://example.org/preferred-alternate')
+    expect(parsedAtom[0]!.sourceFacts.summary).toBe('Build distributed systems & tools.')
+    expect(parsedAtom[0]!.sourceFacts.startIso).toBe('2026-08-15T10:00:00.000Z')
+  })
+
+  it('maps Greenhouse application_deadline and Ashby publishedAt', () => {
+    const now = '2026-06-01T12:00:00.000Z'
+    const ghSrc: RadarSourceConfig = {
+      id: 'src_gh',
+      name: 'Datadog',
+      kind: 'GREENHOUSE_ATS',
+      url: 'https://boards-api.greenhouse.io/v1/boards/datadog/jobs?content=true',
+      enabled: true,
+      rateLimitMs: 1000,
+      createdAt: now,
+      updatedAt: now,
+    }
+    const gh = parseGreenhouseJobsResponse(
+      JSON.stringify({
+        jobs: [
+          {
+            id: 555,
+            title: 'Systems Engineering Intern',
+            absolute_url: 'https://boards.greenhouse.io/datadog/jobs/555',
+            application_deadline: '2026-10-31T23:59:00Z',
+            location: { name: 'New York' },
+          },
+        ],
+      }),
+      ghSrc,
+      now
+    )
+    expect(gh[0]!.sourceFacts.deadlineIso).toBe('2026-10-31T23:59:00.000Z')
+
+    const ashby = parseAshbyJobsResponse(
+      JSON.stringify({
+        jobs: [
+          {
+            id: 'ash_99',
+            title: 'Platform Engineer Intern',
+            jobUrl: 'https://jobs.ashbyhq.com/acme/ash_99',
+            publishedAt: '2026-05-20T09:30:00Z',
+          },
+        ],
+      }),
+      { ...ghSrc, id: 'src_ash', kind: 'ASHBY_ATS' },
+      now
+    )
+    expect(ashby[0]!.sourceFacts.startIso).toBe('2026-05-20T09:30:00.000Z')
+  })
+
+  it('allows 8 MB ATS responses while keeping 2 MB default limit for RSS/JSON feeds', async () => {
+    const now = '2026-06-01T12:00:00.000Z'
+    const storage = createTempRadarStorage()
+    storage.saveSource({
+      id: 'src_ats_big',
+      name: 'Big Greenhouse Board',
+      kind: 'GREENHOUSE_ATS',
+      url: 'https://boards-api.greenhouse.io/v1/boards/datadog/jobs?content=true',
+      enabled: true,
+      rateLimitMs: 1000,
+      createdAt: now,
+      updatedAt: now,
+    })
+    storage.saveSource({
+      id: 'src_rss_big',
+      name: 'Big RSS Feed',
+      kind: 'RSS_ATOM_FEED',
+      url: 'https://example.org/huge-feed.xml',
+      enabled: true,
+      rateLimitMs: 1000,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    // ~3 MB Greenhouse JSON payload (exceeds 2 MB default, fits within 8 MB ATS limit)
+    const threeMbSummary = 'x'.repeat(3 * 1024 * 1024)
+    const bigGhPayload = JSON.stringify({
+      jobs: [
+        {
+          id: 9001,
+          title: 'Backend Engineering Intern',
+          absolute_url: 'https://boards.greenhouse.io/datadog/jobs/9001',
+          content: threeMbSummary,
+        },
+      ],
+    })
+
+    const threeMbRssPayload = `<rss><channel><item><title>Huge</title><link>https://example.org/1</link><description>${threeMbSummary}</description></item></channel></rss>`
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input)
+      if (url.includes('greenhouse.io')) {
+        return new Response(bigGhPayload, { status: 200 })
+      }
+      return new Response(threeMbRssPayload, { status: 200 })
+    }
+
+    const manager = new RadarIngestionManager({
+      storage,
+      fetchFn: mockFetch,
+      dnsLookup: publicDns,
+    })
+
+    const atsRes = await manager.syncSource('src_ats_big', { nowIso: now })
+    expect(atsRes.status).toBe('SYNCED')
+    expect(atsRes.addedCount).toBe(1)
+
+    const rssRes = await manager.syncSource('src_rss_big', { nowIso: now })
+    expect(rssRes.status).toBe('ERROR')
+    expect(rssRes.errorMessage).toMatch(/RESPONSE_TOO_LARGE/)
+  })
 })

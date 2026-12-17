@@ -353,8 +353,11 @@ export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
     // Validate public URL upfront to prevent SSRF configuration
     await validatePublicUrl(p.url.trim())
     const now = new Date().toISOString()
+    const id = typeof p.id === 'string' && p.id.trim() ? p.id.trim() : `src_${randomUUID().slice(0, 8)}`
+    const store = radarStorage()
+    const existing = store.getSource(id)
     const config: RadarSourceConfig = {
-      id: typeof p.id === 'string' && p.id.trim() ? p.id.trim() : `src_${randomUUID().slice(0, 8)}`,
+      id,
       name: p.name.trim(),
       kind: (typeof p.kind === 'string' ? p.kind : 'RSS_ATOM_FEED') as RadarSourceKind,
       url: p.url.trim(),
@@ -364,10 +367,10 @@ export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
         typeof p.defaultOpportunityKind === 'string'
           ? (p.defaultOpportunityKind as OpportunityKind)
           : undefined,
-      createdAt: now,
+      createdAt: existing?.config.createdAt ?? now,
       updatedAt: now,
     }
-    return radarStorage().saveSource(config)
+    return store.saveSource(config)
   })
 
   handle('portolan:radar:toggle-source', async (event, payload: unknown) => {

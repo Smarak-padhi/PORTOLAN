@@ -232,14 +232,20 @@ export class SqliteRadarStorage {
     health: RadarSourceHealth
   } {
     const existing = this.getSource(config.id)
+    const resolvedConfig: RadarSourceConfig = existing
+      ? {
+          ...config,
+          createdAt: existing.config.createdAt,
+        }
+      : config
     const resolvedHealth: RadarSourceHealth = health ??
       existing?.health ?? {
-        sourceId: config.id,
-        enabled: config.enabled,
-        operationalState: config.enabled ? 'ACTIVE_UNVERIFIED' : 'DISABLED',
+        sourceId: resolvedConfig.id,
+        enabled: resolvedConfig.enabled,
+        operationalState: resolvedConfig.enabled ? 'ACTIVE_UNVERIFIED' : 'DISABLED',
         consecutiveFailures: 0,
         cachedCount: 0,
-        rateLimitMs: config.rateLimitMs,
+        rateLimitMs: resolvedConfig.rateLimitMs,
       }
 
     this.db
@@ -256,17 +262,17 @@ export class SqliteRadarStorage {
            updated_at = excluded.updated_at`
       )
       .run(
-        config.id,
-        config.name,
-        config.kind,
-        config.url,
-        config.enabled ? 1 : 0,
-        JSON.stringify(config),
+        resolvedConfig.id,
+        resolvedConfig.name,
+        resolvedConfig.kind,
+        resolvedConfig.url,
+        resolvedConfig.enabled ? 1 : 0,
+        JSON.stringify(resolvedConfig),
         JSON.stringify(resolvedHealth),
-        config.updatedAt
+        resolvedConfig.updatedAt
       )
 
-    return { config, health: resolvedHealth }
+    return { config: resolvedConfig, health: resolvedHealth }
   }
 
   public updateSourceHealth(health: RadarSourceHealth): void {
