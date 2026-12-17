@@ -1696,6 +1696,17 @@ export interface PortolanDesktopBridge {
 
   // Opt-In Local PDF OCR
   ocrReindexDocument?(documentId: string): Promise<{ success: boolean; extractedChars: number; status: string; errorMessage?: string }>
+
+  // Learning Evidence Engine (Phase 2)
+  listSkillEvidence?(): Promise<readonly import('@portolan/domain').SkillEvidenceSummary[]>
+  listSkillAbilities?(skillId?: string): Promise<readonly import('@portolan/domain').DemonstratedAbility[]>
+  recordEvidenceAttempt?(input: import('@portolan/domain').DemonstratedAbility): Promise<{ inserted: boolean; id: string }>
+  overrideSkillEvidence?(input: {
+    skillId: string
+    overriddenLevel: import('@portolan/domain').LearningEvidenceLevel
+    reason: string
+  }): Promise<import('@portolan/domain').EvidenceOverrideRecord>
+  revertEvidenceOverride?(overrideId: string): Promise<boolean>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

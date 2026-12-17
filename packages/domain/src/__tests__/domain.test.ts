@@ -5,6 +5,7 @@ import {
   computeVerifiedEvidenceLevel,
   detectCrutchVelocity,
   reciprocalRankFusion,
+  selectNextAssistanceStage,
   type DemonstratedAbility,
 } from '../index.js'
 
@@ -28,26 +29,43 @@ describe('@portolan/domain purity and logic', () => {
     }
 
     const domainFiles = walk(srcRoot)
-    expect(domainFiles.length).toBeGreaterThanOrEqual(5)
+    expect(domainFiles.length).toBeGreaterThanOrEqual(6)
     for (const file of domainFiles) {
       const content = fs.readFileSync(file, 'utf8')
       expect(content).not.toMatch(forbidden)
     }
   })
 
-  it('never infers high mastery from AI-assisted completion alone', () => {
+  it('never infers high mastery from AI-assisted completion or failed delayed attempts', () => {
     const assistedOnly: DemonstratedAbility[] = [
       {
         id: '1',
         skillId: 'dp',
         evidenceLevel: 'RETAINED',
         assistanceLevel: 2,
+        outcome: 'PASS',
+        sourceKind: 'TUTOR',
         artifactRef: 'session_1',
         verifiedAt: '2026-12-17T00:00:00Z',
         delayDaysSinceExposure: 14,
       },
     ]
-    expect(computeVerifiedEvidenceLevel(assistedOnly)).toBe('AI_ASSISTED')
+    expect(computeVerifiedEvidenceLevel(assistedOnly)).toBe('GUIDED_SOLVED')
+
+    const failedDelayed: DemonstratedAbility[] = [
+      {
+        id: '1b',
+        skillId: 'dp',
+        evidenceLevel: 'RETAINED',
+        assistanceLevel: 0,
+        outcome: 'FAIL',
+        sourceKind: 'ASSESSMENT',
+        artifactRef: 'quiz_1',
+        verifiedAt: '2026-12-17T00:00:00Z',
+        delayDaysSinceExposure: 14,
+      },
+    ]
+    expect(computeVerifiedEvidenceLevel(failedDelayed)).toBe('EXPOSED')
 
     const independentDelayed: DemonstratedAbility[] = [
       ...assistedOnly,
@@ -56,6 +74,8 @@ describe('@portolan/domain purity and logic', () => {
         skillId: 'dp',
         evidenceLevel: 'RETAINED',
         assistanceLevel: 0,
+        outcome: 'PASS',
+        sourceKind: 'ASSESSMENT',
         artifactRef: 'exam_1',
         verifiedAt: '2026-12-17T00:00:00Z',
         delayDaysSinceExposure: 10,
@@ -71,9 +91,35 @@ describe('@portolan/domain purity and logic', () => {
 
   it('fuses FTS5 and vector results via Reciprocal Rank Fusion', () => {
     const fused = reciprocalRankFusion(['docA', 'docB', 'docC'], ['docB', 'docD', 'docA'])
-    expect(fused[0].id).toBe('docB') // #2 in FTS + #1 in vector
+    expect(fused[0].id).toBe('docB')
     expect(fused[0].source).toBe('hybrid')
     expect(fused.find((r) => r.id === 'docC')?.source).toBe('fts5')
     expect(fused.find((r) => r.id === 'docD')?.source).toBe('vector')
+  })
+
+  it('supports direct explanation escape hatch and independent practice mode in Assistance Ladder', () => {
+    const direct = selectNextAssistanceStage({
+      currentStage: 1,
+      preference: 'GUIDED_SOCRATIC',
+      requestedDirectSolution: true,
+    })
+    expect(direct.stage).toBe(7)
+    expect(direct.recordedAssistanceLevel).toBe(3)
+
+    const afterSolution = selectNextAssistanceStage({
+      currentStage: 7,
+      preference: 'GUIDED_SOCRATIC',
+    })
+    expect(afterSolution.stage).toBe(8)
+    expect(afterSolution.recordedAssistanceLevel).toBe(0)
+
+    const exam = selectNextAssistanceStage({
+      currentStage: 3,
+      preference: 'GUIDED_SOCRATIC',
+      independentPracticeMode: true,
+      requestedDirectSolution: true,
+    })
+    expect(exam.stage).toBe(1)
+    expect(exam.recordedAssistanceLevel).toBe(0)
   })
 })

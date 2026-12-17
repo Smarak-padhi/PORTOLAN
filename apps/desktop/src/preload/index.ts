@@ -735,6 +735,21 @@ const bridge: GravitasDesktopBridge = {
   ocrReindexDocument: async (documentId: string) => {
     return ipcRenderer.invoke('gravitas:document-ocr-reindex', { documentId })
   },
+  listSkillEvidence: async () => {
+    return ipcRenderer.invoke('gravitas:evidence-list')
+  },
+  listSkillAbilities: async (skillId?: string) => {
+    return ipcRenderer.invoke('gravitas:evidence-abilities', skillId)
+  },
+  recordEvidenceAttempt: async (input: any) => {
+    return ipcRenderer.invoke('gravitas:evidence-record', input)
+  },
+  overrideSkillEvidence: async (input: { skillId: string; overriddenLevel: string; reason: string }) => {
+    return ipcRenderer.invoke('gravitas:evidence-override', input)
+  },
+  revertEvidenceOverride: async (overrideId: string) => {
+    return ipcRenderer.invoke('gravitas:evidence-revert', overrideId)
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

@@ -14,6 +14,7 @@ import { LibraryService, LibraryStorage } from '../library/index.js'
 import { UnifiedSearchService } from '../search/index.js'
 import { RecentActivityService } from '../activity/index.js'
 import { FlashcardService } from '../flashcards/flashcardService.js'
+import { SqliteEvidenceStorage } from '../companion/evidenceStorage.js'
 import {
   DiscoveryStorage,
   TopicDiscoveryService,
@@ -45,6 +46,7 @@ let activeLibraryService: LibraryService | null = null
 let activeUnifiedSearchService: UnifiedSearchService | null = null
 let activeRecentActivityService: RecentActivityService | null = null
 let activeFlashcardService: FlashcardService | null = null
+let activeEvidenceStorage: SqliteEvidenceStorage | null = null
 let activeDiscoveryStorage: DiscoveryStorage | null = null
 let activeTopicDiscoveryService: TopicDiscoveryService | null = null
 let activeConnectionSuggestionService: ConnectionSuggestionService | null = null
@@ -74,6 +76,7 @@ export function resetAllAcademicProfileServices(onResetExtra?: () => void): void
   activeUnifiedSearchService = null
   activeRecentActivityService = null
   activeFlashcardService = null
+  activeEvidenceStorage = null
   activeDiscoveryStorage = null
   activeTopicDiscoveryService = null
   activeConnectionSuggestionService = null
@@ -185,6 +188,18 @@ export function getFlashcardService(customDataRoot?: string): FlashcardService {
   const libSvc = getLibraryService(customDataRoot)
   activeFlashcardService = new FlashcardService(libSvc.getStorage().getDatabase())
   return activeFlashcardService
+}
+
+export function getEvidenceStorage(customDataRoot?: string): SqliteEvidenceStorage {
+  if (activeEvidenceStorage && !customDataRoot) {
+    return activeEvidenceStorage
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  const store = new SqliteEvidenceStorage(libSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activeEvidenceStorage = store
+  }
+  return store
 }
 
 export function getDiscoveryStorage(customDataRoot?: string): DiscoveryStorage {

@@ -8,6 +8,7 @@ import {
   getActiveProfileDataRoot,
   getBaseDataRoot,
   getDocumentIngestionService,
+  getEvidenceStorage,
   getFlashcardService,
   getPersonalCompassStorage,
 } from '../academicServices.js'
@@ -65,7 +66,26 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     assertSender(event)
     const p = payload as { id?: string; rating?: 'again' | 'hard' | 'good' | 'easy' } | undefined
     if (!p?.id || !p?.rating) throw new Error('INVALID_ARGUMENT: id and rating are required')
-    return getFlashcardService().reviewFlashcard(p.id, p.rating)
+    const result = getFlashcardService().reviewFlashcard(p.id, p.rating)
+    try {
+      const skillId = (result.card.subject || 'general').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      const isPass = p.rating === 'good' || p.rating === 'easy'
+      await getEvidenceStorage().recordAbility({
+        id: '',
+        skillId,
+        skillName: result.card.subject || 'General',
+        domain: result.card.subject || 'General',
+        evidenceLevel: result.card.elapsedDays >= 7 && isPass ? 'RETAINED' : 'RECALLED',
+        assistanceLevel: 0,
+        outcome: isPass ? 'PASS' : p.rating === 'hard' ? 'PARTIAL' : 'FAIL',
+        sourceKind: 'FLASHCARD',
+        artifactRef: result.card.id,
+        assessmentContext: `FSRS review rating=${p.rating}`,
+        delayDaysSinceExposure: result.card.elapsedDays,
+        verifiedAt: result.card.lastReviewAt || new Date().toISOString(),
+      })
+    } catch {}
+    return result
   })
 
   handle('gravitas:flashcards-delete', async (event, id: unknown) => {
@@ -234,5 +254,75 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
   handle('gravitas:compass-export', async (event) => {
     assertSender(event)
     return getPersonalCompassStorage().exportProfileJson()
+  })
+
+  // ── Learning Evidence Engine (Phase 2 Slice 2) ────────────────────────────
+  handle('gravitas:evidence-list', async (event) => {
+    assertSender(event)
+    return getEvidenceStorage().listSkillEvidenceSummaries()
+  })
+
+  handle('gravitas:evidence-abilities', async (event, skillId: unknown) => {
+    assertSender(event)
+    if (skillId !== undefined && typeof skillId !== 'string') {
+      throw new Error('INVALID_ARGUMENT: skillId must be a string')
+    }
+    return getEvidenceStorage().listAbilities(typeof skillId === 'string' ? skillId : undefined)
+  })
+
+  handle('gravitas:evidence-record', async (event, input: unknown) => {
+    assertSender(event)
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new Error('INVALID_ARGUMENT: Evidence payload must be an object')
+    }
+    const p = input as Record<string, unknown>
+    if (typeof p.skillId !== 'string' || !p.skillId.trim()) {
+      throw new Error('INVALID_ARGUMENT: skillId is required')
+    }
+    return getEvidenceStorage().recordAbility({
+      id: typeof p.id === 'string' ? p.id : '',
+      skillId: p.skillId.trim(),
+      skillName: typeof p.skillName === 'string' ? p.skillName : p.skillId.trim(),
+      domain: typeof p.domain === 'string' ? p.domain : 'General',
+      evidenceLevel: String(p.evidenceLevel || 'EXPOSED') as any,
+      assistanceLevel: (typeof p.assistanceLevel === 'number' ? p.assistanceLevel : 0) as any,
+      outcome: String(p.outcome || 'PASS') as any,
+      sourceKind: String(p.sourceKind || 'ASSESSMENT') as any,
+      artifactRef: typeof p.artifactRef === 'string' ? p.artifactRef : 'manual',
+      assessmentContext: typeof p.assessmentContext === 'string' ? p.assessmentContext : undefined,
+      dedupKey: typeof p.dedupKey === 'string' ? p.dedupKey : undefined,
+      delayDaysSinceExposure:
+        typeof p.delayDaysSinceExposure === 'number' ? p.delayDaysSinceExposure : undefined,
+      verifiedAt: typeof p.verifiedAt === 'string' ? p.verifiedAt : new Date().toISOString(),
+    })
+  })
+
+  handle('gravitas:evidence-override', async (event, input: unknown) => {
+    assertSender(event)
+    const p = input as { skillId?: unknown; overriddenLevel?: unknown; reason?: unknown } | undefined
+    if (
+      !p ||
+      typeof p.skillId !== 'string' ||
+      !p.skillId.trim() ||
+      typeof p.overriddenLevel !== 'string' ||
+      typeof p.reason !== 'string' ||
+      !p.reason.trim()
+    ) {
+      throw new Error('INVALID_ARGUMENT: skillId, overriddenLevel, and reason are required')
+    }
+    return getEvidenceStorage().recordOverride({
+      skillId: p.skillId.trim(),
+      overriddenLevel: p.overriddenLevel as any,
+      reason: p.reason.trim(),
+    })
+  })
+
+  handle('gravitas:evidence-revert', async (event, overrideId: unknown) => {
+    assertSender(event)
+    if (typeof overrideId !== 'string' || !overrideId.trim()) {
+      throw new Error('INVALID_ARGUMENT: overrideId is required')
+    }
+    await getEvidenceStorage().revertOverride(overrideId.trim())
+    return true
   })
 }

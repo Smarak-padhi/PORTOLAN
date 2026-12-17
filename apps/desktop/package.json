@@ -13,6 +13,7 @@
   "dependencies": {
     "@gravitas/core": "*",
     "@gravitas/gateways": "*",
+    "@portolan/domain": "*",
     "framer-motion": "^12.43.0",
     "katex": "^0.19.1",
     "lucide-react": "^1.47.0",

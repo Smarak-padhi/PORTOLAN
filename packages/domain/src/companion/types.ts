@@ -1,27 +1,39 @@
 /**
- * Shared Companion & Learning Evidence Domain Model (Phase 2 Foundation)
+ * Shared Companion & Learning Evidence Domain Model
  *
  * Strictly zero Electron, Node.js, SQLite, or vendor SDK dependencies.
  */
 
 export type AssistanceLevel = 0 | 1 | 2 | 3
-// 0 = Unassisted (Exam / Cold-Start)
-// 1 = Minimal Hint
+// 0 = Unassisted (Independent / Exam Practice)
+// 1 = Minimal Hint (Micro-nudge)
 // 2 = Scaffolded (Parsons / Faded Example)
-// 3 = Full Guided Walkthrough
+// 3 = Full Guided Walkthrough / Direct Solution
 
 export type LearningEvidenceLevel =
-  | 'SEEN'
-  | 'PRACTICED'
-  | 'AI_ASSISTED'
+  | 'EXPOSED'
+  | 'RECOGNIZED'
+  | 'RECALLED'
+  | 'GUIDED_SOLVED'
   | 'INDEPENDENTLY_DEMONSTRATED'
   | 'EXPLAINED'
   | 'RETAINED'
   | 'APPLIED_UNFAMILIAR'
 
+export type EvidenceOutcome = 'PASS' | 'PARTIAL' | 'FAIL'
+
+export type EvidenceSourceKind =
+  | 'COURSE_DOC'
+  | 'FLASHCARD'
+  | 'TUTOR'
+  | 'ASSESSMENT'
+  | 'DSA'
+  | 'PROJECT'
+
 export interface LearnerProfile {
   readonly id: string
   readonly displayName: string
+  readonly engineeringDomain: string
   readonly academicBackground: string
   readonly targetRole?: string
   readonly weeklyAvailableHours: number
@@ -65,11 +77,40 @@ export interface SkillRecord {
 export interface DemonstratedAbility {
   readonly id: string
   readonly skillId: string
+  readonly skillName?: string
+  readonly domain?: string
   readonly evidenceLevel: LearningEvidenceLevel
   readonly assistanceLevel: AssistanceLevel
+  readonly outcome: EvidenceOutcome
+  readonly sourceKind: EvidenceSourceKind
   readonly artifactRef: string
+  readonly assessmentContext?: string
+  readonly dedupKey?: string
   readonly verifiedAt: string
   readonly delayDaysSinceExposure?: number
+}
+
+export interface EvidenceOverrideRecord {
+  readonly id: string
+  readonly skillId: string
+  readonly previousVerifiedLevel: LearningEvidenceLevel
+  readonly overriddenLevel: LearningEvidenceLevel
+  readonly reason: string
+  readonly overriddenAt: string
+  readonly revertedAt?: string | null
+}
+
+export interface SkillEvidenceSummary {
+  readonly skillId: string
+  readonly skillName: string
+  readonly domain: string
+  readonly verifiedLevel: LearningEvidenceLevel
+  readonly effectiveLevel: LearningEvidenceLevel
+  readonly activeOverride: EvidenceOverrideRecord | null
+  readonly attemptCount: number
+  readonly unassistedPassCount: number
+  readonly crutchVelocityDetected: boolean
+  readonly lastAssessedAt: string | null
 }
 
 export interface LearningActivity {
@@ -141,46 +182,76 @@ export interface RecommendationRecord {
   readonly title: string
   readonly rationale: string
   readonly createdAt: string
-  readonly disposition: 'PENDING' | 'ACCEPTED' | 'DISMISSED'
+  readonly disposition: 'PENDING' | 'ACCEPTED' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED'
+}
+
+export interface EvidenceStoragePort {
+  recordAbility(ability: DemonstratedAbility): Promise<{ inserted: boolean; id: string }>
+  listAbilities(skillId?: string): Promise<readonly DemonstratedAbility[]>
+  recordOverride(input: {
+    skillId: string
+    overriddenLevel: LearningEvidenceLevel
+    reason: string
+  }): Promise<EvidenceOverrideRecord>
+  revertOverride(overrideId: string): Promise<void>
+  listSkillEvidenceSummaries(): Promise<readonly SkillEvidenceSummary[]>
 }
 
 /**
  * Computes the highest verified LearningEvidenceLevel from a set of demonstrations.
- * Never infers mastery purely from time spent, AI-assisted completion, or self-reported confidence.
+ * Strictly requires outcome === 'PASS' and assistanceLevel === 0 for independent/retained/transfer levels.
+ * Never infers mastery from passive exposure, failed attempts, or AI-assisted completion.
  */
 export function computeVerifiedEvidenceLevel(
   demonstrations: readonly DemonstratedAbility[]
 ): LearningEvidenceLevel {
-  if (demonstrations.length === 0) return 'SEEN'
+  if (demonstrations.length === 0) return 'EXPOSED'
 
-  const hasTransfer = demonstrations.some(
-    (d) => d.evidenceLevel === 'APPLIED_UNFAMILIAR' && d.assistanceLevel === 0
+  const independentPasses = demonstrations.filter(
+    (d) => d.outcome === 'PASS' && d.assistanceLevel === 0
   )
-  if (hasTransfer) return 'APPLIED_UNFAMILIAR'
 
-  const hasRetained = demonstrations.some(
-    (d) =>
-      (d.evidenceLevel === 'RETAINED' || (d.delayDaysSinceExposure ?? 0) >= 7) &&
-      d.assistanceLevel === 0
-  )
-  if (hasRetained) return 'RETAINED'
+  if (independentPasses.some((d) => d.evidenceLevel === 'APPLIED_UNFAMILIAR')) {
+    return 'APPLIED_UNFAMILIAR'
+  }
 
-  const hasExplained = demonstrations.some((d) => d.evidenceLevel === 'EXPLAINED')
-  if (hasExplained) return 'EXPLAINED'
+  if (
+    independentPasses.some(
+      (d) => d.evidenceLevel === 'RETAINED' || (d.delayDaysSinceExposure ?? 0) >= 7
+    )
+  ) {
+    return 'RETAINED'
+  }
 
-  const hasIndependent = demonstrations.some(
-    (d) => d.evidenceLevel === 'INDEPENDENTLY_DEMONSTRATED' && d.assistanceLevel === 0
-  )
-  if (hasIndependent) return 'INDEPENDENTLY_DEMONSTRATED'
+  if (independentPasses.some((d) => d.evidenceLevel === 'EXPLAINED')) {
+    return 'EXPLAINED'
+  }
 
-  const hasAiAssisted = demonstrations.some((d) => d.assistanceLevel > 0)
-  if (hasAiAssisted) return 'AI_ASSISTED'
+  if (independentPasses.some((d) => d.evidenceLevel === 'INDEPENDENTLY_DEMONSTRATED')) {
+    return 'INDEPENDENTLY_DEMONSTRATED'
+  }
 
-  return 'PRACTICED'
+  if (demonstrations.some((d) => d.outcome === 'PASS' && d.assistanceLevel > 0)) {
+    return 'GUIDED_SOLVED'
+  }
+
+  if (
+    independentPasses.some(
+      (d) => d.evidenceLevel === 'RECALLED' || d.sourceKind === 'FLASHCARD'
+    )
+  ) {
+    return 'RECALLED'
+  }
+
+  if (independentPasses.some((d) => d.evidenceLevel === 'RECOGNIZED')) {
+    return 'RECOGNIZED'
+  }
+
+  return 'EXPOSED'
 }
 
 /**
- * Detects "crutch velocity": high assisted practice accuracy paired with low unassisted recall.
+ * Detects "crutch velocity": high assisted practice accuracy paired with low unassisted delayed recall.
  */
 export function detectCrutchVelocity(params: {
   assistedAccuracy: number

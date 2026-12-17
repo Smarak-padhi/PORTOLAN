@@ -18,6 +18,7 @@ import type {
   CompassGoalType,
 } from '../../../compass/personalCompassStorage.js'
 import { Compass, User, Plus, RotateCcw, Download, X, Check } from 'lucide-react'
+import { LearningEvidencePanel } from './LearningEvidencePanel.js'
 
 export interface PersonalCompassModalProps {
   readonly isOpen: boolean
@@ -58,6 +59,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   const [certainty, setCertainty] = useState<CompassCertainty>('EXPLORING')
   const [personalizationEnabled, setPersonalizationEnabled] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<'COMPASS' | 'EVIDENCE'>('COMPASS')
 
   const loadData = useCallback(async () => {
     const bridge = getDesktopBridge()
@@ -228,6 +230,46 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
           </button>
         </div>
 
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', borderBottom: `1px solid ${tokens.borderHairline}`, paddingBottom: '8px' }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab('COMPASS')}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '6px',
+              border: activeTab === 'COMPASS' ? '1px solid #D4A373' : `1px solid ${tokens.borderMuted}`,
+              backgroundColor: activeTab === 'COMPASS' ? 'rgba(212, 163, 115, 0.14)' : 'transparent',
+              color: activeTab === 'COMPASS' ? '#D4A373' : tokens.textSecondary,
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Profile & Passport
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('EVIDENCE')}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '6px',
+              border: activeTab === 'EVIDENCE' ? '1px solid #D4A373' : `1px solid ${tokens.borderMuted}`,
+              backgroundColor: activeTab === 'EVIDENCE' ? 'rgba(212, 163, 115, 0.14)' : 'transparent',
+              color: activeTab === 'EVIDENCE' ? '#D4A373' : tokens.textSecondary,
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Learning Evidence
+          </button>
+        </div>
+
+        {activeTab === 'EVIDENCE' ? (
+          <LearningEvidencePanel tokens={tokens} />
+        ) : (
+          <>
+
         <div style={{ fontSize: '11.5px', color: tokens.textMuted, marginBottom: '16px' }}>
           User-Provided • Local-First SQLite • Optional &amp; Editable • No Cloud Account Required
         </div>
@@ -379,6 +421,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
             </button>
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
   )
