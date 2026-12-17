@@ -18,6 +18,34 @@ import { existsSync, lstatSync, realpathSync, readFileSync, statSync } from 'nod
 import { randomUUID } from 'node:crypto'
 import { DesktopSupervisor } from './supervisor.js'
 import { buildAuthorizedRestartCaller, buildValidateOllamaStreamSender } from './ipcAuth.js'
+import { registerStudyDataIpcHandlers } from './ipc/studyDataIpc.js'
+import {
+  activeTutorQueries,
+  getBaseDataRoot,
+  getActiveProfileDataRoot,
+  getPersonalCompassStorage,
+  resetAllAcademicProfileServices,
+  getDocumentIngestionService,
+  resetDocumentIngestionService,
+  getAssignmentBreakerEngine,
+  resetAssignmentBreakerEngine,
+  getSocraticTutorEngine,
+  resetSocraticTutorEngine,
+  clearActiveTutorQueries,
+  getLibraryService,
+  resetLibraryService,
+  getUnifiedSearchService,
+  resetUnifiedSearchService,
+  getRecentActivityService,
+  resetRecentActivityService,
+  getFlashcardService,
+  getDiscoveryStorage,
+  resetDiscoveryStorage,
+  getTopicDiscoveryService,
+  resetTopicDiscoveryService,
+  getConnectionSuggestionService,
+  resetConnectionSuggestionService,
+} from './academicServices.js'
 import { resolvePortolanDataRoot, resolveGravitasDataRoot, LocalProfileRegistry } from '@gravitas/core'
 import { PersonalCompassStorage, type SavePersonalCompassInput, type CompassResetSection } from '../compass/personalCompassStorage.js'
 import {
@@ -233,214 +261,36 @@ export function resetRepositoryBindingService(service?: RepositoryBindingService
   }
 }
 
-export function getBaseDataRoot(): string {
-  return process.env['PORTOLAN_DATA_ROOT'] || process.env['GRAVITAS_DATA_ROOT'] || resolvePortolanDataRoot().dataRoot
-}
-
-export function getActiveProfileDataRoot(): string {
-  const baseRoot = getBaseDataRoot()
-  try {
-    return new LocalProfileRegistry(baseRoot).getActiveProfile().dataRoot
-  } catch {
-    return baseRoot
-  }
-}
-
-let activePersonalCompassStorage: PersonalCompassStorage | null = null
-
-export function getPersonalCompassStorage(customDataRoot?: string): PersonalCompassStorage {
-  if (activePersonalCompassStorage && !customDataRoot) {
-    return activePersonalCompassStorage
-  }
-  const ingestionSvc = getDocumentIngestionService(customDataRoot)
-  const storage = new PersonalCompassStorage(ingestionSvc.getStorage().getDatabase())
-  if (!customDataRoot) {
-    activePersonalCompassStorage = storage
-  }
-  return storage
+export {
+  getBaseDataRoot,
+  getActiveProfileDataRoot,
+  getPersonalCompassStorage,
+  getDocumentIngestionService,
+  resetDocumentIngestionService,
+  getAssignmentBreakerEngine,
+  resetAssignmentBreakerEngine,
+  getSocraticTutorEngine,
+  resetSocraticTutorEngine,
+  clearActiveTutorQueries,
+  getLibraryService,
+  resetLibraryService,
+  getUnifiedSearchService,
+  resetUnifiedSearchService,
+  getRecentActivityService,
+  resetRecentActivityService,
+  getFlashcardService,
+  getDiscoveryStorage,
+  resetDiscoveryStorage,
+  getTopicDiscoveryService,
+  resetTopicDiscoveryService,
+  getConnectionSuggestionService,
+  resetConnectionSuggestionService,
 }
 
 export function resetAllProfileBoundServices(): void {
-  try {
-    activeDocumentIngestionService?.getStorage().close()
-  } catch {}
-  try {
-    activeLibraryService?.getStorage().close()
-  } catch {}
-  activeDocumentIngestionService = null
-  activeAssignmentBreakerEngine = null
-  activeSocraticTutorEngine = null
-  activeLibraryService = null
-  activeUnifiedSearchService = null
-  activeRecentActivityService = null
-  activeDiscoveryStorage = null
-  activeTopicDiscoveryService = null
-  activeConnectionSuggestionService = null
-  activePersonalCompassStorage = null
-  activeRepositoryBindingService = null
-}
-
-let activeDocumentIngestionService: DocumentIngestionService | null = null
-
-export function getDocumentIngestionService(customDataRoot?: string): DocumentIngestionService {
-  if (activeDocumentIngestionService) {
-    return activeDocumentIngestionService
-  }
-  const dataRoot = customDataRoot || getActiveProfileDataRoot()
-  activeDocumentIngestionService = new DocumentIngestionService(dataRoot)
-  return activeDocumentIngestionService
-}
-
-export function resetDocumentIngestionService(service?: DocumentIngestionService | null): void {
-  activeDocumentIngestionService = service ?? null
-}
-
-let activeAssignmentBreakerEngine: AssignmentBreakerEngine | null = null
-
-export function getAssignmentBreakerEngine(
-  customDataRoot?: string,
-  llmClient?: AssignmentAnalysisLlmClient
-): AssignmentBreakerEngine {
-  if (activeAssignmentBreakerEngine && !llmClient) {
-    return activeAssignmentBreakerEngine
-  }
-  const ingestionSvc = getDocumentIngestionService(customDataRoot)
-  activeAssignmentBreakerEngine = new AssignmentBreakerEngine(ingestionSvc.getStorage(), llmClient)
-  return activeAssignmentBreakerEngine
-}
-
-export function resetAssignmentBreakerEngine(engine?: AssignmentBreakerEngine | null): void {
-  activeAssignmentBreakerEngine = engine ?? null
-}
-
-let activeSocraticTutorEngine: SocraticTutorEngine | null = null
-
-export function getSocraticTutorEngine(
-  customDataRoot?: string,
-  llmClient?: AssignmentAnalysisLlmClient
-): SocraticTutorEngine {
-  if (activeSocraticTutorEngine && !llmClient) {
-    return activeSocraticTutorEngine
-  }
-  const ingestionSvc = getDocumentIngestionService(customDataRoot)
-  activeSocraticTutorEngine = new SocraticTutorEngine(ingestionSvc.getStorage(), llmClient)
-  return activeSocraticTutorEngine
-}
-
-export function resetSocraticTutorEngine(engine?: SocraticTutorEngine | null): void {
-  activeSocraticTutorEngine = engine ?? null
-}
-
-const activeTutorQueries = new Map<string, AbortController>()
-
-export function clearActiveTutorQueries(): void {
-  for (const controller of activeTutorQueries.values()) {
-    try {
-      controller.abort()
-    } catch {}
-  }
-  activeTutorQueries.clear()
-}
-
-let activeLibraryService: LibraryService | null = null
-
-export function getLibraryService(customDataRoot?: string): LibraryService {
-  if (activeLibraryService) {
-    return activeLibraryService
-  }
-  const dataRoot = customDataRoot || getActiveProfileDataRoot()
-  const storage = new LibraryStorage(dataRoot)
-  activeLibraryService = new LibraryService(storage)
-  return activeLibraryService
-}
-
-export function resetLibraryService(service?: LibraryService | null): void {
-  activeLibraryService = service ?? null
-}
-
-let activeUnifiedSearchService: UnifiedSearchService | null = null
-
-export function getUnifiedSearchService(customDataRoot?: string): UnifiedSearchService {
-  if (activeUnifiedSearchService) {
-    return activeUnifiedSearchService
-  }
-  const libSvc = getLibraryService(customDataRoot)
-  activeUnifiedSearchService = new UnifiedSearchService(libSvc.getStorage().getDatabase())
-  return activeUnifiedSearchService
-}
-
-export function resetUnifiedSearchService(service?: UnifiedSearchService | null): void {
-  activeUnifiedSearchService = service ?? null
-}
-
-let activeRecentActivityService: RecentActivityService | null = null
-
-export function getRecentActivityService(customDataRoot?: string): RecentActivityService {
-  if (activeRecentActivityService) {
-    return activeRecentActivityService
-  }
-  const libSvc = getLibraryService(customDataRoot)
-  activeRecentActivityService = new RecentActivityService(libSvc.getStorage().getDatabase())
-  return activeRecentActivityService
-}
-
-export function resetRecentActivityService(service?: RecentActivityService | null): void {
-  activeRecentActivityService = service ?? null
-}
-
-let activeFlashcardService: FlashcardService | null = null
-
-export function getFlashcardService(customDataRoot?: string): FlashcardService {
-  if (activeFlashcardService) {
-    return activeFlashcardService
-  }
-  const libSvc = getLibraryService(customDataRoot)
-  activeFlashcardService = new FlashcardService(libSvc.getStorage().getDatabase())
-  return activeFlashcardService
-}
-
-let activeDiscoveryStorage: DiscoveryStorage | null = null
-let activeTopicDiscoveryService: TopicDiscoveryService | null = null
-let activeConnectionSuggestionService: ConnectionSuggestionService | null = null
-
-export function getDiscoveryStorage(customDataRoot?: string): DiscoveryStorage {
-  if (activeDiscoveryStorage) return activeDiscoveryStorage
-  const libSvc = getLibraryService(customDataRoot)
-  activeDiscoveryStorage = new DiscoveryStorage(libSvc.getStorage().getDatabase())
-  return activeDiscoveryStorage
-}
-
-export function resetDiscoveryStorage(storage?: DiscoveryStorage | null): void {
-  activeDiscoveryStorage = storage ?? null
-}
-
-export function getTopicDiscoveryService(customDataRoot?: string): TopicDiscoveryService {
-  if (activeTopicDiscoveryService) return activeTopicDiscoveryService
-  const storage = getDiscoveryStorage(customDataRoot)
-  const libSvc = getLibraryService(customDataRoot)
-  activeTopicDiscoveryService = new TopicDiscoveryService(libSvc.getStorage().getDatabase(), storage)
-  return activeTopicDiscoveryService
-}
-
-export function resetTopicDiscoveryService(service?: TopicDiscoveryService | null): void {
-  activeTopicDiscoveryService = service ?? null
-}
-
-export function getConnectionSuggestionService(customDataRoot?: string): ConnectionSuggestionService {
-  if (activeConnectionSuggestionService) return activeConnectionSuggestionService
-  const storage = getDiscoveryStorage(customDataRoot)
-  const topicSvc = getTopicDiscoveryService(customDataRoot)
-  const libSvc = getLibraryService(customDataRoot)
-  activeConnectionSuggestionService = new ConnectionSuggestionService(
-    libSvc.getStorage().getDatabase(),
-    storage,
-    topicSvc
-  )
-  return activeConnectionSuggestionService
-}
-
-export function resetConnectionSuggestionService(service?: ConnectionSuggestionService | null): void {
-  activeConnectionSuggestionService = service ?? null
+  resetAllAcademicProfileServices(() => {
+    activeRepositoryBindingService = null
+  })
 }
 
 export let continuityManager = new DesktopContinuityManager({
@@ -3534,207 +3384,21 @@ export function initMainIpc(
     return svc.getResumeContext()
   })
 
-  // ── FSRS Flashcards & Opt-In Local OCR ────────────────────────────────────
-  handle('gravitas:flashcards-list', async (event, filter: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) throw new Error(senderValidation.code)
-    return getFlashcardService().listFlashcards(filter && typeof filter === 'object' ? (filter as any) : undefined)
-  })
-
-  handle('gravitas:flashcards-due', async (event) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) throw new Error(senderValidation.code)
-    return getFlashcardService().listDueFlashcards()
-  })
-
-  handle('gravitas:flashcards-create', async (event, input: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) throw new Error(senderValidation.code)
-    if (!input || typeof input !== 'object') throw new Error('INVALID_ARGUMENT: Flashcard payload required')
-    return getFlashcardService().createFlashcard(input as any)
-  })
-
-  handle('gravitas:flashcards-review', async (event, payload: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) throw new Error(senderValidation.code)
-    const p = payload as { id?: string; rating?: 'again' | 'hard' | 'good' | 'easy' } | undefined
-    if (!p?.id || !p?.rating) throw new Error('INVALID_ARGUMENT: id and rating are required')
-    return getFlashcardService().reviewFlashcard(p.id, p.rating)
-  })
-
-  handle('gravitas:flashcards-delete', async (event, id: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) throw new Error(senderValidation.code)
-    if (typeof id !== 'string' || !id) throw new Error('INVALID_ARGUMENT: id is required')
-    return getFlashcardService().deleteFlashcard(id)
-  })
-
-  handle('gravitas:document-ocr-reindex', async (event, payload: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) throw new Error(senderValidation.code)
-    const docId = (payload as { documentId?: string } | undefined)?.documentId
-    if (!docId) throw new Error('INVALID_ARGUMENT: documentId is required')
-    const ingestionSvc = getDocumentIngestionService()
-    const doc = ingestionSvc.getStorage().getDocument(docId)
-    if (!doc) return { success: false, extractedChars: 0, status: 'NOT_FOUND', errorMessage: 'Document not found' }
-    const ocrResult = await extractPdfWithOcr(doc.filePath)
-    if (ocrResult.status !== 'EXTRACTED' || ocrResult.totalChars === 0) {
-      return {
-        success: false,
-        extractedChars: 0,
-        status: ocrResult.status,
-        errorMessage: ocrResult.errorMessage || 'OCR found no extractable text.',
-      }
-    }
-    const db = ingestionSvc.getStorage().getDatabase()
-    db.prepare(`DELETE FROM document_chunks WHERE document_id = ?`).run(doc.id)
-    const insertChunk = db.prepare(
-      `INSERT INTO document_chunks (id, document_id, course_id, page_number, chunk_index, content, char_count)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    ocrResult.pages.forEach((p, idx) => {
-      if (p.text.trim()) {
-        insertChunk.run(`${doc.id}_ocr_${idx}`, doc.id, doc.courseId, p.pageNumber, idx, p.text, p.text.length)
-      }
-    })
-    db.prepare(`UPDATE course_documents SET extraction_status = 'EXTRACTED' WHERE id = ?`).run(doc.id)
-    return { success: true, extractedChars: ocrResult.totalChars, status: 'EXTRACTED' }
-  })
-
-  // ── Knowledge Discovery & Explainable Suggestions (Loop 008) ────────────────
-  handle('gravitas:discovery-discover-topics', async (event, options: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    const svc = resolveTopicDiscovery()
-    return svc.discoverAllTopics(options as any)
-  })
-
-  handle('gravitas:discovery-list-topics', async (event, category: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    const storage = resolveDiscoveryStorage()
-    return storage.listTopics(typeof category === 'string' ? { category: category as any } : undefined)
-  })
-
-  handle('gravitas:discovery-generate-suggestions', async (event, options: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    const svc = resolveSuggestions()
-    return svc.generateSuggestions(options as any)
-  })
-
-  handle('gravitas:discovery-list-suggestions', async (event, filter: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    const storage = resolveDiscoveryStorage()
-    return storage.listSuggestions(filter as any)
-  })
-
-  handle('gravitas:discovery-accept-suggestion', async (event, payload: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    if (!payload || typeof payload !== 'object' || typeof (payload as any).id !== 'string') {
-      throw new Error('INVALID_ARGUMENT: payload.id must be a string')
-    }
-    const storage = resolveDiscoveryStorage()
-    return storage.acceptSuggestion((payload as any).id, (payload as any).customRelationship)
-  })
-
-  handle('gravitas:discovery-dismiss-suggestion', async (event, id: unknown) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    if (typeof id !== 'string' || !id.trim()) {
-      throw new Error('INVALID_ARGUMENT: id must be a string')
-    }
-    const storage = resolveDiscoveryStorage()
-    return storage.dismissSuggestion(id.trim())
-  })
-
-  handle('gravitas:discovery-cross-course', async (event) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    const storage = resolveDiscoveryStorage()
-    return storage.getCrossCourseConcepts()
-  })
-
-  // Data Sovereignty & Backup (Work Loop 012)
-  handle('gravitas:backup-database', async (event, targetDirectory?: string) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    const dataRoot = getActiveProfileDataRoot()
-    const vault = new IdeasVaultStore(dataRoot)
-    try {
-      return vault.backupDatabase(targetDirectory)
-    } finally {
-      vault.close()
-    }
-  })
-
-  handle('gravitas:restore-database', async (event, payload?: { backupPath: string; options?: { verifyManifest?: boolean; manifestPath?: string } }) => {
-    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
-    if (senderValidation.valid === false) {
-      throw new Error(senderValidation.code)
-    }
-    if (!payload?.backupPath) {
-      throw new Error('backupPath is required')
-    }
-    const dataRoot = getActiveProfileDataRoot()
-    return IdeasVaultStore.restoreDatabase(payload.backupPath, dataRoot, payload.options)
-  })
-
-  // Local Profiles & Personal Compass (Product Evolution 016)
-  handle('gravitas:profiles-list', async () => {
-    return new LocalProfileRegistry(getBaseDataRoot()).listProfiles()
-  })
-
-  handle('gravitas:profiles-active', async () => {
-    return new LocalProfileRegistry(getBaseDataRoot()).getActiveProfile()
-  })
-
-  handle('gravitas:profiles-create', async (_event, input: { displayName: string; avatarColor?: string }) => {
-    return new LocalProfileRegistry(getBaseDataRoot()).createProfile(input)
-  })
-
-  handle('gravitas:profiles-switch', async (_event, profileId: string) => {
-    const switched = new LocalProfileRegistry(getBaseDataRoot()).switchProfile(profileId)
-    resetAllProfileBoundServices()
-    sup.setDataRoot(switched.dataRoot)
-    try {
-      await sup.start()
-    } catch {}
-    return switched
-  })
-
-  handle('gravitas:compass-get', async () => {
-    return getPersonalCompassStorage().getProfile()
-  })
-
-  handle('gravitas:compass-save', async (_event, input: SavePersonalCompassInput) => {
-    return getPersonalCompassStorage().saveProfile(input)
-  })
-
-  handle('gravitas:compass-reset', async (_event, section: CompassResetSection) => {
-    return getPersonalCompassStorage().resetSection(section)
-  })
-
-  handle('gravitas:compass-export', async () => {
-    return getPersonalCompassStorage().exportProfileJson()
+  registerStudyDataIpcHandlers({
+    handle,
+    validateSender: validateOllamaStreamSender,
+    winGetter,
+    companionWinGetter,
+    resolveDiscoveryStorage,
+    resolveTopicDiscovery,
+    resolveSuggestions,
+    resetAllProfileBoundServices,
+    onProfileSwitched: async (newDataRoot: string) => {
+      sup.setDataRoot(newDataRoot)
+      try {
+        await sup.start()
+      } catch {}
+    },
   })
 }
 

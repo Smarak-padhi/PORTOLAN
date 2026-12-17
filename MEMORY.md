@@ -1,17 +1,20 @@
 # MEMORY.md — Persistent Project Knowledge
 
 ## Vision & Identity
-- **Product:** Portolan — Personal Academic & Knowledge Environment.
-- **Evolved from:** Gravitas multi-agent platform (`@gravitas/core`, `@gravitas/gateways`). Backward-compatible IPC/data-root aliases (`portolan:*` / `gravitas:*`) are preserved while user-facing surfaces are 100% Portolan.
-- **Approved Product Direction:** Direction 3 — Balanced Local-First Academic Cockpit (Electron 44 + React 19 + `node:sqlite` + Local Ollama + FSRS + opt-in OCR + opt-in `sqlite-vec` hybrid search).
+- **Product:** Portolan — Personal Engineering Companion ("Engineering OS") from university to professional life.
+- **Approved Architecture Direction:** Strategy B — Selective Refactoring into modular `@portolan/domain` + slim Electron 44 shell, with a controlled Tauri 2 feasibility benchmark planned after Phase 2.
+- **Hackathon Radar:** Kept as an independent application (`c:\Users\smara\Desktop\PROJECTS\HACKATHON RADAR`); integrated later via `@portolan/domain`'s `RadarFeedEnvelope` contract.
 
-## Key Decisions
-1. Keep Electron 44 + React 19 + `node:sqlite` (defer Tauri 2, Android, and PostgreSQL/PowerSync sync until desktop core is complete).
-2. Keep live cloud egress (`NvidiaNimAdapter`) disabled by default.
-3. Pruned dead legacy Gravitas code (`renderer/world/*`, `d3.test.ts`, `d4.test.ts`, `packages/prompts`, unreachable `SANCTUARY`/`GRAV_PROTOTYPE`/`SUBJECTS`/`STUDIO` UI routes, and 4 orphaned components).
-4. Fixed `@gravitas/gateways` broken imports by replacing `@gravitas/verifier`/`@gravitas/git` with `@gravitas/core`'s `K5_AUTHORITY_BRAND` + `WeakSet` provenance in `history.ts`.
-5. Replaced mocked `DEFAULT_FLASHCARDS` with SQLite-backed `ts-fsrs` (`FlashcardService`).
-
-## Current State
-- `npm run typecheck` and `npm run build` pass across all workspaces (`@gravitas/core`, `@gravitas/gateways`, `@portolan/desktop`).
-- `npm install` + `package-lock.json` restored (previous broken `node_modules` junction removed).
+## Key Decisions (Phase 0 & Phase 1)
+1. **Recovery & Archive Tags:** `checkpoint/pre-phase1-b4e042b` (pre-Phase 1), `checkpoint/recovered-baseline`, and `archive/gravitas-kernel-and-continuity`.
+2. **Phase 1A Stabilization:**
+   - Fixed Windows drive-letter case sensitivity in `apps/desktop/src/main/ipcAuth.ts` without weakening frame/origin/traversal checks.
+   - Capped `vitest.config.ts` `maxWorkers: 4` to eliminate 122-worker disk/CPU contention.
+   - Removed silent sample-data fallbacks in `knowledgeGraphResolver.ts` and `AdaStudyFolio.tsx` (demo mode opt-in only via `portolan_demo_mode=1`).
+   - Fixed horizontal pill overflow in `LearningSessionWorkspace.tsx`.
+   - Fixed scanned-PDF OCR in `ocrService.ts` via zero-dependency `encodeRawPixelsToBmp` + `tesseract.js`.
+3. **Phase 1B Decoupling:**
+   - Created portable `@portolan/domain` (`packages/domain`) with AI contracts, Shared Companion & Learning Evidence model, Radar contract, and RRF search ranking.
+   - Extracted `academicServices.ts` (fixing `activeFlashcardService` profile-switch leak) and `ipc/studyDataIpc.ts` from `main/index.ts`.
+4. **Phase 1C Empirical Baseline:**
+   - Electron idle working set measured at `567.76 MB` (`6` processes), interactive startup `1,999 ms`, compiled dist `15.90 MB`.

@@ -1,0 +1,228 @@
+/**
+ * Portolan — Profile-Bound Academic Service Container
+ *
+ * Manages lazy-initialized, profile-scoped academic services backed by local SQLite.
+ * Extracted from main/index.ts to keep dependency composition separate from Electron lifecycle.
+ */
+
+import { resolvePortolanDataRoot, LocalProfileRegistry } from '@gravitas/core'
+import { PersonalCompassStorage } from '../compass/personalCompassStorage.js'
+import { DocumentIngestionService } from '../ingestion/index.js'
+import { AssignmentBreakerEngine, type AssignmentAnalysisLlmClient } from '../analyzer/index.js'
+import { SocraticTutorEngine } from '../tutor/index.js'
+import { LibraryService, LibraryStorage } from '../library/index.js'
+import { UnifiedSearchService } from '../search/index.js'
+import { RecentActivityService } from '../activity/index.js'
+import { FlashcardService } from '../flashcards/flashcardService.js'
+import {
+  DiscoveryStorage,
+  TopicDiscoveryService,
+  ConnectionSuggestionService,
+} from '../discovery/index.js'
+
+export function getBaseDataRoot(): string {
+  return (
+    process.env['PORTOLAN_DATA_ROOT'] ||
+    process.env['GRAVITAS_DATA_ROOT'] ||
+    resolvePortolanDataRoot().dataRoot
+  )
+}
+
+export function getActiveProfileDataRoot(): string {
+  const baseRoot = getBaseDataRoot()
+  try {
+    return new LocalProfileRegistry(baseRoot).getActiveProfile().dataRoot
+  } catch {
+    return baseRoot
+  }
+}
+
+let activePersonalCompassStorage: PersonalCompassStorage | null = null
+let activeDocumentIngestionService: DocumentIngestionService | null = null
+let activeAssignmentBreakerEngine: AssignmentBreakerEngine | null = null
+let activeSocraticTutorEngine: SocraticTutorEngine | null = null
+let activeLibraryService: LibraryService | null = null
+let activeUnifiedSearchService: UnifiedSearchService | null = null
+let activeRecentActivityService: RecentActivityService | null = null
+let activeFlashcardService: FlashcardService | null = null
+let activeDiscoveryStorage: DiscoveryStorage | null = null
+let activeTopicDiscoveryService: TopicDiscoveryService | null = null
+let activeConnectionSuggestionService: ConnectionSuggestionService | null = null
+
+export const activeTutorQueries = new Map<string, AbortController>()
+
+export function clearActiveTutorQueries(): void {
+  for (const controller of activeTutorQueries.values()) {
+    try {
+      controller.abort()
+    } catch {}
+  }
+  activeTutorQueries.clear()
+}
+
+export function resetAllAcademicProfileServices(onResetExtra?: () => void): void {
+  try {
+    activeDocumentIngestionService?.getStorage().close()
+  } catch {}
+  try {
+    activeLibraryService?.getStorage().close()
+  } catch {}
+  activeDocumentIngestionService = null
+  activeAssignmentBreakerEngine = null
+  activeSocraticTutorEngine = null
+  activeLibraryService = null
+  activeUnifiedSearchService = null
+  activeRecentActivityService = null
+  activeFlashcardService = null
+  activeDiscoveryStorage = null
+  activeTopicDiscoveryService = null
+  activeConnectionSuggestionService = null
+  activePersonalCompassStorage = null
+  onResetExtra?.()
+}
+
+export function getPersonalCompassStorage(customDataRoot?: string): PersonalCompassStorage {
+  if (activePersonalCompassStorage && !customDataRoot) {
+    return activePersonalCompassStorage
+  }
+  const ingestionSvc = getDocumentIngestionService(customDataRoot)
+  const storage = new PersonalCompassStorage(ingestionSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activePersonalCompassStorage = storage
+  }
+  return storage
+}
+
+export function getDocumentIngestionService(customDataRoot?: string): DocumentIngestionService {
+  if (activeDocumentIngestionService) {
+    return activeDocumentIngestionService
+  }
+  const dataRoot = customDataRoot || getActiveProfileDataRoot()
+  activeDocumentIngestionService = new DocumentIngestionService(dataRoot)
+  return activeDocumentIngestionService
+}
+
+export function resetDocumentIngestionService(service?: DocumentIngestionService | null): void {
+  activeDocumentIngestionService = service ?? null
+}
+
+export function getAssignmentBreakerEngine(
+  customDataRoot?: string,
+  llmClient?: AssignmentAnalysisLlmClient
+): AssignmentBreakerEngine {
+  if (activeAssignmentBreakerEngine && !llmClient) {
+    return activeAssignmentBreakerEngine
+  }
+  const ingestionSvc = getDocumentIngestionService(customDataRoot)
+  activeAssignmentBreakerEngine = new AssignmentBreakerEngine(ingestionSvc.getStorage(), llmClient)
+  return activeAssignmentBreakerEngine
+}
+
+export function resetAssignmentBreakerEngine(engine?: AssignmentBreakerEngine | null): void {
+  activeAssignmentBreakerEngine = engine ?? null
+}
+
+export function getSocraticTutorEngine(
+  customDataRoot?: string,
+  llmClient?: AssignmentAnalysisLlmClient
+): SocraticTutorEngine {
+  if (activeSocraticTutorEngine && !llmClient) {
+    return activeSocraticTutorEngine
+  }
+  const ingestionSvc = getDocumentIngestionService(customDataRoot)
+  activeSocraticTutorEngine = new SocraticTutorEngine(ingestionSvc.getStorage(), llmClient)
+  return activeSocraticTutorEngine
+}
+
+export function resetSocraticTutorEngine(engine?: SocraticTutorEngine | null): void {
+  activeSocraticTutorEngine = engine ?? null
+}
+
+export function getLibraryService(customDataRoot?: string): LibraryService {
+  if (activeLibraryService) {
+    return activeLibraryService
+  }
+  const dataRoot = customDataRoot || getActiveProfileDataRoot()
+  const storage = new LibraryStorage(dataRoot)
+  activeLibraryService = new LibraryService(storage)
+  return activeLibraryService
+}
+
+export function resetLibraryService(service?: LibraryService | null): void {
+  activeLibraryService = service ?? null
+}
+
+export function getUnifiedSearchService(customDataRoot?: string): UnifiedSearchService {
+  if (activeUnifiedSearchService) {
+    return activeUnifiedSearchService
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  activeUnifiedSearchService = new UnifiedSearchService(libSvc.getStorage().getDatabase())
+  return activeUnifiedSearchService
+}
+
+export function resetUnifiedSearchService(service?: UnifiedSearchService | null): void {
+  activeUnifiedSearchService = service ?? null
+}
+
+export function getRecentActivityService(customDataRoot?: string): RecentActivityService {
+  if (activeRecentActivityService) {
+    return activeRecentActivityService
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  activeRecentActivityService = new RecentActivityService(libSvc.getStorage().getDatabase())
+  return activeRecentActivityService
+}
+
+export function resetRecentActivityService(service?: RecentActivityService | null): void {
+  activeRecentActivityService = service ?? null
+}
+
+export function getFlashcardService(customDataRoot?: string): FlashcardService {
+  if (activeFlashcardService) {
+    return activeFlashcardService
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  activeFlashcardService = new FlashcardService(libSvc.getStorage().getDatabase())
+  return activeFlashcardService
+}
+
+export function getDiscoveryStorage(customDataRoot?: string): DiscoveryStorage {
+  if (activeDiscoveryStorage) return activeDiscoveryStorage
+  const libSvc = getLibraryService(customDataRoot)
+  activeDiscoveryStorage = new DiscoveryStorage(libSvc.getStorage().getDatabase())
+  return activeDiscoveryStorage
+}
+
+export function resetDiscoveryStorage(storage?: DiscoveryStorage | null): void {
+  activeDiscoveryStorage = storage ?? null
+}
+
+export function getTopicDiscoveryService(customDataRoot?: string): TopicDiscoveryService {
+  if (activeTopicDiscoveryService) return activeTopicDiscoveryService
+  const storage = getDiscoveryStorage(customDataRoot)
+  const libSvc = getLibraryService(customDataRoot)
+  activeTopicDiscoveryService = new TopicDiscoveryService(libSvc.getStorage().getDatabase(), storage)
+  return activeTopicDiscoveryService
+}
+
+export function resetTopicDiscoveryService(service?: TopicDiscoveryService | null): void {
+  activeTopicDiscoveryService = service ?? null
+}
+
+export function getConnectionSuggestionService(customDataRoot?: string): ConnectionSuggestionService {
+  if (activeConnectionSuggestionService) return activeConnectionSuggestionService
+  const storage = getDiscoveryStorage(customDataRoot)
+  const topicSvc = getTopicDiscoveryService(customDataRoot)
+  const libSvc = getLibraryService(customDataRoot)
+  activeConnectionSuggestionService = new ConnectionSuggestionService(
+    libSvc.getStorage().getDatabase(),
+    storage,
+    topicSvc
+  )
+  return activeConnectionSuggestionService
+}
+
+export function resetConnectionSuggestionService(service?: ConnectionSuggestionService | null): void {
+  activeConnectionSuggestionService = service ?? null
+}

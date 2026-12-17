@@ -272,10 +272,12 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
  * If running outside Electron or if databases are unpopulated, returns the baseline graph.
  */
 export async function resolveCartographicGraph(
-  bridge: PortolanDesktopBridge | null
+  bridge: PortolanDesktopBridge | null,
+  options?: { demoMode?: boolean }
 ): Promise<CartographicGraph> {
+  const demo = options?.demoMode ?? isDemoModeEnabled()
   if (!bridge) {
-    return isDemoModeEnabled() ? DEFAULT_CARTOGRAPHIC_GRAPH : EMPTY_CARTOGRAPHIC_GRAPH
+    return demo ? DEFAULT_CARTOGRAPHIC_GRAPH : EMPTY_CARTOGRAPHIC_GRAPH
   }
 
   const places: Place[] = []
@@ -322,7 +324,7 @@ export async function resolveCartographicGraph(
       workspaceNodes.length +
       courseDocuments.length
     if (totalRecords === 0) {
-      return isDemoModeEnabled() ? DEFAULT_CARTOGRAPHIC_GRAPH : EMPTY_CARTOGRAPHIC_GRAPH
+      return demo ? DEFAULT_CARTOGRAPHIC_GRAPH : EMPTY_CARTOGRAPHIC_GRAPH
     }
 
     // Layout configuration coordinates

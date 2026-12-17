@@ -8,6 +8,7 @@ export default defineConfig({
       '@gravitas/core/dependencies': path.resolve(import.meta.dirname, 'packages/core/src/dependencies.ts'),
       '@gravitas/core': path.resolve(import.meta.dirname, 'packages/core/src/index.ts'),
       '@gravitas/gateways': path.resolve(import.meta.dirname, 'packages/gateways/src/index.ts'),
+      '@portolan/domain': path.resolve(import.meta.dirname, 'packages/domain/src/index.ts'),
     },
   },
   test: {

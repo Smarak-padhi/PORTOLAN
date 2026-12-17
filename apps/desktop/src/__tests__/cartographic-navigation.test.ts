@@ -19,8 +19,13 @@ import type { CartographicGraph, Place, Connection } from '../renderer/component
 
 describe('Portolan Cartographic Knowledge Navigation (PORTOLAN-ROADMAP-002)', () => {
   describe('1. Knowledge Graph Resolution & Persistence Projection', () => {
-    it('returns the baseline default chart when bridge is null (offline/sandbox)', async () => {
-      const graph = await resolveCartographicGraph(null)
+    it('returns an honest empty graph when bridge is null and demo mode is off, and baseline chart when demoMode is enabled', async () => {
+      const emptyGraph = await resolveCartographicGraph(null)
+      expect(emptyGraph).toBeDefined()
+      expect(emptyGraph.places).toEqual([])
+      expect(emptyGraph.connections).toEqual([])
+
+      const graph = await resolveCartographicGraph(null, { demoMode: true })
       expect(graph).toBeDefined()
       expect(graph.places.length).toBeGreaterThan(0)
       expect(graph.connections.length).toBeGreaterThan(0)
@@ -225,7 +230,7 @@ describe('Portolan Cartographic Knowledge Navigation (PORTOLAN-ROADMAP-002)', ()
     it('operates 100% offline with zero external network or AI requirements', async () => {
       // Verifies resolveCartographicGraph finishes synchronously or near-instantly with zero network calls
       const start = Date.now()
-      const graph = await resolveCartographicGraph(null)
+      const graph = await resolveCartographicGraph(null, { demoMode: true })
       const duration = Date.now() - start
       expect(duration).toBeLessThan(50)
       expect(graph.places.length).toBeGreaterThan(0)

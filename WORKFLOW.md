@@ -1,10 +1,10 @@
 # WORKFLOW.md — Development & Verification Workflow
 
-1. **Before Editing:** Read `AGENTS.md`, `MEMORY.md`, and the target module's existing tests.
-2. **Implementation:** Make minimal, cohesive edits; preserve existing comments/docstrings and security invariants.
+1. **Before Editing:** Read `AGENTS.md`, `MEMORY.md`, `ROADMAP.md`, and the target module's existing tests.
+2. **Domain Purity:** Keep `packages/domain` free of Electron, `node:sqlite`, `node:fs`, `node:os`, and AI provider SDK imports.
 3. **Verification:**
    - Run `npm run typecheck`
    - Run `npm run build`
    - Run targeted `npx vitest run <path>` during iteration, then full `npm test` before completion.
-4. **Real-World Smoke Check:** Launch `@portolan/desktop` (`apps/desktop`) against an isolated `--user-data-dir` to verify Electron startup, IPC bridge, and UI rendering.
-5. **Documentation:** Keep `MEMORY.md` and `ROADMAP.md` synchronized with actual code state.
+4. **Live Smoke Check:** Launch `@portolan/desktop` (`apps/desktop/dist/main/index.js`) against an isolated `PORTOLAN_DATA_ROOT` and `--user-data-dir` to verify Electron startup, IPC auth, and UI rendering.
+5. **Documentation:** Keep `MEMORY.md`, `ROADMAP.md`, and `docs/research/` synchronized with actual verified state.

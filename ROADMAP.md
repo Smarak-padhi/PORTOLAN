@@ -1,6 +1,9 @@
 # ROADMAP.md — Portolan Execution Roadmap
 
-- [x] **Milestone 1 — Workspace Recovery & Bloat Pruning:** Restore `node_modules` & `package-lock.json`, remove stray root `.db`, fix `@gravitas/gateways` imports, prune dead 3D world & unreachable legacy UI surfaces.
-- [x] **Milestone 2 — Core Trust & UX Fixes:** Fix `AdaStudyFolio` Markdown export/import, 105s Ollama cold-start timeout + warming UI, retrieved-context citation fallback, KaTeX/Markdown rendering in `LearningSessionWorkspace`, and Knowledge Map viewport auto-fitting.
-- [x] **Milestone 3 — Complete Study Loop:** Implement SQLite-backed `ts-fsrs` flashcards (`FlashcardService`), opt-in local PDF OCR (`ocrService` via `tesseract.js`), and opt-in `sqlite-vec` hybrid search (`VectorSearchService`).
-- [x] **Milestone 4 — Onboarding, Docs & Verification:** Skippable 3-step onboarding modal, persistent `AGENTS.md`/`MEMORY.md`/`WORKFLOW.md`, full test suite & live Electron verification.
+- [x] **Phase 0 — Recovery & Baseline:** Tagged `checkpoint/pre-phase1-b4e042b` and `checkpoint/recovered-baseline`; separated obsolete Gravitas deletions from functional additions; backed up `HACKATHON RADAR`.
+- [x] **Phase 1A — Stabilization:** Fixed Windows IPC drive-letter auth (`ipcAuth.ts`), Vitest `maxWorkers: 4` contention, honest empty states (Knowledge Map & `AdaStudyFolio`), `LearningSessionWorkspace` pill wrap, and scanned-PDF BMP OCR (`ocrService.ts`).
+- [x] **Phase 1B — Architectural Decoupling:** Created zero-dependency `@portolan/domain` (`AiProviderAdapter`, Companion/Evidence model, Radar contract, RRF ranking); extracted `academicServices.ts` & `ipc/studyDataIpc.ts` from `main/index.ts`; archived Gravitas kernel/continuity (`archive/gravitas-kernel-and-continuity`).
+- [x] **Phase 1C — Performance & Search Evaluation:** Measured cold/warm interactive startup (`1,999 ms` / `2,107 ms`), process-tree memory (`567.76 MB` idle, `603.48 MB` active), and FTS5 vs Vector vs Hybrid RRF retrieval.
+- [ ] **Phase 2 — Pedagogical Core, Portolan DSA & Controlled Tauri Prototype:** Implement Mode 0/1/3 AI adapters, CodeAid/PRIMM/Fading tutor modes, Pyodide + `web-tree-sitter` DSA lab, and benchmark a Tauri 2 prototype.
+- [ ] **Phase 3 — Portolan Build & Prep:** Repo scanner, 10-step ADR mentor, `.tours/` walkthroughs, AI-code accountability, and Project Defense interviews.
+- [ ] **Phase 4 — Portolan Radar & Career:** Connect `HACKATHON RADAR` via `RadarFeedEnvelope`, add `ats-job-board-apis`, and build Provenance Resume Vault.

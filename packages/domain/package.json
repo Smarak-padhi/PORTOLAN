@@ -1,0 +1,22 @@
+{
+  "name": "@portolan/domain",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Portable, zero-dependency Portolan domain models, AI contracts, Companion evidence model, and Radar contracts",
+  "main": "dist/index.js",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
