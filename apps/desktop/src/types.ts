@@ -1707,6 +1707,13 @@ export interface PortolanDesktopBridge {
     reason: string
   }): Promise<import('@portolan/domain').EvidenceOverrideRecord>
   revertEvidenceOverride?(overrideId: string): Promise<boolean>
+
+  // Daily Compass (Phase 2 Slice 3)
+  getDailyCompass?(): Promise<import('@portolan/domain').DailyCompassSummary>
+  setDailyCompassDisposition?(
+    itemId: string,
+    disposition: import('@portolan/domain').CompassDisposition
+  ): Promise<Record<string, import('@portolan/domain').CompassDisposition>>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

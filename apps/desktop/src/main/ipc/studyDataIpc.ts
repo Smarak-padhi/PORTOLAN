@@ -1,6 +1,7 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
 import { LocalProfileRegistry } from '@gravitas/core'
+import { buildDailyCompass, type CompassDisposition } from '@portolan/domain'
 import { extractPdfWithOcr } from '../../ingestion/ocrService.js'
 import { IdeasVaultStore } from '../../assistant/ideasVault.js'
 import type { SavePersonalCompassInput, CompassResetSection } from '../../compass/personalCompassStorage.js'
@@ -11,6 +12,7 @@ import {
   getEvidenceStorage,
   getFlashcardService,
   getPersonalCompassStorage,
+  getSocraticTutorEngine,
 } from '../academicServices.js'
 import type { DiscoveryStorage, TopicDiscoveryService, ConnectionSuggestionService } from '../../discovery/index.js'
 
@@ -324,5 +326,73 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     }
     await getEvidenceStorage().revertOverride(overrideId.trim())
     return true
+  })
+
+  // ── Daily Compass Aggregation (Phase 2 Slice 3) ───────────────────────────
+  handle('gravitas:daily-compass-get', async (event) => {
+    assertSender(event)
+    const compass = getPersonalCompassStorage().getProfile()
+    const dueCards = getFlashcardService().listDueFlashcards()
+    const dueSubjects = Array.from(new Set(dueCards.map((c) => c.subject || 'General')))
+    const evidenceSummaries = await getEvidenceStorage().listSkillEvidenceSummaries()
+
+    let recentSessions: { id: string; title: string; updatedAt: string }[] = []
+    try {
+      const sessions = getSocraticTutorEngine().listSessions()
+      recentSessions = sessions.slice(0, 3).map((s: any) => ({
+        id: String(s.id),
+        title: String(s.title || 'Learning Session'),
+        updatedAt: String(s.updatedAt || s.createdAt || new Date().toISOString()),
+      }))
+    } catch {}
+
+    let upcomingAssignments: { id: string; title: string; courseId?: string }[] = []
+    try {
+      const docs = getDocumentIngestionService().listDocuments()
+      upcomingAssignments = docs
+        .filter((d: any) => d.documentType === 'ASSIGNMENT' || /assign|hw|problem/i.test(String(d.title)))
+        .slice(0, 3)
+        .map((d: any) => ({
+          id: String(d.id),
+          title: String(d.title),
+          courseId: d.courseId ? String(d.courseId) : undefined,
+        }))
+    } catch {}
+
+    const userPriorities = [
+      ...compass.goals.map((g) => g.title),
+      ...compass.learningInterests.slice(0, 2),
+    ].filter(Boolean)
+
+    return buildDailyCompass({
+      dueFlashcardsCount: dueCards.length,
+      dueSubjects,
+      evidenceSummaries,
+      recentSessions,
+      upcomingAssignments,
+      userPriorities,
+      dispositions: compass.compassDispositions || {},
+    })
+  })
+
+  handle('gravitas:daily-compass-disposition', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { itemId?: unknown; disposition?: unknown } | undefined
+    if (
+      !p ||
+      typeof p.itemId !== 'string' ||
+      !p.itemId.trim() ||
+      !['PENDING', 'DISMISSED', 'POSTPONED', 'PRIORITIZED'].includes(String(p.disposition))
+    ) {
+      throw new Error('INVALID_ARGUMENT: itemId and valid disposition are required')
+    }
+    const storage = getPersonalCompassStorage()
+    const current = storage.getProfile()
+    const updatedDispositions = {
+      ...(current.compassDispositions || {}),
+      [p.itemId.trim()]: String(p.disposition) as CompassDisposition,
+    }
+    storage.saveProfile({ compassDispositions: updatedDispositions })
+    return updatedDispositions
   })
 }

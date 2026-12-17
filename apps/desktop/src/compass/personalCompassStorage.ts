@@ -48,8 +48,13 @@ export interface PersonalCompassProfile {
   readonly university: string | null
   readonly degree: string | null
   readonly branch: string | null
+  readonly engineeringDomain: string | null
   readonly year: string | null
   readonly semester: string | null
+  readonly programmingLanguages: readonly string[]
+  readonly activeProjects: readonly string[]
+  readonly weeklyAvailableHours: number | null
+  readonly compassDispositions: Record<string, 'PENDING' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED'>
   readonly academicInterests: readonly string[]
   readonly existingKnowledge: readonly string[]
   readonly learningInterests: readonly string[]
@@ -112,8 +117,13 @@ export function getDefaultPersonalCompass(): PersonalCompassProfile {
     university: null,
     degree: null,
     branch: null,
+    engineeringDomain: null,
     year: null,
     semester: null,
+    programmingLanguages: [],
+    activeProjects: [],
+    weeklyAvailableHours: null,
+    compassDispositions: {},
     academicInterests: [],
     existingKnowledge: [],
     learningInterests: [],
@@ -134,6 +144,24 @@ export class PersonalCompassStorage {
   public constructor(db: DatabaseSync) {
     this.db = db
     this.db.exec(PERSONAL_COMPASS_SCHEMA_DDL)
+    this.migratePassportColumns()
+  }
+
+  private migratePassportColumns(): void {
+    const cols = this.db.prepare(`PRAGMA table_info(personal_compass);`).all() as Array<{ name?: string }>
+    const existing = new Set(cols.map((c) => String(c.name)))
+    const additions: Array<[string, string]> = [
+      ['engineering_domain', 'TEXT'],
+      ['programming_languages_json', "TEXT NOT NULL DEFAULT '[]'"],
+      ['active_projects_json', "TEXT NOT NULL DEFAULT '[]'"],
+      ['weekly_available_hours', 'INTEGER'],
+      ['compass_dispositions_json', "TEXT NOT NULL DEFAULT '{}'"],
+    ]
+    for (const [col, def] of additions) {
+      if (!existing.has(col)) {
+        this.db.exec(`ALTER TABLE personal_compass ADD COLUMN ${col} ${def};`)
+      }
+    }
   }
 
   public getProfile(): PersonalCompassProfile {
@@ -151,8 +179,23 @@ export class PersonalCompassStorage {
       university: row.university ? String(row.university) : null,
       degree: row.degree ? String(row.degree) : null,
       branch: row.branch ? String(row.branch) : null,
+      engineeringDomain: row.engineering_domain ? String(row.engineering_domain) : null,
       year: row.year ? String(row.year) : null,
       semester: row.semester ? String(row.semester) : null,
+      programmingLanguages: parseJsonArray<string>(row.programming_languages_json),
+      activeProjects: parseJsonArray<string>(row.active_projects_json),
+      weeklyAvailableHours:
+        row.weekly_available_hours !== null && row.weekly_available_hours !== undefined
+          ? Number(row.weekly_available_hours)
+          : null,
+      compassDispositions: (() => {
+        try {
+          const parsed = JSON.parse(String(row.compass_dispositions_json || '{}'))
+          return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+        } catch {
+          return {}
+        }
+      })(),
       academicInterests: parseJsonArray<string>(row.academic_interests_json),
       existingKnowledge: parseJsonArray<string>(row.existing_knowledge_json),
       learningInterests: parseJsonArray<string>(row.learning_interests_json),
@@ -177,8 +220,26 @@ export class PersonalCompassStorage {
       university: input.university !== undefined ? (input.university?.trim() || null) : current.university,
       degree: input.degree !== undefined ? (input.degree?.trim() || null) : current.degree,
       branch: input.branch !== undefined ? (input.branch?.trim() || null) : current.branch,
+      engineeringDomain:
+        input.engineeringDomain !== undefined
+          ? (input.engineeringDomain?.trim() || null)
+          : current.engineeringDomain,
       year: input.year !== undefined ? (input.year?.trim() || null) : current.year,
       semester: input.semester !== undefined ? (input.semester?.trim() || null) : current.semester,
+      programmingLanguages:
+        input.programmingLanguages !== undefined
+          ? [...input.programmingLanguages]
+          : current.programmingLanguages,
+      activeProjects:
+        input.activeProjects !== undefined ? [...input.activeProjects] : current.activeProjects,
+      weeklyAvailableHours:
+        input.weeklyAvailableHours !== undefined
+          ? input.weeklyAvailableHours
+          : current.weeklyAvailableHours,
+      compassDispositions:
+        input.compassDispositions !== undefined
+          ? { ...input.compassDispositions }
+          : current.compassDispositions,
       academicInterests: input.academicInterests !== undefined ? [...input.academicInterests] : current.academicInterests,
       existingKnowledge: input.existingKnowledge !== undefined ? [...input.existingKnowledge] : current.existingKnowledge,
       learningInterests: input.learningInterests !== undefined ? [...input.learningInterests] : current.learningInterests,
@@ -196,19 +257,25 @@ export class PersonalCompassStorage {
 
     this.db.prepare(`
       INSERT INTO personal_compass (
-        id, institution, university, degree, branch, year, semester,
+        id, institution, university, degree, branch, engineering_domain, year, semester,
+        programming_languages_json, active_projects_json, weekly_available_hours, compass_dispositions_json,
         academic_interests_json, existing_knowledge_json, learning_interests_json,
         goal_required_skills_json, goals_json, career_certainty,
         learning_preferences_json, personalization_enabled, onboarding_skipped,
         data_origin, updated_at
-      ) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USER_PROVIDED', ?)
+      ) VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'USER_PROVIDED', ?)
       ON CONFLICT(id) DO UPDATE SET
         institution = excluded.institution,
         university = excluded.university,
         degree = excluded.degree,
         branch = excluded.branch,
+        engineering_domain = excluded.engineering_domain,
         year = excluded.year,
         semester = excluded.semester,
+        programming_languages_json = excluded.programming_languages_json,
+        active_projects_json = excluded.active_projects_json,
+        weekly_available_hours = excluded.weekly_available_hours,
+        compass_dispositions_json = excluded.compass_dispositions_json,
         academic_interests_json = excluded.academic_interests_json,
         existing_knowledge_json = excluded.existing_knowledge_json,
         learning_interests_json = excluded.learning_interests_json,
@@ -224,8 +291,13 @@ export class PersonalCompassStorage {
       merged.university,
       merged.degree,
       merged.branch,
+      merged.engineeringDomain,
       merged.year,
       merged.semester,
+      JSON.stringify(merged.programmingLanguages),
+      JSON.stringify(merged.activeProjects),
+      merged.weeklyAvailableHours,
+      JSON.stringify(merged.compassDispositions),
       JSON.stringify(merged.academicInterests),
       JSON.stringify(merged.existingKnowledge),
       JSON.stringify(merged.learningInterests),

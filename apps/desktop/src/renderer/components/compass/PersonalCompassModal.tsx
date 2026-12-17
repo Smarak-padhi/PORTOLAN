@@ -49,8 +49,12 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   const [university, setUniversity] = useState('')
   const [degree, setDegree] = useState('')
   const [branch, setBranch] = useState('')
+  const [engineeringDomain, setEngineeringDomain] = useState('')
   const [year, setYear] = useState('')
   const [semester, setSemester] = useState('')
+  const [programmingLanguages, setProgrammingLanguages] = useState('')
+  const [activeProjects, setActiveProjects] = useState('')
+  const [weeklyAvailableHours, setWeeklyAvailableHours] = useState('')
   const [existingKnowledge, setExistingKnowledge] = useState('')
   const [learningInterests, setLearningInterests] = useState('')
   const [goalRequiredSkills, setGoalRequiredSkills] = useState('')
@@ -78,8 +82,12 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         setUniversity(c.university || '')
         setDegree(c.degree || '')
         setBranch(c.branch || '')
+        setEngineeringDomain(c.engineeringDomain || '')
         setYear(c.year || '')
         setSemester(c.semester || '')
+        setProgrammingLanguages((c.programmingLanguages || []).join(', '))
+        setActiveProjects((c.activeProjects || []).join(', '))
+        setWeeklyAvailableHours(c.weeklyAvailableHours ? String(c.weeklyAvailableHours) : '')
         setExistingKnowledge(c.existingKnowledge.join(', '))
         setLearningInterests(c.learningInterests.join(', '))
         setGoalRequiredSkills(c.goalRequiredSkills.join(', '))
@@ -141,8 +149,12 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         university: university || null,
         degree: degree || null,
         branch: branch || null,
+        engineeringDomain: engineeringDomain || null,
         year: year || null,
         semester: semester || null,
+        programmingLanguages: splitCsv(programmingLanguages),
+        activeProjects: splitCsv(activeProjects),
+        weeklyAvailableHours: weeklyAvailableHours.trim() ? Number(weeklyAvailableHours) || null : null,
         existingKnowledge: splitCsv(existingKnowledge),
         learningInterests: splitCsv(learningInterests),
         goalRequiredSkills: splitCsv(goalRequiredSkills),
@@ -359,14 +371,28 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         {/* Personal Compass Form */}
         <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
           <input value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="Degree (e.g. B.Tech)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
-          <input value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch / Major (e.g. Computer Science)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
+          <input value={engineeringDomain} list="portolan-domain-presets" onChange={(e) => setEngineeringDomain(e.target.value)} placeholder="Engineering Discipline (e.g. CSE, ECE, Mechanical)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
+          <datalist id="portolan-domain-presets">
+            <option value="CSE" />
+            <option value="AI/ML" />
+            <option value="Data Science" />
+            <option value="IoT" />
+            <option value="ECE" />
+            <option value="Mechanical" />
+            <option value="Civil" />
+            <option value="Interdisciplinary" />
+          </datalist>
+          <input value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Specialization / Branch (optional)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={year} onChange={(e) => setYear(e.target.value)} placeholder="Year (e.g. 2nd Year)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={semester} onChange={(e) => setSemester(e.target.value)} placeholder="Semester (e.g. Semester 4)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
+          <input value={weeklyAvailableHours} type="number" min={1} max={100} onChange={(e) => setWeeklyAvailableHours(e.target.value)} placeholder="Study Hours / Week (optional)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="Institution / College (optional)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={university} onChange={(e) => setUniversity(e.target.value)} placeholder="University (optional)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
         </section>
 
         <section style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
+          <input value={programmingLanguages} onChange={(e) => setProgrammingLanguages(e.target.value)} placeholder="Languages / Tools (optional, comma-separated, e.g. Python, MATLAB, CAD)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
+          <input value={activeProjects} onChange={(e) => setActiveProjects(e.target.value)} placeholder="Active Projects (optional, comma-separated)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={existingKnowledge} onChange={(e) => setExistingKnowledge(e.target.value)} placeholder="Existing Knowledge (comma-separated, e.g. C++, Python, Arrays)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={learningInterests} onChange={(e) => setLearningInterests(e.target.value)} placeholder="Learning Interests (comma-separated, e.g. AI/ML, Distributed Systems)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={goalRequiredSkills} onChange={(e) => setGoalRequiredSkills(e.target.value)} placeholder="Goal-Required Skills (comma-separated, e.g. DBMS, System Design, DSA)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />

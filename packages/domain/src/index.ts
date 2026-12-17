@@ -1,6 +1,7 @@
 export * from './ai/types.js'
 export * from './companion/types.js'
 export * from './companion/assistance.js'
+export * from './companion/dailyCompass.js'
 export * from './radar/types.js'
 export * from './search/ranking.js'
 export * from './ports/storage.js'

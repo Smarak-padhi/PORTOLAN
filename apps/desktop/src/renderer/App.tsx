@@ -39,6 +39,7 @@ import { resolvePdfNavigationTarget } from './components/cartography/pdfNavigati
 import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
 import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
 import { PersonalCompassModal } from './components/compass/PersonalCompassModal.js'
+import { DailyCompassView } from './components/compass/DailyCompassView.js'
 import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
@@ -1103,6 +1104,14 @@ export const App: React.FC = () => {
           />
         ) : (
           <>
+            {activeSurface === 'COMPASS' && (
+              <DailyCompassView
+                tokens={currentTokens}
+                onNavigateSurface={(surface) => setActiveSurface(surface)}
+                onOpenPassportModal={() => setIsCompassModalOpen(true)}
+              />
+            )}
+
             {activeSurface === 'MAP' && (
               <PortolanCartographicWorkspace
                 tokens={currentTokens}

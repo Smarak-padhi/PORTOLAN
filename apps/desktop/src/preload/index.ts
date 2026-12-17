@@ -750,6 +750,12 @@ const bridge: GravitasDesktopBridge = {
   revertEvidenceOverride: async (overrideId: string) => {
     return ipcRenderer.invoke('gravitas:evidence-revert', overrideId)
   },
+  getDailyCompass: async () => {
+    return ipcRenderer.invoke('gravitas:daily-compass-get')
+  },
+  setDailyCompassDisposition: async (itemId: string, disposition: 'PENDING' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED') => {
+    return ipcRenderer.invoke('gravitas:daily-compass-disposition', { itemId, disposition })
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)
