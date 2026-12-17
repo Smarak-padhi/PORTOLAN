@@ -87,10 +87,21 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
 
   // Defense & Portfolio state
   const [defenseQuestions, setDefenseQuestions] = useState<DefenseQuestion[]>([])
+  const [defenseDifficulty, setDefenseDifficulty] = useState<string>('AUTO')
   const [selectedQuestionId, setSelectedQuestionId] = useState<string>('')
   const [defenseAnswer, setDefenseAnswer] = useState('')
   const [portfolioRecord, setPortfolioRecord] = useState<ProjectPortfolioRecord | null>(null)
   const [portfolioNotes, setPortfolioNotes] = useState('')
+
+  // Retrospective & ADR Revision state
+  const [retroWorked, setRetroWorked] = useState('')
+  const [retroBroke, setRetroBroke] = useState('')
+  const [retroLessons, setRetroLessons] = useState('')
+  const [retroNextTime, setRetroNextTime] = useState('')
+  const [revisingAdrId, setRevisingAdrId] = useState<string | null>(null)
+  const [adrNewApproach, setAdrNewApproach] = useState('')
+  const [adrTrigger, setAdrTrigger] = useState('')
+  const [adrReasoning, setAdrReasoning] = useState('')
 
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -151,10 +162,15 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
         }
 
         if (bridge.projectsDefenseQuestions) {
-          const qs = await bridge.projectsDefenseQuestions(projectId)
+          const qs = await bridge.projectsDefenseQuestions(
+            projectId,
+            defenseDifficulty === 'AUTO' ? undefined : defenseDifficulty
+          )
           setDefenseQuestions(qs ?? [])
-          if (qs?.length && !selectedQuestionId) {
-            setSelectedQuestionId(qs[0].id)
+          if (qs?.length) {
+            setSelectedQuestionId((prev) => (qs.some((q) => q.id === prev) ? prev : qs[0].id))
+          } else {
+            setSelectedQuestionId('')
           }
         }
 
@@ -167,7 +183,7 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
         setErrorMessage(err instanceof Error ? err.message : 'Failed to load project details')
       }
     },
-    [bridge, selectedQuestionId]
+    [bridge, defenseDifficulty]
   )
 
   useEffect(() => {
@@ -378,6 +394,74 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
     await bridge.projectsPortfolioSaveNotes(activeProject.id, portfolioNotes)
     setStatusMessage('Portfolio notes saved.')
     await loadProjectDetail(activeProject.id)
+  }
+
+  const handleRecordRetrospective = async () => {
+    if (!bridge?.projectsRecordRetrospective || !activeProject) return
+    setErrorMessage(null)
+    try {
+      await bridge.projectsRecordRetrospective({
+        projectId: activeProject.id,
+        whatWorked: retroWorked,
+        whatBroke: retroBroke,
+        architecturalLessons: retroLessons,
+        nextTimeChange: retroNextTime,
+      })
+      setRetroWorked('')
+      setRetroBroke('')
+      setRetroLessons('')
+      setRetroNextTime('')
+      setStatusMessage('Project retrospective recorded.')
+      await loadProjectDetail(activeProject.id)
+      await loadProjects()
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to record retrospective')
+    }
+  }
+
+  const handleDeleteProject = async () => {
+    if (!bridge?.projectsDelete || !activeProject) return
+    setErrorMessage(null)
+    try {
+      await bridge.projectsDelete(activeProject.id)
+      setStatusMessage(`Deleted project "${activeProject.title}".`)
+      setSelectedProjectId(null)
+      setActiveProject(null)
+      await loadProjects()
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to delete project')
+    }
+  }
+
+  const handleReviseAdr = async (adrId: string) => {
+    if (!bridge?.projectsAdrRevise || !activeProject || !adrNewApproach.trim() || !adrReasoning.trim()) return
+    setErrorMessage(null)
+    try {
+      await bridge.projectsAdrRevise({
+        projectId: activeProject.id,
+        adrId,
+        newApproach: adrNewApproach.trim(),
+        trigger: adrTrigger.trim() || 'Architecture review',
+        reasoning: adrReasoning.trim(),
+      })
+      setRevisingAdrId(null)
+      setAdrNewApproach('')
+      setAdrTrigger('')
+      setAdrReasoning('')
+      setStatusMessage('ADR revised and history updated.')
+      await loadProjectDetail(activeProject.id)
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to revise ADR')
+    }
+  }
+
+  const handleCopyText = async (label: string, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content)
+      setStatusMessage(`${label} copied to clipboard.`)
+    } catch {
+      setErrorMessage(`Unable to copy ${label} to clipboard.`)
+    }
   }
 
   const provenanceLabel: Record<ProjectProvenance, string> = {
@@ -839,8 +923,17 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                             marginBottom: '8px',
                           }}
                         >
-                          <div style={{ fontWeight: 700, fontSize: '13px' }}>
-                            {adr.title} [{adr.status}]
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ fontWeight: 700, fontSize: '13px' }}>
+                              {adr.title} [{adr.status}]
+                            </div>
+                            <button
+                              type="button"
+                              style={btnGhostStyle}
+                              onClick={() => setRevisingAdrId(revisingAdrId === adr.id ? null : adr.id)}
+                            >
+                              {revisingAdrId === adr.id ? 'Cancel' : 'Revise ADR'}
+                            </button>
                           </div>
                           <div style={{ fontSize: '12px', color: tokens.textSecondary, marginTop: '4px' }}>
                             Chosen: <strong>{adr.chosenApproach}</strong> — {adr.studentReasoning}
@@ -848,6 +941,41 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                           {adr.counterfactualRevision && (
                             <div style={{ fontSize: '11px', color: tokens.accentTelemetry, marginTop: '4px' }}>
                               Counterfactual Revision: {adr.counterfactualRevision}
+                            </div>
+                          )}
+                          {adr.revisionHistory.length > 0 && (
+                            <div style={{ fontSize: '11px', color: tokens.textMuted, marginTop: '4px' }}>
+                              Revisions: {adr.revisionHistory.length} (latest: {adr.revisionHistory[adr.revisionHistory.length - 1]?.trigger})
+                            </div>
+                          )}
+                          {revisingAdrId === adr.id && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
+                              <input
+                                type="text"
+                                placeholder="New chosen approach..."
+                                value={adrNewApproach}
+                                onChange={(e) => setAdrNewApproach(e.target.value)}
+                                style={inputStyle}
+                              />
+                              <input
+                                type="text"
+                                placeholder="Trigger / constraint change..."
+                                value={adrTrigger}
+                                onChange={(e) => setAdrTrigger(e.target.value)}
+                                style={inputStyle}
+                              />
+                              <textarea
+                                rows={2}
+                                placeholder="Reasoning for revising this decision..."
+                                value={adrReasoning}
+                                onChange={(e) => setAdrReasoning(e.target.value)}
+                                style={inputStyle}
+                              />
+                              <div>
+                                <button type="button" style={btnPrimaryStyle} onClick={() => handleReviseAdr(adr.id)}>
+                                  Save ADR Revision
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -862,6 +990,28 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
           {/* TAB 3: EXECUTION & RESCUE */}
           {activeTab === 'PLAN' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {rescueList.length > 0 && (
+                <div style={{ ...cardStyle, borderColor: tokens.accentBrass }}>
+                  <h3 style={{ margin: '0 0 8px 0', fontSize: '14px', color: tokens.accentBrass }}>
+                    Project Rescue ({rescueList.length} stalled)
+                  </h3>
+                  {rescueList.map((r) => (
+                    <div key={r.projectId} style={{ fontSize: '12px', marginBottom: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <div>
+                        <strong>{r.projectTitle}</strong> ({r.daysInactive}d inactive): {r.nextManageableAction}
+                      </div>
+                      <button
+                        type="button"
+                        style={btnGhostStyle}
+                        onClick={() => setSelectedProjectId(r.projectId)}
+                      >
+                        Resume
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {!activeProject ? (
                 <div style={cardStyle}>Select or start a project from Discovery first.</div>
               ) : (
@@ -875,6 +1025,12 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                           <strong>{provenanceLabel[activeProject.provenance]}</strong>
                         </div>
                       </div>
+                      <button type="button" style={btnGhostStyle} onClick={handleDeleteProject}>
+                        Delete Project
+                      </button>
+                    </div>
+                    <div style={{ fontSize: '12px', color: tokens.textSecondary, marginTop: '8px' }}>
+                      <strong>Testing Strategy:</strong> {activeProject.testingStrategy}
                     </div>
                   </div>
 
@@ -938,6 +1094,81 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                           )}
                         </div>
                       ))}
+                    </div>
+                  </div>
+
+                  {activeProject.learningPrerequisites.length > 0 && (
+                    <div style={cardStyle}>
+                      <h3 style={{ margin: '0 0 8px 0', fontSize: '14px' }}>
+                        Theory-to-Project Bridge &amp; Prerequisites
+                      </h3>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {activeProject.learningPrerequisites.map((pre) => (
+                          <div key={pre.id} style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                            <span>
+                              [{pre.status}] {pre.conceptTitle}
+                            </span>
+                            {pre.dsaProblemId && onNavigateToDsa && (
+                              <button type="button" style={btnGhostStyle} onClick={onNavigateToDsa}>
+                                Practice in DSA Lab
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeProject.risks.length > 0 && (
+                    <div style={cardStyle}>
+                      <h3 style={{ margin: '0 0 8px 0', fontSize: '14px' }}>Risk Register</h3>
+                      {activeProject.risks.map((risk) => (
+                        <div key={risk.id} style={{ fontSize: '12px', color: tokens.textSecondary, marginBottom: '4px' }}>
+                          • [{risk.status}] {risk.description} — <em>Mitigation:</em> {risk.mitigation}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <h3 style={{ margin: 0, fontSize: '14px' }}>Project Retrospective</h3>
+                    {activeProject.retrospective && (
+                      <div style={{ fontSize: '12px', color: tokens.accentSuccess }}>
+                        Recorded ({activeProject.retrospective.recordedAt.slice(0, 10)}): {activeProject.retrospective.architecturalLessons}
+                      </div>
+                    )}
+                    <input
+                      type="text"
+                      placeholder="What worked well?"
+                      value={retroWorked}
+                      onChange={(e) => setRetroWorked(e.target.value)}
+                      style={inputStyle}
+                    />
+                    <input
+                      type="text"
+                      placeholder="What broke or caused friction?"
+                      value={retroBroke}
+                      onChange={(e) => setRetroBroke(e.target.value)}
+                      style={inputStyle}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Key architectural lessons?"
+                      value={retroLessons}
+                      onChange={(e) => setRetroLessons(e.target.value)}
+                      style={inputStyle}
+                    />
+                    <input
+                      type="text"
+                      placeholder="What would you change next time?"
+                      value={retroNextTime}
+                      onChange={(e) => setRetroNextTime(e.target.value)}
+                      style={inputStyle}
+                    />
+                    <div>
+                      <button type="button" style={btnPrimaryStyle} onClick={handleRecordRetrospective}>
+                        Record Retrospective
+                      </button>
                     </div>
                   </div>
                 </>
@@ -1038,9 +1269,35 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                             >
                               {repoLearnData.mermaidDiagram}
                             </pre>
-                            <div style={{ fontSize: '11px', color: tokens.textMuted, marginTop: '8px' }}>
-                              CodeTour steps: {repoLearnData.codeTour.steps.length} · Bounded Brief ready (
-                              {repoLearnData.implementationBrief.markdown.length} chars)
+                            <div style={{ fontSize: '11px', color: tokens.textMuted, marginTop: '8px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                              <span>
+                                CodeTour steps: {repoLearnData.codeTour.steps.length} · Bounded Brief ready (
+                                {repoLearnData.implementationBrief.markdown.length} chars)
+                              </span>
+                              <button
+                                type="button"
+                                style={btnGhostStyle}
+                                onClick={() =>
+                                  handleCopyText(
+                                    '.tours/ JSON',
+                                    JSON.stringify(repoLearnData.codeTour, null, 2)
+                                  )
+                                }
+                              >
+                                Copy .tours/ JSON
+                              </button>
+                              <button
+                                type="button"
+                                style={btnGhostStyle}
+                                onClick={() =>
+                                  handleCopyText(
+                                    'Implementation Brief',
+                                    repoLearnData.implementationBrief.markdown
+                                  )
+                                }
+                              >
+                                Copy Bounded Brief
+                              </button>
                             </div>
                           </div>
                         </>
@@ -1060,7 +1317,20 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
               ) : (
                 <>
                   <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <h3 style={{ margin: 0, fontSize: '14px' }}>Grounded Project Defense</h3>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <h3 style={{ margin: 0, fontSize: '14px' }}>Grounded Project Defense</h3>
+                      <select
+                        value={defenseDifficulty}
+                        onChange={(e) => setDefenseDifficulty(e.target.value)}
+                        style={inputStyle}
+                      >
+                        <option value="AUTO">Difficulty: Project Default</option>
+                        <option value="BEGINNER">Difficulty: BEGINNER</option>
+                        <option value="INTERMEDIATE">Difficulty: INTERMEDIATE</option>
+                        <option value="ADVANCED">Difficulty: ADVANCED</option>
+                        <option value="RESEARCH">Difficulty: RESEARCH</option>
+                      </select>
+                    </div>
                     <select
                       value={selectedQuestionId}
                       onChange={(e) => setSelectedQuestionId(e.target.value)}
@@ -1120,9 +1390,21 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                         placeholder="Editable engineering reflection / portfolio notes..."
                         style={inputStyle}
                       />
-                      <div>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                         <button type="button" style={btnGhostStyle} onClick={handleSavePortfolioNotes}>
                           Save Portfolio Notes
+                        </button>
+                        <button
+                          type="button"
+                          style={btnGhostStyle}
+                          onClick={() =>
+                            handleCopyText(
+                              'Portfolio JSON',
+                              JSON.stringify(portfolioRecord, null, 2)
+                            )
+                          }
+                        >
+                          Export Portfolio JSON
                         </button>
                       </div>
                     </div>

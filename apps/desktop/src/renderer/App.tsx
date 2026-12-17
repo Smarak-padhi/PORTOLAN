@@ -892,6 +892,8 @@ export const App: React.FC = () => {
       } else {
         setActiveSurface('LIBRARY')
       }
+    } else if (item.type === 'project') {
+      setActiveSurface('PROJECTS')
     }
   }
 

@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { SqliteProjectStorage } from '../projectStorage.js'
 import { checkRepoIndexStaleness, scanRepositoryReadOnly } from '../repoIntelligence.js'
 import { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
+import { UnifiedSearchService } from '../../search/unifiedSearchService.js'
 import { registerProjectIpcHandlers } from '../../main/ipc/projectIpc.js'
 import {
   STARTER_PROJECT_CATALOGUE,
@@ -185,5 +186,66 @@ describe('Phase 4 Desktop — Repo Intelligence, Storage, Profile Isolation & IP
     )
     expect(portfolio.verifiedMilestonesCompleted).toBe(1)
     expect(portfolio.adrCount).toBe(1)
+
+    // ADR revision, Retrospective, Unified Search, and Project Delete
+    const revisedAdr = await handlers.get('portolan:projects:adr-revise')!(
+      {},
+      {
+        projectId: created.id,
+        adrId: advanced.adr.id,
+        newApproach: 'Sharded SQLite WAL',
+        trigger: '10x concurrency spike',
+        reasoning: 'Reduces write lock contention.',
+      }
+    )
+    expect(revisedAdr.revisionHistory.length).toBeGreaterThanOrEqual(1)
+
+    const withRetro = await handlers.get('portolan:projects:record-retrospective')!(
+      {},
+      {
+        projectId: created.id,
+        whatWorked: 'Offline tests',
+        whatBroke: 'Initial lock timeout',
+        architecturalLessons: 'Use WAL mode',
+        nextTimeChange: 'Benchmark earlier',
+      }
+    )
+    expect(withRetro.retrospective?.architecturalLessons).toBe('Use WAL mode')
+
+    const searchSvc = new UnifiedSearchService(db)
+    const projSearch = searchSvc.search(created.title.split(' ')[0])
+    expect(projSearch.items.some((i) => i.type === 'project')).toBe(true)
+    const adrSearch = searchSvc.search('Sharded SQLite WAL')
+    expect(adrSearch.items.some((i) => i.type === 'project' && i.title.startsWith('ADR:'))).toBe(true)
+
+    const delRes = await handlers.get('portolan:projects:delete')!({}, { projectId: created.id })
+    expect(delRes.deleted).toBe(true)
+    expect(projectStore.getProject(created.id)).toBeNull()
+  })
+
+  it('Slice D hardening: excludes case-variant dirs, .ssh/.aws, id_ecdsa, and detects staleness without manifests', () => {
+    const repoDir = path.join(tmpRoot, 'minimal-py-repo')
+    fs.mkdirSync(path.join(repoDir, 'lib'), { recursive: true })
+    fs.mkdirSync(path.join(repoDir, 'Node_Modules', 'pkg'), { recursive: true })
+    fs.mkdirSync(path.join(repoDir, '.ssh'), { recursive: true })
+    fs.mkdirSync(path.join(repoDir, '.aws'), { recursive: true })
+
+    fs.writeFileSync(path.join(repoDir, 'lib', 'math.py'), 'def add(a, b):\n    return a + b\n')
+    fs.writeFileSync(path.join(repoDir, 'Node_Modules', 'pkg', 'evil.js'), 'console.log(1)\n')
+    fs.writeFileSync(path.join(repoDir, '.ssh', 'config'), 'Host *\n')
+    fs.writeFileSync(path.join(repoDir, '.aws', 'credentials'), 'secret\n')
+    fs.writeFileSync(path.join(repoDir, 'id_ecdsa'), 'PRIVATE KEY\n')
+    fs.writeFileSync(path.join(repoDir, 'service-account-prod.json'), '{"private_key":"x"}\n')
+
+    const idx = scanRepositoryReadOnly('proj-py', repoDir)
+    expect(idx.manifests.length).toBe(0)
+    expect(idx.entryPoints.length).toBe(0)
+    expect(idx.stats.filesScanned).toBe(1)
+    expect(idx.stats.filesSkippedSecret).toBe(2)
+    expect(checkRepoIndexStaleness(idx).isStale).toBe(false)
+
+    const future = new Date(Date.now() + 5000)
+    fs.utimesSync(path.join(repoDir, 'lib', 'math.py'), future, future)
+    expect(checkRepoIndexStaleness(idx).isStale).toBe(true)
   })
 })

@@ -134,6 +134,7 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
     note: { label: 'Note', icon: '📝', color: '#FBBF24', bg: 'rgba(251, 191, 36, 0.15)' },
     milestone: { label: 'Milestone', icon: '🎯', color: '#34D399', bg: 'rgba(52, 211, 153, 0.15)' },
     citation: { label: 'Citation', icon: '🔍', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.15)' },
+    project: { label: 'Project', icon: '🛠️', color: '#E2A336', bg: 'rgba(226, 163, 54, 0.15)' },
   }
 
   return (
@@ -240,7 +241,7 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
             overflowX: 'auto',
           }}
         >
-          {(['all', 'course', 'document', 'note', 'milestone', 'citation'] as const).map((cat) => {
+          {(['all', 'course', 'document', 'note', 'milestone', 'citation', 'project'] as const).map((cat) => {
             const isCatActive = activeCategory === cat
             const count = cat === 'all' ? searchResult?.totalMatches ?? 0 : searchResult?.breakdown[cat] ?? 0
             const label = cat === 'all' ? 'All' : typeConfig[cat].label + 's'

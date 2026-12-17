@@ -38,6 +38,11 @@ const DEFAULT_MAX_DEPTH = 8
 const EXCLUDED_DIRS = new Set([
   'node_modules',
   '.git',
+  '.ssh',
+  '.aws',
+  '.gnupg',
+  '.kube',
+  '.terraform',
   'dist',
   'build',
   'out',
@@ -45,6 +50,7 @@ const EXCLUDED_DIRS = new Set([
   '__pycache__',
   '.venv',
   'venv',
+  'env',
   '.next',
   '.nuxt',
   '.cache',
@@ -84,19 +90,27 @@ const LANGUAGE_BY_EXT: Record<string, string> = {
 export function isSensitiveFileName(fileName: string): boolean {
   const lower = fileName.toLowerCase()
   if (lower === '.env' || lower.startsWith('.env.')) return true
-  if (lower === '.npmrc' || lower === '.pypirc' || lower === '.netrc') return true
+  if (lower === '.npmrc' || lower === '.pypirc' || lower === '.netrc' || lower === '.htpasswd') return true
   if (
     lower.endsWith('.pem') ||
     lower.endsWith('.key') ||
     lower.endsWith('.p12') ||
     lower.endsWith('.pfx') ||
-    lower.endsWith('.jks')
+    lower.endsWith('.jks') ||
+    lower.endsWith('.p8') ||
+    lower.endsWith('.keystore')
   ) {
     return true
   }
   if (
     lower.startsWith('id_rsa') ||
     lower.startsWith('id_ed25519') ||
+    lower.startsWith('id_dsa') ||
+    lower.startsWith('id_ecdsa') ||
+    lower.startsWith('service-account') ||
+    lower.startsWith('auth_token') ||
+    lower.startsWith('access_token') ||
+    lower.startsWith('refresh_token') ||
     lower.includes('secret') ||
     lower.includes('credential') ||
     lower.includes('private_key')
@@ -381,7 +395,7 @@ export function scanRepositoryReadOnly(
       }
 
       if (entryStat.isDirectory()) {
-        if (EXCLUDED_DIRS.has(entry.name)) {
+        if (EXCLUDED_DIRS.has(entry.name.toLowerCase())) {
           continue
         }
         walk(realEntry, depth + 1)
@@ -519,10 +533,27 @@ export function checkRepoIndexStaleness(repoIndex: RepoIndexSummary): { isStale:
     }
     const realRoot = fs.realpathSync(repoIndex.repoPath)
     const indexedMs = Date.parse(repoIndex.indexedAt)
-    const filesToCheck = [
-      ...repoIndex.manifests.map((m) => m.filePath),
-      ...repoIndex.entryPoints.map((e) => e.filePath),
-    ].slice(0, 10)
+    const rootStat = fs.statSync(realRoot)
+    if (rootStat.mtimeMs > indexedMs + 1000) {
+      return { isStale: true, reason: 'Repository directory modified since last index.' }
+    }
+
+    const gitHead = path.join(realRoot, '.git', 'HEAD')
+    if (isPathContained(gitHead, realRoot) && fs.existsSync(gitHead)) {
+      const headStat = fs.statSync(fs.realpathSync(gitHead))
+      if (headStat.mtimeMs > indexedMs + 1000) {
+        return { isStale: true, reason: 'Git HEAD changed since last index.' }
+      }
+    }
+
+    const componentFiles = repoIndex.components.flatMap((c) => c.citations.map((cit) => cit.filePath))
+    const filesToCheck = Array.from(
+      new Set([
+        ...repoIndex.manifests.map((m) => m.filePath),
+        ...repoIndex.entryPoints.map((e) => e.filePath),
+        ...componentFiles,
+      ])
+    ).slice(0, 15)
 
     for (const rel of filesToCheck) {
       const full = path.join(realRoot, rel)

@@ -16,7 +16,7 @@ import { reciprocalRankFusion } from '@portolan/domain'
 import { sanitizeFts5Query } from '../ingestion/ingestionStorage.js'
 import { VectorSearchService, type EmbeddingProvider } from './vectorSearchService.js'
 
-export type UnifiedResultType = 'course' | 'document' | 'note' | 'milestone' | 'citation'
+export type UnifiedResultType = 'course' | 'document' | 'note' | 'milestone' | 'citation' | 'project'
 
 export interface UnifiedSearchItem {
   readonly id: string
@@ -33,7 +33,7 @@ export interface UnifiedSearchItem {
   readonly score: number
 }
 
-export type SearchCategoryFilter = 'ALL' | 'COURSES' | 'DOCUMENTS' | 'NOTES' | 'MILESTONES' | 'CITATIONS'
+export type SearchCategoryFilter = 'ALL' | 'COURSES' | 'DOCUMENTS' | 'NOTES' | 'MILESTONES' | 'CITATIONS' | 'PROJECTS'
 
 export interface UnifiedSearchQuery {
   readonly query: string
@@ -137,6 +137,7 @@ export class UnifiedSearchService {
         note: combined.filter((it) => it.type === 'note').length,
         milestone: combined.filter((it) => it.type === 'milestone').length,
         citation: combined.filter((it) => it.type === 'citation').length,
+        project: combined.filter((it) => it.type === 'project').length,
       }
 
       return {
@@ -162,7 +163,7 @@ export class UnifiedSearchService {
       return {
         query: '',
         items: [],
-        breakdown: { course: 0, document: 0, note: 0, milestone: 0, citation: 0 },
+        breakdown: { course: 0, document: 0, note: 0, milestone: 0, citation: 0, project: 0 },
         totalMatches: 0,
         executionTimeMs: 0,
       }
@@ -370,6 +371,63 @@ export class UnifiedSearchService {
       }
     } catch {}
 
+    // 6. Search Project Studio Projects & ADRs
+    try {
+      const projRows = this.db
+        .prepare(`
+          SELECT id, title, discipline, difficulty, status, payload_json
+          FROM projects
+          WHERE title LIKE ? OR discipline LIKE ? OR payload_json LIKE ?
+          LIMIT ?;
+        `)
+        .all(likePattern, likePattern, likePattern, effectiveLimit) as any[]
+
+      for (const r of projRows) {
+        let problemSummary = ''
+        try {
+          const parsed = JSON.parse(String(r.payload_json || '{}'))
+          problemSummary = String(parsed.problemSummary || '')
+        } catch {}
+        items.push({
+          id: String(r.id),
+          type: 'project',
+          title: String(r.title),
+          subtitle: `Project • ${r.discipline} • ${r.difficulty} [${r.status}]`,
+          snippet: problemSummary.slice(0, 140) || undefined,
+          score: String(r.title).toLowerCase().includes(query.toLowerCase()) ? 0.94 : 0.78,
+        })
+      }
+    } catch {}
+
+    try {
+      const adrRows = this.db
+        .prepare(`
+          SELECT id, project_id, title, status, payload_json
+          FROM project_adrs
+          WHERE title LIKE ? OR payload_json LIKE ?
+          LIMIT ?;
+        `)
+        .all(likePattern, likePattern, effectiveLimit) as any[]
+
+      for (const r of adrRows) {
+        let snippet = ''
+        try {
+          const parsed = JSON.parse(String(r.payload_json || '{}'))
+          snippet = parsed.chosenApproach
+            ? `Chosen: ${parsed.chosenApproach} — ${parsed.studentReasoning || ''}`
+            : ''
+        } catch {}
+        items.push({
+          id: String(r.id),
+          type: 'project',
+          title: `ADR: ${r.title}`,
+          subtitle: `Architecture Decision [${r.status}]`,
+          snippet: snippet.slice(0, 140) || undefined,
+          score: String(r.title).toLowerCase().includes(query.toLowerCase()) ? 0.9 : 0.74,
+        })
+      }
+    } catch {}
+
     // Sort items by score descending
     items.sort((a, b) => b.score - a.score)
 
@@ -379,6 +437,7 @@ export class UnifiedSearchService {
       note: items.filter((it) => it.type === 'note').length,
       milestone: items.filter((it) => it.type === 'milestone').length,
       citation: items.filter((it) => it.type === 'citation').length,
+      project: items.filter((it) => it.type === 'project').length,
     }
 
     const requestedCategory = typeof rawQuery === 'object' && rawQuery.category ? rawQuery.category : 'ALL'
@@ -393,6 +452,8 @@ export class UnifiedSearchService {
       returnItems = items.filter((it) => it.type === 'milestone')
     } else if (requestedCategory === 'CITATIONS') {
       returnItems = items.filter((it) => it.type === 'citation')
+    } else if (requestedCategory === 'PROJECTS') {
+      returnItems = items.filter((it) => it.type === 'project')
     }
 
     const duration = performance.now() - start
