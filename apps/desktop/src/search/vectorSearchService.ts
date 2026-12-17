@@ -92,8 +92,40 @@ export class VectorSearchService {
     return true
   }
 
-  public searchByEmbedding(queryEmbedding: Float32Array, limit = 5): VectorSearchHit[] {
+  public deleteDocumentEmbeddings(documentId: string): void {
+    if (!this.vecAvailable) return
+    const rows = this.db
+      .prepare(`SELECT chunk_id FROM chunk_vec_meta WHERE document_id = ?`)
+      .all(documentId) as Array<{ chunk_id?: string }>
+    for (const r of rows) {
+      if (r.chunk_id) {
+        this.db.prepare(`DELETE FROM chunk_vec_index WHERE chunk_id = ?`).run(String(r.chunk_id))
+      }
+    }
+    this.db.prepare(`DELETE FROM chunk_vec_meta WHERE document_id = ?`).run(documentId)
+  }
+
+  public countIndexedChunks(): number {
+    if (!this.vecAvailable) return 0
+    const row = this.db.prepare(`SELECT COUNT(*) AS cnt FROM chunk_vec_meta`).get() as
+      | { cnt?: number }
+      | undefined
+    return Number(row?.cnt ?? 0)
+  }
+
+  public searchByEmbedding(
+    queryEmbedding: Float32Array,
+    limit = 5,
+    maxDistance?: number
+  ): VectorSearchHit[] {
     if (!this.vecAvailable || queryEmbedding.length !== this.dimensions) {
+      return []
+    }
+    let normSq = 0
+    for (let i = 0; i < queryEmbedding.length; i++) {
+      normSq += queryEmbedding[i]! * queryEmbedding[i]!
+    }
+    if (normSq === 0) {
       return []
     }
 
@@ -113,7 +145,7 @@ export class VectorSearchService {
       )
       .all(blob, limit) as Record<string, unknown>[]
 
-    return rows.map((r) => ({
+    const mapped = rows.map((r) => ({
       chunkId: String(r.chunk_id),
       documentId: String(r.document_id),
       courseId: String(r.course_id),
@@ -121,6 +153,7 @@ export class VectorSearchService {
       content: String(r.content),
       distance: Number(r.distance),
     }))
+    return maxDistance !== undefined ? mapped.filter((h) => h.distance <= maxDistance) : mapped
   }
 }
 

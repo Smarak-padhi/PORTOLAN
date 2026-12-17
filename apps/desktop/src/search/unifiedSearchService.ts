@@ -12,7 +12,9 @@
  */
 
 import type { DatabaseSync } from 'node:sqlite'
+import { reciprocalRankFusion } from '@portolan/domain'
 import { sanitizeFts5Query } from '../ingestion/ingestionStorage.js'
+import { VectorSearchService, type EmbeddingProvider } from './vectorSearchService.js'
 
 export type UnifiedResultType = 'course' | 'document' | 'note' | 'milestone' | 'citation'
 
@@ -50,9 +52,104 @@ export interface UnifiedSearchResult {
 
 export class UnifiedSearchService {
   private readonly db: DatabaseSync
+  private vectorService: VectorSearchService | null = null
 
-  public constructor(db: DatabaseSync) {
+  public constructor(db: DatabaseSync, options?: { vectorDimensions?: number; enableVec?: boolean }) {
     this.db = db
+    if (options?.enableVec) {
+      this.vectorService = new VectorSearchService(db, {
+        dimensions: options.vectorDimensions,
+        enableVec: true,
+      })
+    }
+  }
+
+  public getVectorService(dimensions = 768): VectorSearchService {
+    if (!this.vectorService) {
+      this.vectorService = new VectorSearchService(this.db, { dimensions, enableVec: true })
+    }
+    return this.vectorService
+  }
+
+  public async searchHybrid(
+    rawQuery: string | UnifiedSearchQuery,
+    options?: {
+      enableVector?: boolean
+      embedder?: EmbeddingProvider
+      dimensions?: number
+      signal?: AbortSignal
+      limitPerCategory?: number
+    }
+  ): Promise<UnifiedSearchResult & { readonly retrievalMode: 'fts5' | 'hybrid' }> {
+    const start = performance.now()
+    const base = this.search(rawQuery, options?.limitPerCategory ?? 8)
+    if (!base.query || !options?.enableVector || !options?.embedder || options.signal?.aborted) {
+      return { ...base, retrievalMode: 'fts5' }
+    }
+
+    try {
+      const vecSvc = this.getVectorService(options.dimensions ?? 768)
+      if (!vecSvc.isAvailable()) {
+        return { ...base, retrievalMode: 'fts5' }
+      }
+      const [queryVec] = await options.embedder([base.query])
+      if (!queryVec || options.signal?.aborted) {
+        return { ...base, retrievalMode: 'fts5' }
+      }
+      const limit = options.limitPerCategory ?? 8
+      const vecHits = vecSvc.searchByEmbedding(queryVec, limit, 1.25)
+      if (vecHits.length === 0) {
+        return { ...base, retrievalMode: 'fts5' }
+      }
+
+      const ftsCitations = base.items.filter((i) => i.type === 'citation')
+      const ftsIds = ftsCitations.map((c) => c.id)
+      const vecById = new Map(vecHits.map((v) => [v.chunkId, v]))
+      const ftsById = new Map(ftsCitations.map((c) => [c.id, c]))
+      const fused = reciprocalRankFusion(ftsIds, vecHits.map((v) => v.chunkId))
+
+      const fusedCitations: UnifiedSearchItem[] = []
+      for (const hit of fused.slice(0, limit)) {
+        const ftsItem = ftsById.get(hit.id)
+        const vecItem = vecById.get(hit.id)
+        if (ftsItem) {
+          fusedCitations.push({ ...ftsItem, score: hit.score })
+        } else if (vecItem) {
+          fusedCitations.push({
+            id: vecItem.chunkId,
+            type: 'citation',
+            title: `Semantic Match (Page ${vecItem.pageNumber})`,
+            subtitle: `Page ${vecItem.pageNumber} • Vector + RRF`,
+            snippet: vecItem.content.slice(0, 140),
+            documentId: vecItem.documentId,
+            courseId: vecItem.courseId,
+            pageNumber: vecItem.pageNumber,
+            score: hit.score,
+          })
+        }
+      }
+
+      const nonCitations = base.items.filter((i) => i.type !== 'citation')
+      const combined = [...nonCitations, ...fusedCitations].sort((a, b) => b.score - a.score)
+      const breakdown: Record<UnifiedResultType, number> = {
+        course: combined.filter((it) => it.type === 'course').length,
+        document: combined.filter((it) => it.type === 'document').length,
+        note: combined.filter((it) => it.type === 'note').length,
+        milestone: combined.filter((it) => it.type === 'milestone').length,
+        citation: combined.filter((it) => it.type === 'citation').length,
+      }
+
+      return {
+        query: base.query,
+        items: combined,
+        breakdown,
+        totalMatches: combined.length,
+        executionTimeMs: Math.round((performance.now() - start) * 100) / 100,
+        retrievalMode: 'hybrid',
+      }
+    } catch {
+      return { ...base, retrievalMode: 'fts5' }
+    }
   }
 
   public search(rawQuery: string | UnifiedSearchQuery, limitPerCategory = 8): UnifiedSearchResult {
