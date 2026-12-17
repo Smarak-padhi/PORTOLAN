@@ -32,6 +32,14 @@ export interface DsaMistakeObservation {
   lastProblemId: string
 }
 
+export interface DsaDisclosureRecord {
+  problemId: string
+  maxAssistanceLevel: AssistanceLevel
+  hintsRevealed: number
+  solutionRevealed: boolean
+  updatedAt: string
+}
+
 export class SqliteDsaStorage {
   private readonly scheduler = fsrs()
 
@@ -104,6 +112,14 @@ export class SqliteDsaStorage {
         state INTEGER NOT NULL,
         last_review_at TEXT,
         created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS dsa_disclosures (
+        problem_id TEXT PRIMARY KEY,
+        max_assistance_level INTEGER NOT NULL DEFAULT 0,
+        hints_revealed INTEGER NOT NULL DEFAULT 0,
+        solution_revealed INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
       );
     `)
   }
@@ -382,5 +398,68 @@ export class SqliteDsaStorage {
 
   deleteExternalLink(id: string): void {
     this.db.prepare('DELETE FROM dsa_external_links WHERE id = ?').run(id)
+  }
+
+  recordDisclosure(params: {
+    problemId: string
+    assistanceLevel: AssistanceLevel
+    hintsRevealed?: number
+    solutionRevealed?: boolean
+    updatedAt?: string
+  }): DsaDisclosureRecord {
+    const now = params.updatedAt ?? new Date().toISOString()
+    const hints = Math.max(0, Math.round(params.hintsRevealed ?? 0))
+    const sol = params.solutionRevealed ? 1 : 0
+    const level = params.solutionRevealed ? 3 : params.assistanceLevel
+
+    this.db
+      .prepare(
+        `INSERT INTO dsa_disclosures (problem_id, max_assistance_level, hints_revealed, solution_revealed, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(problem_id) DO UPDATE SET
+           max_assistance_level = MAX(dsa_disclosures.max_assistance_level, excluded.max_assistance_level),
+           hints_revealed = MAX(dsa_disclosures.hints_revealed, excluded.hints_revealed),
+           solution_revealed = MAX(dsa_disclosures.solution_revealed, excluded.solution_revealed),
+           updated_at = excluded.updated_at`
+      )
+      .run(params.problemId, level, hints, sol, now)
+
+    return this.getDisclosure(params.problemId)!
+  }
+
+  getDisclosure(problemId: string): DsaDisclosureRecord | null {
+    const row = this.db
+      .prepare('SELECT * FROM dsa_disclosures WHERE problem_id = ?')
+      .get(problemId) as Record<string, unknown> | undefined
+    if (!row) return null
+    return {
+      problemId: String(row.problem_id),
+      maxAssistanceLevel: Number(row.max_assistance_level) as AssistanceLevel,
+      hintsRevealed: Number(row.hints_revealed),
+      solutionRevealed: Number(row.solution_revealed) === 1,
+      updatedAt: String(row.updated_at),
+    }
+  }
+
+  getRetentionDelayDays(problemId: string, now = new Date()): number {
+    const rev = this.db
+      .prepare('SELECT last_review FROM dsa_reviews WHERE problem_id = ?')
+      .get(problemId) as { last_review: string | null } | undefined
+    const att = this.db
+      .prepare('SELECT MIN(created_at) AS first_attempt_at FROM dsa_attempts WHERE problem_id = ?')
+      .get(problemId) as { first_attempt_at: string | null } | undefined
+
+    const timestamps: number[] = []
+    if (rev?.last_review) {
+      const t = Date.parse(rev.last_review)
+      if (!Number.isNaN(t)) timestamps.push(t)
+    }
+    if (att?.first_attempt_at) {
+      const t = Date.parse(att.first_attempt_at)
+      if (!Number.isNaN(t)) timestamps.push(t)
+    }
+    if (timestamps.length === 0) return 0
+    const earliestMs = Math.min(...timestamps)
+    return Math.max(0, Math.floor((now.getTime() - earliestMs) / 86_400_000))
   }
 }

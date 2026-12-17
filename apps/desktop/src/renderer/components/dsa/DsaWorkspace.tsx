@@ -79,6 +79,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
   const [cfHandle, setCfHandle] = useState('')
   const [cfResults, setCfResults] = useState<Array<{ id: number; name: string; verdict?: string; url: string }>>([])
   const [pyodideOptIn, setPyodideOptIn] = useState(false)
+  const [trustedLocalCodeOptIn, setTrustedLocalCodeOptIn] = useState(false)
 
   const api = (window as any).portolanDesktop
 
@@ -140,6 +141,15 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
       void api.dsaGetDraft(selectedProblem.id).then((res: { code: string | null }) => {
         setCode(res?.code ?? selectedProblem.starterCodePython)
       })
+      if (api?.dsaGetDisclosure) {
+        void api.dsaGetDisclosure(selectedProblem.id).then((disc: { maxAssistanceLevel?: number; hintsRevealed?: number; solutionRevealed?: boolean } | null) => {
+          if (disc) {
+            setRevealedHints(disc.hintsRevealed ?? 0)
+            setShowReference(Boolean(disc.solutionRevealed))
+            setAssistanceLevel((disc.maxAssistanceLevel ?? 0) as AssistanceLevel)
+          }
+        })
+      }
       void refreshSidebarData(selectedProblem.id)
     } else {
       setCode(selectedProblem.starterCodePython)
@@ -160,7 +170,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
     setRunning(true)
     setLastSubmitInfo('')
     try {
-      const res = await api.dsaRunCode(selectedProblem.id, code, 3000)
+      const res = await api.dsaRunCode(selectedProblem.id, code, 3000, trustedLocalCodeOptIn)
       setExecution(res.execution)
       setCoaching(res.coaching)
     } catch (err) {
@@ -178,6 +188,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
         problemId: selectedProblem.id,
         code,
         assistanceLevel,
+        trustedLocalCodeOptIn,
       })
       setExecution(res.execution)
       setCoaching(res.coaching)
@@ -197,13 +208,46 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
   const handleRevealHint = () => {
     if (!selectedProblem) return
     const nextCount = Math.min(selectedProblem.progressiveHints.length, revealedHints + 1)
+    const nextLevel = Math.max(assistanceLevel, nextCount > 1 ? 2 : 1) as AssistanceLevel
     setRevealedHints(nextCount)
-    setAssistanceLevel((prev) => Math.max(prev, nextCount > 1 ? 2 : 1) as AssistanceLevel)
+    setAssistanceLevel(nextLevel)
+    if (api?.dsaRecordDisclosure) {
+      void api.dsaRecordDisclosure({
+        problemId: selectedProblem.id,
+        assistanceLevel: nextLevel,
+        hintsRevealed: nextCount,
+      })
+    }
   }
 
   const handleRevealSolution = () => {
+    if (!selectedProblem) return
     setShowReference(true)
     setAssistanceLevel(3)
+    if (api?.dsaRecordDisclosure) {
+      void api.dsaRecordDisclosure({
+        problemId: selectedProblem.id,
+        assistanceLevel: 3,
+        solutionRevealed: true,
+      })
+    }
+  }
+
+  const handlePrimmParsonsComplete = (kind: 'primm' | 'parsons', passed: boolean) => {
+    if (!selectedProblem || !api?.recordEvidenceAttempt) return
+    const evidenceLevel = !passed ? 'EXPOSED' : kind === 'primm' ? 'RECOGNIZED' : 'RECALLED'
+    void api.recordEvidenceAttempt({
+      skillId: `dsa_${selectedProblem.topicId}`,
+      skillName: `DSA: ${selectedProblem.topicId.replace(/-/g, ' ')}`,
+      domain: 'dsa',
+      evidenceLevel,
+      assistanceLevel: kind === 'parsons' ? 1 : 0,
+      outcome: passed ? 'PASS' : 'FAIL',
+      sourceKind: 'DSA',
+      artifactRef: `${selectedProblem.id}:${kind}`,
+      assessmentContext: `DSA ${kind.toUpperCase()} activity on ${selectedProblem.title}`,
+      verifiedAt: new Date().toISOString(),
+    })
   }
 
   const handleSaveExternal = async (e: React.FormEvent) => {
@@ -510,7 +554,17 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
             {/* Code Editor, Test Results & Optimization Mentor */}
             <section style={{ padding: '16px', display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontWeight: 600 }}>Python 3 Sandbox (Explicit Run Only)</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontWeight: 600 }}>Native Python 3 (Trusted Local Code — Best-Effort Isolation)</span>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: tokens.textSecondary, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={trustedLocalCodeOptIn}
+                      onChange={(e) => setTrustedLocalCodeOptIn(e.target.checked)}
+                    />
+                    <span>Enable Trusted Local Code execution (audit hooks are best-effort, not an OS sandbox)</span>
+                  </label>
+                </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
                     type="button"
@@ -646,7 +700,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
         {activeTab === 'VISUALIZE' && selectedProblem && (
           <div style={{ flex: 1, padding: '16px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '16px', alignItems: 'start' }}>
             <AlgorithmVisualizer initialKind={pickVisualizerForTopic(selectedProblem.topicId)} />
-            <PrimmParsonsPanel problem={selectedProblem} />
+            <PrimmParsonsPanel problem={selectedProblem} onActivityComplete={handlePrimmParsonsComplete} />
           </div>
         )}
 

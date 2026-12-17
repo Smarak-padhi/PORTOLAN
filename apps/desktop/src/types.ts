@@ -1726,11 +1726,19 @@ export interface PortolanDesktopBridge {
   dsaGetCurriculum?(): Promise<any>
   dsaGetDraft?(problemId: string): Promise<{ code: string | null }>
   dsaSaveDraft?(problemId: string, code: string): Promise<{ ok: boolean }>
-  dsaRunCode?(problemId: string, code: string, timeoutMs?: number): Promise<any>
+  dsaRunCode?(problemId: string, code: string, timeoutMs?: number, trustedLocalCodeOptIn?: boolean): Promise<any>
   dsaSubmitAttempt?(input: {
     problemId: string
     code: string
     assistanceLevel: number
+    trustedLocalCodeOptIn?: boolean
+  }): Promise<any>
+  dsaGetDisclosure?(problemId: string): Promise<any>
+  dsaRecordDisclosure?(input: {
+    problemId: string
+    assistanceLevel: number
+    hintsRevealed?: number
+    solutionRevealed?: boolean
   }): Promise<any>
   dsaListAttempts?(problemId?: string): Promise<any[]>
   dsaListMistakes?(): Promise<any[]>

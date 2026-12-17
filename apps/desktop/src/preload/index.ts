@@ -770,13 +770,22 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:dsa:get-draft', { problemId }),
   dsaSaveDraft: async (problemId: string, code: string) =>
     ipcRenderer.invoke('portolan:dsa:save-draft', { problemId, code }),
-  dsaRunCode: async (problemId: string, code: string, timeoutMs?: number) =>
-    ipcRenderer.invoke('portolan:dsa:run-code', { problemId, code, timeoutMs }),
+  dsaRunCode: async (problemId: string, code: string, timeoutMs?: number, trustedLocalCodeOptIn?: boolean) =>
+    ipcRenderer.invoke('portolan:dsa:run-code', { problemId, code, timeoutMs, trustedLocalCodeOptIn }),
   dsaSubmitAttempt: async (input: {
     problemId: string
     code: string
     assistanceLevel: number
+    trustedLocalCodeOptIn?: boolean
   }) => ipcRenderer.invoke('portolan:dsa:submit-attempt', input),
+  dsaGetDisclosure: async (problemId: string) =>
+    ipcRenderer.invoke('portolan:dsa:get-disclosure', { problemId }),
+  dsaRecordDisclosure: async (input: {
+    problemId: string
+    assistanceLevel: number
+    hintsRevealed?: number
+    solutionRevealed?: boolean
+  }) => ipcRenderer.invoke('portolan:dsa:record-disclosure', input),
   dsaListAttempts: async (problemId?: string) =>
     ipcRenderer.invoke('portolan:dsa:list-attempts', { problemId }),
   dsaListMistakes: async () => ipcRenderer.invoke('portolan:dsa:list-mistakes'),

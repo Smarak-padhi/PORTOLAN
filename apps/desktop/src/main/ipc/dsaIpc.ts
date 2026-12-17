@@ -39,6 +39,20 @@ function clampAssistanceLevel(val: unknown): AssistanceLevel {
   return 3
 }
 
+export function computeDsaFsrsGrade(params: {
+  assistanceLevel: AssistanceLevel
+  optimizationRecommended: boolean
+}): 1 | 2 | 3 | 4 {
+  const rawGrade: 1 | 2 | 3 | 4 = params.optimizationRecommended ? 3 : 4
+  if (params.assistanceLevel >= 2) {
+    return Math.min(rawGrade, 2) as 1 | 2 | 3 | 4
+  }
+  if (params.assistanceLevel >= 1) {
+    return Math.min(rawGrade, 3) as 1 | 2 | 3 | 4
+  }
+  return rawGrade
+}
+
 export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
   const { handle, validateSender, winGetter, companionWinGetter } = deps
 
@@ -82,9 +96,43 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     return { ok: true }
   })
 
+  handle('portolan:dsa:get-disclosure', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { problemId?: unknown } | undefined
+    if (!p || typeof p.problemId !== 'string' || !p.problemId) {
+      throw new Error('INVALID_PAYLOAD: problemId is required')
+    }
+    return getDsaStorage().getDisclosure(p.problemId)
+  })
+
+  handle('portolan:dsa:record-disclosure', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      problemId?: unknown
+      assistanceLevel?: unknown
+      hintsRevealed?: unknown
+      solutionRevealed?: unknown
+    } | undefined
+    if (!p || typeof p.problemId !== 'string' || !p.problemId) {
+      throw new Error('INVALID_PAYLOAD: problemId is required')
+    }
+    return getDsaStorage().recordDisclosure({
+      problemId: p.problemId,
+      assistanceLevel: clampAssistanceLevel(p.assistanceLevel),
+      hintsRevealed: typeof p.hintsRevealed === 'number' ? p.hintsRevealed : undefined,
+      solutionRevealed: p.solutionRevealed === true,
+    })
+  })
+
   handle('portolan:dsa:run-code', async (event, payload: unknown) => {
     assertSender(event)
-    const p = payload as { problemId?: unknown; code?: unknown; timeoutMs?: unknown } | undefined
+    const p = payload as {
+      problemId?: unknown
+      code?: unknown
+      timeoutMs?: unknown
+      trustedLocalCodeOptIn?: unknown
+      codeOrigin?: unknown
+    } | undefined
     if (!p || typeof p.problemId !== 'string' || typeof p.code !== 'string') {
       throw new Error('INVALID_PAYLOAD: problemId and code are required')
     }
@@ -96,12 +144,17 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       typeof p.timeoutMs === 'number' && p.timeoutMs >= 500 && p.timeoutMs <= 10000
         ? p.timeoutMs
         : 3000
+    const trustedLocalCodeOptIn = p.trustedLocalCodeOptIn === true
+    const codeOrigin =
+      p.codeOrigin === 'IMPORTED' || p.codeOrigin === 'UNTRUSTED' ? p.codeOrigin : 'LOCAL_USER'
 
     const execution = await pythonRunner.executeTests({
       code: p.code,
       functionName: problem.functionName,
       testCases: problem.testCases,
       timeoutMs,
+      trustedLocalCodeOptIn,
+      codeOrigin,
     })
 
     const coaching = await analyzeSolutionAndCoach({
@@ -109,6 +162,9 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       code: p.code,
       execResult: execution,
       runScalingBench: execution.passed,
+      runner: pythonRunner,
+      trustedLocalCodeOptIn,
+      codeOrigin,
     })
 
     return { execution, coaching }
@@ -120,6 +176,8 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       problemId?: unknown
       code?: unknown
       assistanceLevel?: unknown
+      trustedLocalCodeOptIn?: unknown
+      codeOrigin?: unknown
     } | undefined
     if (!p || typeof p.problemId !== 'string' || typeof p.code !== 'string') {
       throw new Error('INVALID_PAYLOAD: problemId and code are required')
@@ -128,13 +186,33 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     if (!problem) {
       throw new Error(`NOT_FOUND: Unknown DSA problem ${p.problemId}`)
     }
-    const assistanceLevel = clampAssistanceLevel(p.assistanceLevel)
+    const dsaStore = getDsaStorage()
+    const priorDisclosure = dsaStore.getDisclosure(problem.id)
+    const requestedAssistance = clampAssistanceLevel(p.assistanceLevel)
+    const effectiveAssistanceLevel = Math.max(
+      requestedAssistance,
+      priorDisclosure?.maxAssistanceLevel ?? 0,
+      priorDisclosure?.solutionRevealed ? 3 : 0
+    ) as AssistanceLevel
+
+    if (requestedAssistance > 0) {
+      dsaStore.recordDisclosure({
+        problemId: problem.id,
+        assistanceLevel: requestedAssistance,
+      })
+    }
+
+    const trustedLocalCodeOptIn = p.trustedLocalCodeOptIn === true
+    const codeOrigin =
+      p.codeOrigin === 'IMPORTED' || p.codeOrigin === 'UNTRUSTED' ? p.codeOrigin : 'LOCAL_USER'
 
     const execution = await pythonRunner.executeTests({
       code: p.code,
       functionName: problem.functionName,
       testCases: problem.testCases,
       timeoutMs: 3000,
+      trustedLocalCodeOptIn,
+      codeOrigin,
     })
 
     const coaching = await analyzeSolutionAndCoach({
@@ -142,9 +220,15 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       code: p.code,
       execResult: execution,
       runScalingBench: execution.passed,
+      runner: pythonRunner,
+      trustedLocalCodeOptIn,
+      codeOrigin,
     })
 
-    const nowIso = new Date().toISOString()
+    const nowDate = new Date()
+    const nowIso = nowDate.toISOString()
+    const delayDays = dsaStore.getRetentionDelayDays(problem.id, nowDate)
+
     const attempt: DsaAttemptRecord = {
       id: `att_${randomUUID()}`,
       problemId: problem.id,
@@ -154,32 +238,30 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       passed: execution.passed,
       passedCount: execution.passedCount,
       totalCount: execution.totalCount,
-      assistanceLevel,
+      assistanceLevel: effectiveAssistanceLevel,
       durationMs: execution.durationMs,
       detectedMistakes: coaching.mistakes,
       complexityCategory: coaching.complexity.heuristicCategory,
       createdAt: nowIso,
     }
 
-    const dsaStore = getDsaStorage()
     dsaStore.saveDraft(problem.id, p.code)
     dsaStore.recordAttempt(attempt)
 
     let fsrsReview = null
     if (execution.passed) {
-      const grade: 1 | 2 | 3 | 4 =
-        assistanceLevel >= 3
-          ? 2
-          : !coaching.optimizationRecommended
-          ? 4
-          : 3
-      fsrsReview = dsaStore.scheduleFsrsReview(problem.id, problem.title, grade)
+      const grade = computeDsaFsrsGrade({
+        assistanceLevel: effectiveAssistanceLevel,
+        optimizationRecommended: coaching.optimizationRecommended,
+      })
+      fsrsReview = dsaStore.scheduleFsrsReview(problem.id, problem.title, grade, nowDate)
     }
 
     const evidenceLevel = mapDsaOutcomeToEvidenceLevel({
       passed: execution.passed,
-      assistanceLevel,
+      assistanceLevel: effectiveAssistanceLevel,
       isTransferProblem: problem.isAppliedTransfer,
+      delayDays,
     })
 
     const evidenceStore = getEvidenceStorage()
@@ -189,13 +271,14 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       skillName: `DSA: ${problem.topicId.replace(/-/g, ' ')}`,
       domain: 'dsa',
       evidenceLevel,
-      assistanceLevel,
+      assistanceLevel: effectiveAssistanceLevel,
       outcome: execution.passed ? 'PASS' : 'FAIL',
       sourceKind: 'DSA',
       artifactRef: problem.id,
       assessmentContext: `DSA ${problem.title} (${execution.passedCount}/${execution.totalCount} tests, optimize=${coaching.optimizationRecommended})`,
       dedupKey: `dsa_${attempt.id}`,
       verifiedAt: nowIso,
+      delayDaysSinceExposure: delayDays,
     })
 
     return {

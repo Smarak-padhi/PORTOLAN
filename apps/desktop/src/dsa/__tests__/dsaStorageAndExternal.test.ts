@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 import { buildDailyCompass, mapDsaOutcomeToEvidenceLevel } from '@portolan/domain'
 import { SqliteDsaStorage } from '../dsaStorage.js'
+import { computeDsaFsrsGrade } from '../../main/ipc/dsaIpc.js'
 import { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
 import {
   createManualExternalLink,
@@ -157,5 +158,77 @@ describe('Slice 6 & 7: DSA SQLite Storage, FSRS, Evidence, Daily Compass & Exter
     expect(subs.length).toBe(1)
     expect(subs[0].name).toBe('Watermelon')
     expect(subs[0].url).toBe('https://codeforces.com/problemset/problem/4/A')
+  })
+
+  it('persists disclosures to prevent INDEPENDENTLY_DEMONSTRATED, enables RETAINED after >=7 days, and caps FSRS grades', () => {
+    const db = new DatabaseSync(':memory:')
+    const dsa = new SqliteDsaStorage(db)
+
+    // 1. Disclosure persistence caps future unassisted claims
+    dsa.recordDisclosure({
+      problemId: 'two-sum',
+      assistanceLevel: 1,
+      hintsRevealed: 1,
+    })
+    dsa.recordDisclosure({
+      problemId: 'two-sum',
+      assistanceLevel: 3,
+      solutionRevealed: true,
+    })
+    // Even if a later call passes level 0, max_assistance_level & solution_revealed stay latched
+    const disc = dsa.recordDisclosure({
+      problemId: 'two-sum',
+      assistanceLevel: 0,
+      hintsRevealed: 0,
+      solutionRevealed: false,
+    })
+    expect(disc.maxAssistanceLevel).toBe(3)
+    expect(disc.hintsRevealed).toBe(1)
+    expect(disc.solutionRevealed).toBe(true)
+
+    const effectiveAssistance = Math.max(0, disc.maxAssistanceLevel, disc.solutionRevealed ? 3 : 0) as 0 | 1 | 2 | 3
+    expect(
+      mapDsaOutcomeToEvidenceLevel({
+        passed: true,
+        assistanceLevel: effectiveAssistance,
+        delayDays: 14,
+      })
+    ).toBe('GUIDED_SOLVED')
+
+    // 2. RETAINED reachability when unassisted & delayDays >= 7 from first attempt / review
+    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString()
+    dsa.recordAttempt({
+      id: 'att_old',
+      problemId: 'valid-palindrome',
+      topicId: 'two-pointers',
+      language: 'python',
+      code: 'def is_palindrome(s): return True',
+      passed: true,
+      passedCount: 4,
+      totalCount: 4,
+      assistanceLevel: 0,
+      durationMs: 10,
+      detectedMistakes: [],
+      complexityCategory: 'LINEAR_OR_NLOGN',
+      createdAt: tenDaysAgo,
+    })
+    const delayDays = dsa.getRetentionDelayDays('valid-palindrome')
+    expect(delayDays).toBeGreaterThanOrEqual(9)
+    expect(
+      mapDsaOutcomeToEvidenceLevel({
+        passed: true,
+        assistanceLevel: 0,
+        delayDays,
+      })
+    ).toBe('RETAINED')
+
+    // 3. FSRS grade capping by assistance level
+    expect(computeDsaFsrsGrade({ assistanceLevel: 0, optimizationRecommended: false })).toBe(4)
+    expect(computeDsaFsrsGrade({ assistanceLevel: 0, optimizationRecommended: true })).toBe(3)
+    expect(computeDsaFsrsGrade({ assistanceLevel: 1, optimizationRecommended: false })).toBe(3)
+    expect(computeDsaFsrsGrade({ assistanceLevel: 2, optimizationRecommended: false })).toBe(2)
+    expect(computeDsaFsrsGrade({ assistanceLevel: 3, optimizationRecommended: false })).toBe(2)
+
+    db.close()
   })
 })

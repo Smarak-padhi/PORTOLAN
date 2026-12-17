@@ -5,10 +5,45 @@ import {
   getDsaProblemById,
 } from '@portolan/domain'
 import { SandboxedPythonRunner } from '../sandboxedPythonRunner.js'
-import { analyzeSolutionAndCoach } from '../optimizationMentor.js'
+import { analyzeSolutionAndCoach, runEmpiricalScaling } from '../optimizationMentor.js'
 
-describe('Slice 2-4: DSA Curriculum (37 Problems), Sandbox Security & Optimization Mentor', () => {
-  const runner = new SandboxedPythonRunner()
+describe('Slice 2-4: DSA Curriculum (37 Problems), Runner Security & Optimization Mentor', () => {
+  const runner = new SandboxedPythonRunner({ trustedLocalCodeOptIn: true })
+
+  it('requires explicit Trusted Local Code opt-in and blocks untrusted/imported code', async () => {
+    const twoSum = getDsaProblemById('two-sum')!
+    const defaultRunner = new SandboxedPythonRunner()
+
+    const unopted = await defaultRunner.executeTests({
+      code: twoSum.referenceSolutionPython,
+      functionName: twoSum.functionName,
+      testCases: twoSum.testCases,
+      timeoutMs: 2000,
+    })
+    expect(unopted.passed).toBe(false)
+    expect(unopted.securityRejected).toBe(true)
+    expect(unopted.securityReason).toContain('TRUSTED_LOCAL_CODE_OPT_IN_REQUIRED')
+
+    const imported = await runner.executeTests({
+      code: twoSum.referenceSolutionPython,
+      functionName: twoSum.functionName,
+      testCases: twoSum.testCases,
+      timeoutMs: 2000,
+      codeOrigin: 'IMPORTED',
+    })
+    expect(imported.passed).toBe(false)
+    expect(imported.securityRejected).toBe(true)
+    expect(imported.securityReason).toContain('UNTRUSTED_CODE_BLOCKED')
+
+    const untrustedBench = await runEmpiricalScaling({
+      code: twoSum.referenceSolutionPython,
+      functionName: twoSum.functionName,
+      problemId: twoSum.id,
+      trustedLocalCodeOptIn: false,
+    })
+    expect(untrustedBench.timings).toEqual([])
+    expect(untrustedBench.ratio).toBeNull()
+  }, 15000)
 
   it('covers all 19 curriculum topics with >= 30 verified problems', () => {
     expect(DSA_CURRICULUM_TOPICS.length).toBe(19)
@@ -48,6 +83,9 @@ describe('Slice 2-4: DSA Curriculum (37 Problems), Sandbox Security & Optimizati
       'import subprocess\ndef two_sum(n, t): return subprocess.check_output(["whoami"])',
       'def two_sum(n, t):\n    open("evil.txt", "w").write("pwn")\n    return []',
       'def two_sum(n, t):\n    m = __import__("socket")\n    return []',
+      'import importlib\ndef two_sum(n, t): return importlib.import_module("os").getcwd()',
+      'import _winapi\ndef two_sum(n, t): return dir(_winapi)',
+      'import _ctypes\ndef two_sum(n, t): return dir(_ctypes)',
     ]
 
     for (const code of attacks) {
@@ -115,10 +153,22 @@ describe('Slice 2-4: DSA Curriculum (37 Problems), Sandbox Security & Optimizati
       code: twoSum.inefficientSolutionPython!,
       execResult: ineffExec,
       runScalingBench: true,
+      runner,
     })
     expect(coachIneff.optimizationRecommended).toBe(true)
     expect(coachIneff.mentorFeedback).toContain('functionally correct')
     expect(coachIneff.complexity.disclaimer).toContain('not a formal asymptotic proof')
+
+    // Without empirical scaling, nested loops alone must return INCONCLUSIVE and not claim QUADRATIC_OR_HIGHER
+    const coachNoBench = await analyzeSolutionAndCoach({
+      problem: twoSum,
+      code: twoSum.inefficientSolutionPython!,
+      execResult: ineffExec,
+      runScalingBench: false,
+      runner,
+    })
+    expect(coachNoBench.complexity.heuristicCategory).toBe('INCONCLUSIVE')
+    expect(coachNoBench.optimizationRecommended).toBe(false)
 
     const optExec = await runner.executeTests({
       code: twoSum.referenceSolutionPython,
@@ -131,7 +181,40 @@ describe('Slice 2-4: DSA Curriculum (37 Problems), Sandbox Security & Optimizati
       code: twoSum.referenceSolutionPython,
       execResult: optExec,
       runScalingBench: true,
+      runner,
     })
     expect(coachOpt.optimizationRecommended).toBe(false)
   }, 20000)
+
+  it('produces zero false-positive optimization flags across ALL 37 curriculum reference solutions', async () => {
+    for (const problem of DSA_PROBLEMS) {
+      const execResult = {
+        language: 'python' as const,
+        passed: true,
+        passedCount: problem.testCases.length,
+        totalCount: problem.testCases.length,
+        results: [],
+        stdout: '',
+        stderr: '',
+        durationMs: 10,
+        timedOut: false,
+      }
+      const coaching = await analyzeSolutionAndCoach({
+        problem,
+        code: problem.referenceSolutionPython,
+        execResult,
+        runScalingBench: true,
+        runner,
+      })
+      if (coaching.optimizationRecommended) {
+        throw new Error(
+          `False-positive optimization flag for ${problem.id}: category=${coaching.complexity.heuristicCategory}, ratio=${coaching.complexity.empiricalGrowthRatio}`
+        )
+      }
+      expect(coaching.optimizationRecommended).toBe(false)
+      if (['valid-palindrome', 'detect-cycle-index', 'daily-temperatures'].includes(problem.id)) {
+        expect(coaching.complexity.heuristicCategory).not.toBe('QUADRATIC_OR_HIGHER')
+      }
+    }
+  }, 90000)
 })
