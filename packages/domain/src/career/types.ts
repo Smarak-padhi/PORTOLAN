@@ -355,6 +355,19 @@ export type InterviewMode =
 
 export type InterviewPracticeMode = 'GUIDED' | 'MOCK' | 'INDEPENDENT_ASSESSMENT'
 
+export type QuestionSourceProvenance =
+  | 'CURATED_STARTER_BANK'
+  | 'PROJECT_GROUNDED'
+  | 'ADR_GROUNDED'
+  | 'USER_PROVIDED'
+
+export interface CurriculumBreadthMetadata {
+  readonly totalModesCovered: number
+  readonly starterBankNote: string
+  readonly perModeCounts: Readonly<Record<InterviewMode, number>>
+  readonly limitations: readonly string[]
+}
+
 export interface RubricCriterion {
   readonly id: string
   readonly name: string
@@ -378,6 +391,10 @@ export interface InterviewQuestion {
   readonly rubricId: string
   readonly expectedConcepts: readonly string[]
   readonly hints: readonly string[]
+  readonly sourceProvenance: QuestionSourceProvenance
+  readonly topicTag?: string
+  readonly specialization?: string
+  readonly groundedInRefs?: readonly string[]
 }
 
 export interface CriterionScore {
@@ -387,15 +404,45 @@ export interface CriterionScore {
   readonly note: string
 }
 
+export type InterviewRubricDimension =
+  | 'conceptualAccuracy'
+  | 'reasoning'
+  | 'correctness'
+  | 'tradeoffAwareness'
+  | 'explanation'
+  | 'communicationClarity'
+  | 'independence'
+  | 'constraintAdaptation'
+
+export interface StarStructureCheck {
+  readonly applicable: boolean
+  readonly hasSituation: boolean
+  readonly hasTask: boolean
+  readonly hasAction: boolean
+  readonly hasResult: boolean
+  readonly missingComponents: readonly ('SITUATION' | 'TASK' | 'ACTION' | 'RESULT')[]
+}
+
+export interface IntegrityAuditResult {
+  readonly promptInjectionDetected: boolean
+  readonly unverifiedClaimsDetected: boolean
+  readonly flags: readonly string[]
+}
+
 export interface InterviewFeedback {
   readonly questionId: string
   readonly practiceMode: InterviewPracticeMode
   readonly assistanceLevel: AssistanceLevel
   readonly criterionScores: readonly CriterionScore[]
+  readonly dimensionScores: Readonly<Record<InterviewRubricDimension, number>>
   readonly overallScore: number
   readonly strengths: readonly string[]
   readonly gaps: readonly string[]
   readonly nextSteps: readonly string[]
+  readonly uncertaintyNotes: readonly string[]
+  readonly starCheck?: StarStructureCheck
+  readonly integrityAudit: IntegrityAuditResult
+  readonly recommendedEvidenceLevel: LearningEvidenceLevel
   readonly eligibleForMasteryPromotion: boolean
 }
 
@@ -414,11 +461,29 @@ export interface SqlExercise {
   readonly id: string
   readonly title: string
   readonly difficulty: 'FOUNDATIONAL' | 'INTERMEDIATE' | 'ADVANCED'
+  readonly topicTag?: string
   readonly schemaSql: string
+  readonly seedSql: string
   readonly prompt: string
+  readonly referenceSql: string
+  readonly expectedRows: readonly Readonly<Record<string, unknown>>[]
+  readonly orderSensitive?: boolean
   readonly expectedConcepts: readonly string[]
   readonly sampleSolutionOutline: string
   readonly commonPitfalls: readonly string[]
+}
+
+export interface SystemsDesignApproach {
+  readonly name: string
+  readonly summary: string
+  readonly bestWhen: string
+  readonly tradeoffs: readonly string[]
+}
+
+export interface SystemsDesignCounterfactual {
+  readonly constraintChange: string
+  readonly architecturalImpact: string
+  readonly revisedFocus: string
 }
 
 export interface SystemsDesignScenario {
@@ -431,6 +496,8 @@ export interface SystemsDesignScenario {
   readonly constraints: readonly string[]
   readonly keyTradeoffs: readonly string[]
   readonly rubricCriteria: readonly string[]
+  readonly defensibleApproaches: readonly SystemsDesignApproach[]
+  readonly counterfactuals: readonly SystemsDesignCounterfactual[]
 }
 
 export interface AptitudeQuestion {
@@ -440,8 +507,31 @@ export interface AptitudeQuestion {
     | 'COMPLEXITY_ESTIMATION'
     | 'LOGIC'
     | 'NUMERICAL_REASONING'
+    | 'VERBAL_REASONING'
   readonly prompt: string
   readonly options?: readonly string[]
   readonly answer: string
   readonly explanation: string
+}
+
+export interface PlacementActionItem {
+  readonly id: string
+  readonly title: string
+  readonly priority: 'HIGH' | 'MEDIUM' | 'LOW'
+  readonly linkedModule: PortolanModuleLink
+  readonly rationale: string
+}
+
+export interface PlacementCommandSummary {
+  readonly activeGoalCount: number
+  readonly latestResumeVersionCount: number
+  readonly unverifiedResumeClaimCount: number
+  readonly savedApplicationCount: number
+  readonly completedInterviewCount: number
+  readonly averageIndependentScore: number | null
+  readonly weakInterviewModes: readonly InterviewMode[]
+  readonly aptitudeGaps: readonly string[]
+  readonly eligibilityNotes: readonly string[]
+  readonly nextActions: readonly PlacementActionItem[]
+  readonly honestCaveats: readonly string[]
 }
