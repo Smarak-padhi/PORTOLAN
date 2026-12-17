@@ -4,10 +4,10 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: {
     alias: {
-      '@gravitas/core/kernel': path.resolve(__dirname, 'packages/core/src/kernel/index.ts'),
-      '@gravitas/core/dependencies': path.resolve(__dirname, 'packages/core/src/dependencies.ts'),
-      '@gravitas/core': path.resolve(__dirname, 'packages/core/src/index.ts'),
-      '@gravitas/gateways': path.resolve(__dirname, 'packages/gateways/src/index.ts'),
+      '@gravitas/core/kernel': path.resolve(import.meta.dirname, 'packages/core/src/kernel/index.ts'),
+      '@gravitas/core/dependencies': path.resolve(import.meta.dirname, 'packages/core/src/dependencies.ts'),
+      '@gravitas/core': path.resolve(import.meta.dirname, 'packages/core/src/index.ts'),
+      '@gravitas/gateways': path.resolve(import.meta.dirname, 'packages/gateways/src/index.ts'),
     },
   },
   test: {
@@ -22,6 +22,7 @@ export default defineConfig({
       'packages/core/src/kernel/__tests__/**',
     ],
     environment: 'node',
+    maxWorkers: 4,
     testTimeout: 30000,
     hookTimeout: 30000,
   },

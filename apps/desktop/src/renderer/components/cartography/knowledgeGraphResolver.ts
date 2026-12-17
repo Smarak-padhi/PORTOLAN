@@ -17,8 +17,21 @@ import type {
   ReviewState,
 } from './cartographicModel.js'
 
+export const EMPTY_CARTOGRAPHIC_GRAPH: CartographicGraph = {
+  places: [],
+  connections: [],
+}
+
+function isDemoModeEnabled(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('portolan_demo_mode') === '1'
+  } catch {
+    return false
+  }
+}
+
 /**
- * Baseline fallback places for orientation if the local database is brand new.
+ * Baseline demo places for orientation ONLY when demo mode is explicitly enabled.
  */
 export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
   places: [
@@ -262,7 +275,7 @@ export async function resolveCartographicGraph(
   bridge: PortolanDesktopBridge | null
 ): Promise<CartographicGraph> {
   if (!bridge) {
-    return DEFAULT_CARTOGRAPHIC_GRAPH
+    return isDemoModeEnabled() ? DEFAULT_CARTOGRAPHIC_GRAPH : EMPTY_CARTOGRAPHIC_GRAPH
   }
 
   const places: Place[] = []
@@ -309,7 +322,7 @@ export async function resolveCartographicGraph(
       workspaceNodes.length +
       courseDocuments.length
     if (totalRecords === 0) {
-      return DEFAULT_CARTOGRAPHIC_GRAPH
+      return isDemoModeEnabled() ? DEFAULT_CARTOGRAPHIC_GRAPH : EMPTY_CARTOGRAPHIC_GRAPH
     }
 
     // Layout configuration coordinates
@@ -671,6 +684,6 @@ export async function resolveCartographicGraph(
     }
   } catch (err) {
     console.error('[PortolanResolver] Failed to resolve cartographic graph from bridge:', err)
-    return DEFAULT_CARTOGRAPHIC_GRAPH
+    return EMPTY_CARTOGRAPHIC_GRAPH
   }
 }

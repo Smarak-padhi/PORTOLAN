@@ -26,7 +26,7 @@ import type {
 } from './cartographicModel.js'
 import {
   resolveCartographicGraph,
-  DEFAULT_CARTOGRAPHIC_GRAPH,
+  EMPTY_CARTOGRAPHIC_GRAPH,
 } from './knowledgeGraphResolver.js'
 import { PortolanEmbeddedPdfReader } from './PortolanEmbeddedPdfReader.js'
 import {
@@ -86,7 +86,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
   onOpenWorkspaceExplorer,
 }) => {
   // Graph state
-  const [graph, setGraph] = useState<CartographicGraph>(DEFAULT_CARTOGRAPHIC_GRAPH)
+  const [graph, setGraph] = useState<CartographicGraph>(EMPTY_CARTOGRAPHIC_GRAPH)
   const [loading, setLoading] = useState<boolean>(true)
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(initialPlaceId ?? null)
 

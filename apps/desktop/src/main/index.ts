@@ -17,6 +17,7 @@ import { dirname, join, resolve, basename, isAbsolute } from 'node:path'
 import { existsSync, lstatSync, realpathSync, readFileSync, statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { DesktopSupervisor } from './supervisor.js'
+import { buildAuthorizedRestartCaller, buildValidateOllamaStreamSender } from './ipcAuth.js'
 import { resolvePortolanDataRoot, resolveGravitasDataRoot, LocalProfileRegistry } from '@gravitas/core'
 import { PersonalCompassStorage, type SavePersonalCompassInput, type CompassResetSection } from '../compass/personalCompassStorage.js'
 import {
@@ -796,110 +797,15 @@ export function createDesktopTray(): Tray | null {
   }
 }
 
-function isAuthorizedWindowFrame(
-  event: Electron.IpcMainInvokeEvent,
-  targetWindow: BrowserWindow | null,
-  expectedHtmlPath: string
-): boolean {
-  if (!targetWindow || targetWindow.isDestroyed()) {
-    return false
-  }
-  if (!event.sender || event.sender !== targetWindow.webContents) {
-    return false
-  }
-  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
-    return false
-  }
-  if (event.senderFrame.parent !== null) {
-    return false
-  }
-  try {
-    const allowedUrl = pathToFileURL(expectedHtmlPath).href
-    if (event.senderFrame.url !== allowedUrl) {
-      return false
-    }
-  } catch {
-    return false
-  }
-  return true
-}
+export const isAuthorizedRestartCaller = buildAuthorizedRestartCaller(
+  RENDERER_HTML_PATH,
+  COMPANION_HTML_PATH
+)
 
-export function isAuthorizedRestartCaller(
-  event: Electron.IpcMainInvokeEvent,
-  activeWindow: BrowserWindow | null,
-  activeCompanionWindow?: BrowserWindow | null
-): boolean {
-  if (isAuthorizedWindowFrame(event, activeWindow, RENDERER_HTML_PATH)) {
-    return true
-  }
-  if (isAuthorizedWindowFrame(event, activeWindow, COMPANION_HTML_PATH)) {
-    return true
-  }
-  if (activeCompanionWindow && isAuthorizedWindowFrame(event, activeCompanionWindow, COMPANION_HTML_PATH)) {
-    return true
-  }
-  return false
-}
-
-export function validateOllamaStreamSender(
-  event: Electron.IpcMainInvokeEvent,
-  targetWindow: BrowserWindow | null,
-  companionWindow?: BrowserWindow | null
-): { valid: true } | { valid: false; code: string; message: string } {
-  if (
-    !event.sender ||
-    ((!targetWindow || event.sender !== targetWindow.webContents) &&
-      (!companionWindow || event.sender !== companionWindow.webContents))
-  ) {
-    return {
-      valid: false,
-      code: 'ERR_UNAUTHORIZED_SENDER',
-      message: 'Sender is not an authorized window WebContents',
-    }
-  }
-  if (event.sender.isDestroyed() || (event.sender as any).isCrashed?.()) {
-    return {
-      valid: false,
-      code: 'ERR_SENDER_DESTROYED',
-      message: 'Sender WebContents is destroyed or crashed',
-    }
-  }
-  if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
-    return {
-      valid: false,
-      code: 'ERR_SUBFRAME_DISALLOWED',
-      message: 'Subframes and worker contexts are disallowed',
-    }
-  }
-  if (event.senderFrame.parent !== null) {
-    return {
-      valid: false,
-      code: 'ERR_NESTED_FRAME_DISALLOWED',
-      message: 'Nested frames are disallowed',
-    }
-  }
-  try {
-    const allowedRendererUrl = pathToFileURL(RENDERER_HTML_PATH).href
-    const allowedCompanionUrl = pathToFileURL(COMPANION_HTML_PATH).href
-    if (
-      event.senderFrame.url !== allowedRendererUrl &&
-      event.senderFrame.url !== allowedCompanionUrl
-    ) {
-      return {
-        valid: false,
-        code: 'ERR_UNTRUSTED_ORIGIN',
-        message: 'Sender frame URL does not match authorized local file',
-      }
-    }
-  } catch {
-    return {
-      valid: false,
-      code: 'ERR_UNTRUSTED_ORIGIN',
-      message: 'Failed to validate frame URL',
-    }
-  }
-  return { valid: true }
-}
+export const validateOllamaStreamSender = buildValidateOllamaStreamSender(
+  RENDERER_HTML_PATH,
+  COMPANION_HTML_PATH
+)
 
 export type OllamaStreamLifecycleState =
   | 'ACCEPTED'

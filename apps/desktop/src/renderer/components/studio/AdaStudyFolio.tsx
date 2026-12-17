@@ -322,11 +322,21 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     }
   }
 
-  // Active flashcard deck (prefers persisted SQLite FSRS cards when available)
+  const isDemoMode = (() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem('portolan_demo_mode') === '1'
+    } catch {
+      return false
+    }
+  })()
+
+  // Active flashcard deck (strictly real SQLite FSRS cards unless demo mode is explicitly enabled)
   const activeDeck: StudyFlashcard[] =
     dbFlashcards && dbFlashcards.length > 0
       ? dbFlashcards
-      : (currentNote?.subject && DEFAULT_FLASHCARDS[currentNote.subject]) || DEFAULT_FLASHCARDS.Algorithms
+      : isDemoMode
+      ? (currentNote?.subject && DEFAULT_FLASHCARDS[currentNote.subject]) || DEFAULT_FLASHCARDS.Algorithms
+      : []
   const currentCard = activeDeck[flashcardIndex] || activeDeck[0]
 
   const handleCardRating = (rating: 'again' | 'good' | 'easy') => {
@@ -616,6 +626,17 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                 gap: '18px',
               }}
             >
+            {activeDeck.length === 0 || !currentCard ? (
+              <div style={{ textAlign: 'center', padding: '16px 0', color: tokens.textSecondary }}>
+                <div style={{ fontSize: '14px', fontWeight: 600, color: tokens.textPrimary, marginBottom: '6px' }}>
+                  No flashcards in your deck yet
+                </div>
+                <div style={{ fontSize: '12px', color: tokens.textMuted }}>
+                  Create flashcards from your courses or study notes to begin spaced-repetition review.
+                </div>
+              </div>
+            ) : (
+              <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass, fontWeight: 700 }}>
                   ACTIVE RECALL • CARD {flashcardIndex + 1} OF {activeDeck.length} ({currentCard.subject})
@@ -734,6 +755,8 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                   Reveal Solution (KaTeX Math)
                 </button>
               )}
+              </>
+            )}
             </div>
           </div>
         ) : (

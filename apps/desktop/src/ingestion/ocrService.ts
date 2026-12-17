@@ -27,10 +27,96 @@ export interface OcrOptions {
   readonly recognizeImage?: (imageBuffer: Buffer) => Promise<string>
 }
 
+export interface PdfRawImage {
+  readonly data: Uint8Array | Uint8ClampedArray
+  readonly width: number
+  readonly height: number
+  readonly kind?: number
+}
+
+/**
+ * Encodes pdfjs-dist raw pixel buffers (1bpp grayscale, 24bpp RGB, or 32bpp RGBA)
+ * into a standard 24-bit uncompressed BMP buffer readable by tesseract.js.
+ * Zero external native dependencies.
+ */
+export function encodeRawPixelsToBmp(img: PdfRawImage): Buffer | null {
+  const { data, width, height } = img
+  if (!data || width <= 0 || height <= 0) {
+    return null
+  }
+  const pixelCount = width * height
+  // Infer channels if kind is omitted: 1=GRAYSCALE_1BPP, 2=RGB_24BPP, 3=RGBA_32BPP
+  const inferredKind =
+    img.kind ??
+    (data.length >= pixelCount * 4
+      ? 3
+      : data.length >= pixelCount * 3
+      ? 2
+      : data.length >= pixelCount
+      ? 4 // 8bpp grayscale
+      : 1)
+
+  const rowStride = Math.ceil((width * 3) / 4) * 4
+  const pixelArraySize = rowStride * height
+  const headerSize = 54
+  const bmp = Buffer.alloc(headerSize + pixelArraySize)
+
+  // BITMAPFILEHEADER (14 bytes)
+  bmp.write('BM', 0, 'ascii')
+  bmp.writeUInt32LE(headerSize + pixelArraySize, 2)
+  bmp.writeUInt32LE(headerSize, 10)
+
+  // BITMAPINFOHEADER (40 bytes)
+  bmp.writeUInt32LE(40, 14)
+  bmp.writeInt32LE(width, 18)
+  bmp.writeInt32LE(height, 22) // positive = bottom-up
+  bmp.writeUInt16LE(1, 26)
+  bmp.writeUInt16LE(24, 28)
+  bmp.writeUInt32LE(0, 30)
+  bmp.writeUInt32LE(pixelArraySize, 34)
+
+  for (let y = 0; y < height; y++) {
+    const dstRow = headerSize + (height - 1 - y) * rowStride
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x
+      let r = 255
+      let g = 255
+      let b = 255
+      if (inferredKind === 3) {
+        const p = idx * 4
+        r = data[p] ?? 255
+        g = data[p + 1] ?? 255
+        b = data[p + 2] ?? 255
+      } else if (inferredKind === 2) {
+        const p = idx * 3
+        r = data[p] ?? 255
+        g = data[p + 1] ?? 255
+        b = data[p + 2] ?? 255
+      } else if (inferredKind === 4) {
+        const v = data[idx] ?? 255
+        r = v
+        g = v
+        b = v
+      } else {
+        // 1bpp packed MSB first
+        const byteVal = data[Math.floor(idx / 8)] ?? 0xff
+        const bit = (byteVal >> (7 - (idx % 8))) & 1
+        const v = bit ? 255 : 0
+        r = v
+        g = v
+        b = v
+      }
+      const dst = dstRow + x * 3
+      bmp[dst] = b
+      bmp[dst + 1] = g
+      bmp[dst + 2] = r
+    }
+  }
+  return bmp
+}
+
 /**
  * Extracts text from a scanned PDF by rendering pages or running an injected OCR recognizer.
- * Note: In Node without a DOM canvas, callers can provide `recognizeImage` or rely on
- * tesseract.js on pre-rendered page buffers when available.
  */
 export async function extractPdfWithOcr(
   filePath: string,
@@ -75,13 +161,17 @@ export async function extractPdfWithOcr(
         if (ops.fnArray[i] === pdfjs.OPS.paintImageXObject) {
           const imgName = ops.argsArray[i]?.[0]
           if (typeof imgName === 'string' && page.objs.has(imgName)) {
-            const imgObj = page.objs.get(imgName) as { data?: Uint8Array; width?: number; height?: number } | undefined
-            if (imgObj?.data && options.recognizeImage) {
-              const recognized = await options.recognizeImage(Buffer.from(imgObj.data))
-              if (recognized.trim()) imageChunks.push(recognized.trim())
-            } else if (imgObj?.data && worker) {
-              // tesseract.js requires encoded image formats (PNG/BMP); skip raw pixel arrays without encoder
-              // unless an encoded buffer is passed via recognizeImage.
+            const imgObj = page.objs.get(imgName) as PdfRawImage | undefined
+            if (imgObj?.data) {
+              const bmpBuffer = encodeRawPixelsToBmp(imgObj)
+              if (options.recognizeImage) {
+                const recognized = await options.recognizeImage(bmpBuffer ?? Buffer.from(imgObj.data))
+                if (recognized.trim()) imageChunks.push(recognized.trim())
+              } else if (worker && bmpBuffer) {
+                const result = await worker.recognize(bmpBuffer)
+                const text = result.data?.text?.trim() ?? ''
+                if (text) imageChunks.push(text)
+              }
             }
           }
         }

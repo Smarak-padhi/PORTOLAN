@@ -1206,8 +1206,8 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
               backgroundColor: tokens.bgSurface,
               display: 'flex',
               alignItems: 'center',
+              flexWrap: 'wrap',
               gap: '6px',
-              overflowX: 'auto',
             }}
           >
             <button
