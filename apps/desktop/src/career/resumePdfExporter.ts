@@ -38,7 +38,7 @@ export function sanitizeResumePdfFileName(rawName?: string): string {
     .replace(/[/\\]+/g, '-')
     .replace(/\.\.+/g, '')
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^[-.]+|[-.]+$/g, '')
   const nonEmpty = base.length > 0 ? base : `portolan-resume-${Date.now()}`
   return nonEmpty.toLowerCase().endsWith('.pdf') ? nonEmpty : `${nonEmpty}.pdf`
 }

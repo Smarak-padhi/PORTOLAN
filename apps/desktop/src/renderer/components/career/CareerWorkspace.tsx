@@ -82,23 +82,37 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
       setRecommendations(Array.isArray(recs) ? recs : [])
       if (cat) {
         setCatalog(cat)
-        if (!selectedScenarioId && cat.systemsDesignScenarios?.length > 0) {
-          setSelectedScenarioId(cat.systemsDesignScenarios[0].id)
+        if (cat.systemsDesignScenarios?.length > 0) {
+          setSelectedScenarioId((prev) => prev || cat.systemsDesignScenarios[0].id)
         }
-        if (!selectedSqlExerciseId && cat.sqlExercises?.length > 0) {
-          setSelectedSqlExerciseId(cat.sqlExercises[0].id)
-          setSqlDraft('SELECT 1;')
+        if (cat.sqlExercises?.length > 0) {
+          setSelectedSqlExerciseId((prev) => {
+            if (!prev) {
+              setSqlDraft((draft) => draft || 'SELECT 1;')
+              return cat.sqlExercises[0].id
+            }
+            return prev
+          })
         }
       }
-      if (!selectedRoleId && ov?.roleCatalogue?.length > 0) {
-        setSelectedRoleId(ov.roleCatalogue[0].id)
+      if (ov?.roleCatalogue?.length > 0) {
+        setSelectedRoleId((prev) => prev || ov.roleCatalogue[0].id)
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'Failed to load Career workspace')
     } finally {
       setLoading(false)
     }
-  }, [selectedRoleId, selectedScenarioId, selectedSqlExerciseId])
+  }, [])
+
+  const runAction = useCallback(async (fn: () => Promise<void>) => {
+    try {
+      setErrorMessage(null)
+      await fn()
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Operation failed')
+    }
+  }, [])
 
   useEffect(() => {
     void refreshAll()
@@ -144,188 +158,222 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
     boxSizing: 'border-box',
   }
 
-  const handleRecommendWithInterests = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerRecommendRoles) return
-    const interests = interestsInput
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-    const recs = await bridge.careerRecommendRoles(interests.length > 0 ? { interests } : {})
-    setRecommendations(recs)
-    setStatusMessage('Updated role recommendations from your exploratory interests and verified evidence.')
-  }
-
-  const handleBuildAndSaveRoadmap = async (roleId: string) => {
-    const bridge = getBridge()
-    if (!bridge?.careerBuildRoadmap || !bridge?.careerSaveRoadmap) return
-    const built = await bridge.careerBuildRoadmap({
-      roleId,
-      goalKind,
-      targetTimeline,
+  const handleRecommendWithInterests = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerRecommendRoles) return
+      const interests = interestsInput
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+      const recs = await bridge.careerRecommendRoles(interests.length > 0 ? { interests } : {})
+      setRecommendations(recs)
+      setStatusMessage('Updated role recommendations from your exploratory interests and verified evidence.')
     })
-    await bridge.careerSaveRoadmap(built)
-    setStatusMessage(`Saved personalized roadmap for ${built.goal.targetRoleTitle}.`)
-    setActiveTab('ROADMAP')
-    await refreshAll()
-  }
 
-  const handlePauseResumeRoadmap = async (roadmapId: string, action: 'PAUSE' | 'RESUME') => {
-    const bridge = getBridge()
-    if (!bridge?.careerPauseResumeRoadmap) return
-    await bridge.careerPauseResumeRoadmap(roadmapId, action)
-    setStatusMessage(action === 'PAUSE' ? 'Roadmap paused without penalty.' : 'Roadmap resumed.')
-    await refreshAll()
-  }
-
-  const handleMilestoneStatus = async (roadmapId: string, milestoneId: string, status: string) => {
-    const bridge = getBridge()
-    if (!bridge?.careerUpdateMilestoneStatus) return
-    await bridge.careerUpdateMilestoneStatus(roadmapId, milestoneId, status)
-    await refreshAll()
-  }
-
-  const handleAddManualClaim = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerSaveClaim || !newClaimStatement.trim()) return
-    await bridge.careerSaveClaim({
-      section: newClaimSection,
-      statement: newClaimStatement.trim(),
-      provenance: 'STUDENT_PROVIDED',
-      verifiedByStudent: true,
+  const handleBuildAndSaveRoadmap = (roleId: string) =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerBuildRoadmap || !bridge?.careerSaveRoadmap) return
+      const built = await bridge.careerBuildRoadmap({
+        roleId,
+        goalKind,
+        targetTimeline,
+      })
+      await bridge.careerSaveRoadmap(built)
+      setStatusMessage(`Saved personalized roadmap for ${built.goal.targetRoleTitle}.`)
+      setActiveTab('ROADMAP')
+      await refreshAll()
     })
-    setNewClaimStatement('')
-    setStatusMessage('Added student-provided claim to Resume Vault.')
-    await refreshAll()
-  }
 
-  const handleImportVerified = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerImportVerifiedClaims) return
-    const res = await bridge.careerImportVerifiedClaims()
-    setStatusMessage(`Imported ${res.importedCount} verified claims (${res.skippedCount} already present).`)
-    await refreshAll()
-  }
-
-  const handlePreviewUntrusted = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerUntrustedPreviewImport || !untrustedRaw.trim()) return
-    const preview = await bridge.careerUntrustedPreviewImport(untrustedRaw, untrustedFormat)
-    setImportPreview(preview)
-    setStatusMessage('Preview generated. Claims are NOT saved until you explicitly confirm them.')
-  }
-
-  const handleConfirmImported = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerCommitImportedClaims || !importPreview?.extractedClaims?.length) return
-    await bridge.careerCommitImportedClaims(importPreview.extractedClaims, true)
-    setImportPreview(null)
-    setUntrustedRaw('')
-    setStatusMessage('Confirmed imported claims saved as STUDENT_PROVIDED.')
-    await refreshAll()
-  }
-
-  const handleSaveResumeVersion = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerSaveResumeVersion) return
-    const ver = await bridge.careerSaveResumeVersion({ templateId: pdfTemplate })
-    setStatusMessage(`Saved Resume Version ${ver.label}.`)
-    await refreshAll()
-  }
-
-  const handleExportJsonResume = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerExportJsonResume) return
-    const data = await bridge.careerExportJsonResume()
-    setJsonResumePreview(JSON.stringify(data, null, 2))
-    setStatusMessage('Exported JSON Resume preview.')
-  }
-
-  const handleExportPdf = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerExportPdfResume) return
-    const res = await bridge.careerExportPdfResume({ templateId: pdfTemplate })
-    setLastExportResult(res)
-    setStatusMessage(`PDF exported to ${res.filePath}`)
-  }
-
-  const handleAnalyzeAlignment = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerAnalyzeJobAlignment) return
-    const res = await bridge.careerAnalyzeJobAlignment({
-      opportunityId: selectedOpportunityId || undefined,
-      roleTitle: jdRoleTitle || undefined,
-      companyName: jdCompanyName || undefined,
-      jobDescriptionText: jdText || undefined,
+  const handlePauseResumeRoadmap = (roadmapId: string, action: 'PAUSE' | 'RESUME') =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerPauseResumeRoadmap) return
+      await bridge.careerPauseResumeRoadmap(roadmapId, action)
+      setStatusMessage(action === 'PAUSE' ? 'Roadmap paused without penalty.' : 'Roadmap resumed.')
+      await refreshAll()
     })
-    setAlignmentResult(res)
-    const initialApproved: Record<string, boolean> = {}
-    for (const entry of res.tailoringDiff?.entries || []) {
-      initialApproved[entry.claimId] = entry.changed
-    }
-    setApprovedEntryIds(initialApproved)
-    setStatusMessage('Analyzed job alignment against verified claims.')
-    await refreshAll()
-  }
 
-  const handleApproveTailoring = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerApproveTailoringDiff || !alignmentResult?.tailoringDiff) return
-    const approvedEntries = (alignmentResult.tailoringDiff.entries || [])
-      .filter((e: any) => approvedEntryIds[e.claimId])
-      .map((e: any) => ({
-        claimId: e.claimId,
-        proposedStatement: e.suggestedFraming,
-        approved: true,
-      }))
-    const version = await bridge.careerApproveTailoringDiff({
-      roleTitle: alignmentResult.alignment.roleTitle,
-      opportunityId: alignmentResult.alignment.opportunityId,
-      approvedEntries,
+  const handleMilestoneStatus = (roadmapId: string, milestoneId: string, status: string) =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerUpdateMilestoneStatus) return
+      await bridge.careerUpdateMilestoneStatus(roadmapId, milestoneId, status)
+      await refreshAll()
     })
-    setStatusMessage(`Saved tailored resume version: ${version.label}`)
-    await refreshAll()
-  }
 
-  const handleStartInterview = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerInterviewStart) return
-    const session = await bridge.careerInterviewStart({
-      roleId: selectedRoleId || 'backend-engineer',
-      mode: interviewMode,
-      practiceMode,
-      questionCount: 3,
+  const handleAddManualClaim = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerSaveClaim || !newClaimStatement.trim()) return
+      await bridge.careerSaveClaim({
+        section: newClaimSection,
+        statement: newClaimStatement.trim(),
+        provenance: 'STUDENT_PROVIDED',
+        verifiedByStudent: true,
+      })
+      setNewClaimStatement('')
+      setStatusMessage('Added student-provided claim to Resume Vault.')
+      await refreshAll()
     })
-    setActiveSession(session)
-    setStatusMessage(`Started ${practiceMode} interview session (${interviewMode}).`)
-  }
 
-  const handleSubmitInterviewAnswer = async (questionId: string) => {
-    const bridge = getBridge()
-    if (!bridge?.careerInterviewSubmitAnswer || !activeSession) return
-    const responseText = answerDrafts[questionId] || ''
-    if (!responseText.trim()) return
-    const res = await bridge.careerInterviewSubmitAnswer({
-      sessionId: activeSession.id,
-      questionId,
-      responseText,
-      assistanceLevel: practiceMode === 'GUIDED' ? 1 : 0,
+  const handleConfirmClaim = (claimId: string) =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerConfirmClaim) return
+      await bridge.careerConfirmClaim(claimId)
+      setStatusMessage('Claim confirmed by student.')
+      await refreshAll()
     })
-    setActiveSession(res.session)
-    setStatusMessage(
-      `Evaluated response (${res.feedback.overallScore}/100, evidence: ${res.feedback.recommendedEvidenceLevel}).`
-    )
-    await refreshAll()
-  }
 
-  const handleRunSql = async () => {
-    const bridge = getBridge()
-    if (!bridge?.careerRunSqlExercise || !selectedSqlExerciseId) return
-    const res = await bridge.careerRunSqlExercise(selectedSqlExerciseId, sqlDraft)
-    setSqlRunResult(res)
-    setStatusMessage(res.result.passed ? 'SQL query passed expected output!' : 'SQL query executed — inspect feedback.')
-    await refreshAll()
-  }
+  const handleDeleteClaim = (claimId: string) =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerDeleteClaim) return
+      await bridge.careerDeleteClaim(claimId)
+      setStatusMessage('Claim removed from Resume Vault.')
+      await refreshAll()
+    })
+
+  const handleImportVerified = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerImportVerifiedClaims) return
+      const res = await bridge.careerImportVerifiedClaims()
+      setStatusMessage(`Imported ${res.importedCount} verified claims (${res.skippedCount} already present).`)
+      await refreshAll()
+    })
+
+  const handlePreviewUntrusted = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerUntrustedPreviewImport || !untrustedRaw.trim()) return
+      const preview = await bridge.careerUntrustedPreviewImport(untrustedRaw, untrustedFormat)
+      setImportPreview(preview)
+      setStatusMessage('Preview generated. Claims are NOT saved until you explicitly confirm them.')
+    })
+
+  const handleConfirmImported = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerCommitImportedClaims || !importPreview?.extractedClaims?.length) return
+      await bridge.careerCommitImportedClaims(importPreview.extractedClaims, true)
+      setImportPreview(null)
+      setUntrustedRaw('')
+      setStatusMessage('Confirmed imported claims saved as STUDENT_PROVIDED.')
+      await refreshAll()
+    })
+
+  const handleSaveResumeVersion = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerSaveResumeVersion) return
+      const ver = await bridge.careerSaveResumeVersion({ templateId: pdfTemplate })
+      setStatusMessage(`Saved Resume Version ${ver.label}.`)
+      await refreshAll()
+    })
+
+  const handleExportJsonResume = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerExportJsonResume) return
+      const data = await bridge.careerExportJsonResume()
+      setJsonResumePreview(JSON.stringify(data, null, 2))
+      setStatusMessage('Exported JSON Resume preview.')
+    })
+
+  const handleExportPdf = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerExportPdfResume) return
+      const res = await bridge.careerExportPdfResume({ templateId: pdfTemplate })
+      setLastExportResult(res)
+      setStatusMessage(`PDF exported to ${res.filePath}`)
+    })
+
+  const handleAnalyzeAlignment = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerAnalyzeJobAlignment) return
+      const res = await bridge.careerAnalyzeJobAlignment({
+        opportunityId: selectedOpportunityId || undefined,
+        roleTitle: jdRoleTitle || undefined,
+        companyName: jdCompanyName || undefined,
+        jobDescriptionText: jdText || undefined,
+      })
+      setAlignmentResult(res)
+      const initialApproved: Record<string, boolean> = {}
+      for (const entry of res.tailoringDiff?.entries || []) {
+        initialApproved[entry.claimId] = entry.changed
+      }
+      setApprovedEntryIds(initialApproved)
+      setStatusMessage('Analyzed job alignment against verified claims.')
+      await refreshAll()
+    })
+
+  const handleApproveTailoring = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerApproveTailoringDiff || !alignmentResult?.tailoringDiff) return
+      const approvedEntries = (alignmentResult.tailoringDiff.entries || [])
+        .filter((e: any) => approvedEntryIds[e.claimId])
+        .map((e: any) => ({
+          claimId: e.claimId,
+          proposedStatement: e.suggestedFraming,
+          approved: true,
+        }))
+      const version = await bridge.careerApproveTailoringDiff({
+        roleTitle: alignmentResult.alignment.roleTitle,
+        opportunityId: alignmentResult.alignment.opportunityId,
+        approvedEntries,
+      })
+      setStatusMessage(`Saved tailored resume version: ${version.label}`)
+      await refreshAll()
+    })
+
+  const handleStartInterview = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerInterviewStart) return
+      const session = await bridge.careerInterviewStart({
+        roleId: selectedRoleId || 'backend-engineer',
+        mode: interviewMode,
+        practiceMode,
+        questionCount: 3,
+      })
+      setActiveSession(session)
+      setStatusMessage(`Started ${practiceMode} interview session (${interviewMode}).`)
+    })
+
+  const handleSubmitInterviewAnswer = (questionId: string) =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerInterviewSubmitAnswer || !activeSession) return
+      const responseText = answerDrafts[questionId] || ''
+      if (!responseText.trim()) return
+      const res = await bridge.careerInterviewSubmitAnswer({
+        sessionId: activeSession.id,
+        questionId,
+        responseText,
+        assistanceLevel: practiceMode === 'GUIDED' ? 1 : 0,
+      })
+      setActiveSession(res.session)
+      setStatusMessage(
+        `Evaluated response (${res.feedback.overallScore}/100, evidence: ${res.feedback.recommendedEvidenceLevel}).`
+      )
+      await refreshAll()
+    })
+
+  const handleRunSql = () =>
+    runAction(async () => {
+      const bridge = getBridge()
+      if (!bridge?.careerRunSqlExercise || !selectedSqlExerciseId) return
+      const res = await bridge.careerRunSqlExercise(selectedSqlExerciseId, sqlDraft)
+      setSqlRunResult(res)
+      setStatusMessage(res.result.passed ? 'SQL query passed expected output!' : 'SQL query executed — inspect feedback.')
+      await refreshAll()
+    })
 
   const roles: any[] = overview?.roleCatalogue || []
   const selectedRole = roles.find((r) => r.id === selectedRoleId) || roles[0] || null
@@ -736,6 +784,24 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                           </div>
                           <div style={{ fontSize: '13px' }}>{c.statement}</div>
                         </div>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          {!c.verifiedByStudent && (
+                            <button
+                              type="button"
+                              style={btnSecondaryStyle}
+                              onClick={() => void handleConfirmClaim(c.id)}
+                            >
+                              Confirm
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            style={btnSecondaryStyle}
+                            onClick={() => void handleDeleteClaim(c.id)}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                     )
                   })}
@@ -942,6 +1008,30 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                               </span>
                             )}
                           </div>
+                          {fb && (
+                            <div style={{ marginTop: '8px', fontSize: '12px', color: tokens.textSecondary, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              {fb.strengths?.length > 0 && (
+                                <div>
+                                  <strong style={{ color: '#81B29A' }}>Strengths:</strong> {fb.strengths.join(' ')}
+                                </div>
+                              )}
+                              {fb.gaps?.length > 0 && (
+                                <div>
+                                  <strong style={{ color: '#E07A5F' }}>Gaps:</strong> {fb.gaps.join(' ')}
+                                </div>
+                              )}
+                              {fb.nextSteps?.length > 0 && (
+                                <div>
+                                  <strong>Next Steps:</strong> {fb.nextSteps.join(' ')}
+                                </div>
+                              )}
+                              {fb.integrityAudit?.flags?.length > 0 && (
+                                <div style={{ color: '#E07A5F' }}>
+                                  <strong>Integrity Audit:</strong> {fb.integrityAudit.flags.join(' ')}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )
                     })}
@@ -1017,6 +1107,24 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                           : sqlRunResult.result?.error || sqlRunResult.result?.feedbackNotes?.join(' ')}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* Interview & SQL Practice History */}
+                {(overview?.interviewSessions?.length > 0 || overview?.sqlAttempts?.length > 0) && (
+                  <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ fontWeight: 600, fontSize: '13.5px' }}>Interview &amp; SQL Practice History</div>
+                    {overview?.interviewSessions?.slice(0, 5).map((s: any) => (
+                      <div key={s.id} style={{ fontSize: '12px', color: tokens.textSecondary }}>
+                        <strong>{s.mode}</strong> ({s.practiceMode}) — {s.feedbacks?.length ?? 0}/{s.questions?.length ?? 0} answered ·{' '}
+                        {s.completedAt ? 'Completed' : 'In Progress'}
+                      </div>
+                    ))}
+                    {overview?.sqlAttempts?.slice(0, 5).map((a: any) => (
+                      <div key={a.id} style={{ fontSize: '12px', color: a.passed ? '#81B29A' : '#E07A5F' }}>
+                        SQL [{a.exerciseId}]: {a.passed ? 'PASS' : 'FAIL'} ({a.rowCount} rows)
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

@@ -16,6 +16,7 @@ import {
   exportResumeToPdf,
   extractPdfTextForVerification,
   resolveSafeResumeExportPath,
+  sanitizeResumePdfFileName,
 } from '../resumePdfExporter.js'
 import { CareerWorkspace } from '../../renderer/components/career/CareerWorkspace.js'
 import { SLATE_TOKENS } from '../../renderer/components/studio/telemetryCodexTokens.js'
@@ -204,6 +205,50 @@ describe('Phase 6 Portolan Career — Storage, IPC, PDF & DailyCompass', () => {
     expect(committed.length).toBeGreaterThan(0)
     expect(committed[0].provenance).toBe('STUDENT_PROVIDED')
     expect(committed[0].verifiedByStudent).toBe(true)
+
+    // Confirming and deleting an AI_ASSISTED claim via IPC
+    const confirmedAi = (await invoke('portolan:career:confirm-claim', {
+      claimId: aiClaim.id,
+    })) as any
+    expect(confirmedAi.verifiedByStudent).toBe(true)
+    expect(confirmedAi.provenance).toBe('AI_ASSISTED')
+
+    const delRes = (await invoke('portolan:career:delete-claim', {
+      claimId: aiClaim.id,
+    })) as any
+    expect(delRes.deleted).toBe(true)
+    expect(careerStore.getClaim(aiClaim.id)).toBeNull()
+  })
+
+  it('builds, saves, pauses/resumes roadmaps and updates milestone status via IPC', async () => {
+    const { invoke } = setupCareerIpc(true)
+    const built = (await invoke('portolan:career:build-roadmap', {
+      roleId: 'backend-engineer',
+      goalKind: 'INTERNSHIP',
+      targetTimeline: '6_MONTHS',
+    })) as any
+    expect(built.roadmap.milestones.length).toBeGreaterThan(0)
+
+    await invoke('portolan:career:save-roadmap', built)
+    const paused = (await invoke('portolan:career:pause-resume-roadmap', {
+      roadmapId: built.roadmap.id,
+      action: 'PAUSE',
+    })) as any
+    expect(paused.status).toBe('PAUSED')
+
+    const resumed = (await invoke('portolan:career:pause-resume-roadmap', {
+      roadmapId: built.roadmap.id,
+      action: 'RESUME',
+    })) as any
+    expect(resumed.status).toBe('ACTIVE')
+
+    const msId = resumed.milestones[0].id
+    const updated = (await invoke('portolan:career:update-milestone-status', {
+      roadmapId: built.roadmap.id,
+      milestoneId: msId,
+      status: 'COMPLETED',
+    })) as any
+    expect(updated.milestones.find((m: any) => m.id === msId).status).toBe('COMPLETED')
   })
 
   it('builds tailoring diff without inventing claims and rejects unverified tailoring approval', async () => {
@@ -258,7 +303,9 @@ describe('Phase 6 Portolan Career — Storage, IPC, PDF & DailyCompass', () => {
   it('exports local PDF within profile containment and verifies selectable text via pdfjs-dist', async () => {
     const { dir, invoke } = setupCareerIpc(true)
 
-    // Path containment check blocks traversal
+    // Path containment check blocks traversal and dot-only filenames
+    expect(sanitizeResumePdfFileName('.')).not.toBe('.pdf')
+    expect(sanitizeResumePdfFileName('..')).not.toBe('.pdf')
     const safePath = resolveSafeResumeExportPath(dir, '../escape/evil.pdf')
     expect(safePath.startsWith(path.resolve(dir, 'exports', 'resumes'))).toBe(true)
 
