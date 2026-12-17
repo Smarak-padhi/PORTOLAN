@@ -41,6 +41,8 @@ import { IDEAS_VAULT_DDL } from '../assistant/ideasVault.js'
 import { LearningSessionStorage } from './sessionStorage.js'
 import { ContextAssemblyService } from './contextAssemblyService.js'
 import { RecentActivityService } from '../activity/recentActivityService.js'
+import { SqliteEvidenceStorage } from '../companion/evidenceStorage.js'
+import { selectNextAssistanceStage } from '@portolan/domain'
 
 export class SocraticTutorEngine {
   private readonly storage: IngestionStorage
@@ -48,6 +50,7 @@ export class SocraticTutorEngine {
   private readonly sessionStorage: LearningSessionStorage
   private readonly contextAssemblyService: ContextAssemblyService
   private readonly recentActivityService: RecentActivityService
+  private readonly evidenceStorage: SqliteEvidenceStorage
 
   public constructor(storage: IngestionStorage, llmClient?: AssignmentAnalysisLlmClient) {
     this.storage = storage
@@ -56,6 +59,7 @@ export class SocraticTutorEngine {
     this.sessionStorage = new LearningSessionStorage(db)
     this.contextAssemblyService = new ContextAssemblyService(db)
     this.recentActivityService = new RecentActivityService(db)
+    this.evidenceStorage = new SqliteEvidenceStorage(db)
   }
 
   public getStorage(): IngestionStorage {
@@ -185,7 +189,17 @@ export class SocraticTutorEngine {
     }
 
     const mode = input.mode || session.mode
-    const helpLevel = input.helpLevel || 'NUDGE'
+    const helpLevel =
+      input.requestedDirectSolution
+        ? 'DEEP_HELP'
+        : input.helpLevel || 'NUDGE'
+    const stageSpec = selectNextAssistanceStage({
+      currentStage: input.assistanceStage ?? 1,
+      preference: input.interactionPreference ?? 'GUIDED_SOCRATIC',
+      requestedDirectSolution: input.requestedDirectSolution,
+      attemptSubmitted: Boolean(input.studentMessage?.trim()),
+      independentPracticeMode: input.independentPracticeMode,
+    })
 
     // Immediate cancellation check
     if (options?.signal?.aborted) {
@@ -222,6 +236,51 @@ export class SocraticTutorEngine {
       session,
       studentMessage: input.studentMessage,
     })
+
+    // Independent Practice Mode: generative AI disabled, deterministic self-assessment recorded
+    if (input.independentPracticeMode) {
+      const practiceMsg = [
+        `Independent Practice Mode (Generative AI Disabled):`,
+        `Your attempt for "${session.learningObjective || session.title}" has been logged without AI assistance.`,
+        assembledContext.candidateCitations.length > 0
+          ? `Review your own notes/sources (${assembledContext.candidateCitations.slice(0, 2).map((c) => c.documentId).join(', ')}) to verify your reasoning.`
+          : 'Verify your reasoning against your course materials or test cases.',
+      ].join('\n\n')
+      this.sessionStorage.addMessage(session.id, {
+        role: 'tutor',
+        content: practiceMsg,
+        helpLevel: 'NUDGE',
+        groundingBasis: 'INSUFFICIENT_CONTEXT',
+        citations: assembledContext.candidateCitations.slice(0, 3),
+      })
+      try {
+        const skillId = (session.courseId || session.title || 'general')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+        await this.evidenceStorage.recordAbility({
+          id: '',
+          skillId,
+          skillName: session.title,
+          domain: session.courseName || 'General',
+          evidenceLevel: 'INDEPENDENTLY_DEMONSTRATED',
+          assistanceLevel: 0,
+          outcome: 'PASS',
+          sourceKind: 'TUTOR',
+          artifactRef: session.id,
+          assessmentContext: 'Independent Practice Mode (no AI)',
+          verifiedAt: new Date().toISOString(),
+        })
+      } catch {}
+      return {
+        success: true,
+        response: practiceMsg,
+        citations: assembledContext.candidateCitations.slice(0, 3),
+        groundingBasis: 'INSUFFICIENT_CONTEXT',
+        helpLevel,
+        mode,
+        assistanceStageSpec: stageSpec,
+      }
+    }
 
     // 3. Fetch prior conversation turns for prompt
     const allMessages = this.sessionStorage.getMessages(session.id)
@@ -265,7 +324,7 @@ export class SocraticTutorEngine {
         citations: citedSources,
       })
 
-      // 9. Record session in recent learning activity
+      // 9. Record session in recent learning activity & transparent evidence
       this.recentActivityService.recordActivity({
         activityType: 'SESSION',
         entityId: session.id,
@@ -273,6 +332,24 @@ export class SocraticTutorEngine {
         subtitle: mode,
         courseId: session.courseId || undefined,
       })
+      try {
+        const skillId = (session.courseId || session.title || 'general')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+        await this.evidenceStorage.recordAbility({
+          id: '',
+          skillId,
+          skillName: session.title,
+          domain: session.courseName || 'General',
+          evidenceLevel: stageSpec.recordedAssistanceLevel > 0 ? 'GUIDED_SOLVED' : 'EXPOSED',
+          assistanceLevel: stageSpec.recordedAssistanceLevel,
+          outcome: 'PASS',
+          sourceKind: 'TUTOR',
+          artifactRef: session.id,
+          assessmentContext: `Stage ${stageSpec.stage}: ${stageSpec.name}`,
+          verifiedAt: new Date().toISOString(),
+        })
+      } catch {}
 
       const retrievedSources =
         citedSources.length === 0 && assembledContext.candidateCitations.length > 0
@@ -287,6 +364,7 @@ export class SocraticTutorEngine {
         groundingBasis,
         helpLevel,
         mode,
+        assistanceStageSpec: stageSpec,
       }
     } catch (err: any) {
       if (options?.signal?.aborted || err?.name === 'AbortError' || err?.code === 'CANCELLED') {

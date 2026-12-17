@@ -1714,6 +1714,15 @@ export interface PortolanDesktopBridge {
     itemId: string,
     disposition: import('@portolan/domain').CompassDisposition
   ): Promise<Record<string, import('@portolan/domain').CompassDisposition>>
+
+  // Mode 3 BYOK AI Gateway (Phase 2 Slice 5)
+  getByokAiStatus?(): Promise<readonly import('@portolan/domain').AiProviderHealth[]>
+  configureByokAiProvider?(input: {
+    providerId: string
+    apiKey?: string
+    consentGranted?: boolean
+  }): Promise<{ providerId: string; consentGranted: boolean; hasCredential: boolean }>
+  clearByokAiProvider?(providerId: string): Promise<boolean>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

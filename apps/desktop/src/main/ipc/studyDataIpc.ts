@@ -1,6 +1,8 @@
-import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
+import { safeStorage, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
+import fs from 'node:fs'
 import { LocalProfileRegistry } from '@gravitas/core'
+import { ModelCredentialBroker, createByokAdapter, type ByokProviderId } from '@gravitas/gateways'
 import { buildDailyCompass, type CompassDisposition } from '@portolan/domain'
 import { extractPdfWithOcr } from '../../ingestion/ocrService.js'
 import { IdeasVaultStore } from '../../assistant/ideasVault.js'
@@ -394,5 +396,98 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     }
     storage.saveProfile({ compassDispositions: updatedDispositions })
     return updatedDispositions
+  })
+
+  // ── Mode 3 BYOK AI Provider Configuration (safeStorage + Explicit Consent) ─
+  const byokProviders: readonly ByokProviderId[] = ['openai', 'groq', 'openrouter', 'gemini', 'anthropic']
+  const byokConsentByProvider = new Map<ByokProviderId, boolean>()
+  const byokBroker = ModelCredentialBroker.getInstance()
+
+  const credStorePath = () => path.join(getBaseDataRoot(), 'byok-credentials.enc.json')
+  byokBroker.attachPersistence({
+    loadAll: () => {
+      try {
+        if (!fs.existsSync(credStorePath())) return {}
+        const raw = JSON.parse(fs.readFileSync(credStorePath(), 'utf8')) as Record<string, string>
+        const out: Record<string, string> = {}
+        for (const [k, enc] of Object.entries(raw)) {
+          if (safeStorage?.isEncryptionAvailable?.()) {
+            out[k] = safeStorage.decryptString(Buffer.from(enc, 'base64'))
+          }
+        }
+        return out
+      } catch {
+        return {}
+      }
+    },
+    save: (ref, secret) => {
+      try {
+        if (!safeStorage?.isEncryptionAvailable?.()) return
+        let existing: Record<string, string> = {}
+        if (fs.existsSync(credStorePath())) {
+          existing = JSON.parse(fs.readFileSync(credStorePath(), 'utf8'))
+        }
+        existing[ref] = safeStorage.encryptString(secret).toString('base64')
+        fs.mkdirSync(path.dirname(credStorePath()), { recursive: true })
+        fs.writeFileSync(credStorePath(), JSON.stringify(existing, null, 2), 'utf8')
+      } catch {}
+    },
+    remove: (ref) => {
+      try {
+        if (!fs.existsSync(credStorePath())) return
+        const existing = JSON.parse(fs.readFileSync(credStorePath(), 'utf8')) as Record<string, string>
+        delete existing[ref]
+        fs.writeFileSync(credStorePath(), JSON.stringify(existing, null, 2), 'utf8')
+      } catch {}
+    },
+  })
+
+  handle('gravitas:ai-byok-status', async (event) => {
+    assertSender(event)
+    const results = await Promise.all(
+      byokProviders.map(async (providerId) => {
+        const adapter = createByokAdapter({
+          providerId,
+          broker: byokBroker,
+          isConsentGranted: () => byokConsentByProvider.get(providerId) === true,
+        })
+        return adapter.checkHealth()
+      })
+    )
+    return results
+  })
+
+  handle('gravitas:ai-byok-configure', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { providerId?: unknown; apiKey?: unknown; consentGranted?: unknown } | undefined
+    if (
+      !p ||
+      typeof p.providerId !== 'string' ||
+      !byokProviders.includes(p.providerId as ByokProviderId)
+    ) {
+      throw new Error('INVALID_ARGUMENT: valid BYOK providerId is required')
+    }
+    const providerId = p.providerId as ByokProviderId
+    if (typeof p.consentGranted === 'boolean') {
+      byokConsentByProvider.set(providerId, p.consentGranted)
+    }
+    if (typeof p.apiKey === 'string' && p.apiKey.trim()) {
+      byokBroker.registerSecret(providerId, p.apiKey.trim())
+    }
+    const handleInfo = byokBroker.getCredentialHandle(providerId)
+    return {
+      providerId,
+      consentGranted: byokConsentByProvider.get(providerId) === true,
+      hasCredential: handleInfo.isAvailable,
+    }
+  })
+
+  handle('gravitas:ai-byok-clear', async (event, providerId: unknown) => {
+    assertSender(event)
+    if (typeof providerId !== 'string' || !byokProviders.includes(providerId as ByokProviderId)) {
+      throw new Error('INVALID_ARGUMENT: valid BYOK providerId is required')
+    }
+    byokConsentByProvider.set(providerId as ByokProviderId, false)
+    return byokBroker.clearSecret(providerId)
   })
 }

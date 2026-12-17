@@ -15,11 +15,34 @@ export interface ModelCredentialHandle {
   readonly redactedPreview: string;
 }
 
+export interface CredentialVaultPersistence {
+  loadAll(): Record<string, string>;
+  save(ref: string, secret: string): void;
+  remove(ref: string): void;
+}
+
 export class ModelCredentialBroker {
   private static instance: ModelCredentialBroker | null = null;
   private readonly vault = new Map<string, string>(); // ref -> rawSecret
+  private persistence: CredentialVaultPersistence | null = null;
 
-  public constructor() {}
+  public constructor(persistence?: CredentialVaultPersistence) {
+    if (persistence) {
+      this.attachPersistence(persistence);
+    }
+  }
+
+  public attachPersistence(persistence: CredentialVaultPersistence): void {
+    this.persistence = persistence;
+    try {
+      const loaded = persistence.loadAll();
+      for (const [ref, secret] of Object.entries(loaded)) {
+        if (typeof secret === 'string' && secret.trim()) {
+          this.vault.set(ref, secret.trim());
+        }
+      }
+    } catch {}
+  }
 
   public static getInstance(): ModelCredentialBroker {
     if (!ModelCredentialBroker.instance) {
@@ -39,6 +62,7 @@ export class ModelCredentialBroker {
     const cleanSecret = secretValue.trim();
     const ref = `vault:cred:${providerId}`;
     this.vault.set(ref, cleanSecret);
+    this.persistence?.save(ref, cleanSecret);
     return ref;
   }
 
@@ -82,6 +106,7 @@ export class ModelCredentialBroker {
     const ref = credentialRefOrProviderId.startsWith('vault:cred:')
       ? credentialRefOrProviderId
       : `vault:cred:${credentialRefOrProviderId}`
+    this.persistence?.remove(ref);
     return this.vault.delete(ref);
   }
 

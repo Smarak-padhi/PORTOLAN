@@ -122,6 +122,10 @@ export interface QuerySessionInput {
   readonly studentAction?: 'HINT' | 'SIMPLER' | 'EXAMPLE' | 'DEEPER' | 'WORKED_SOLUTION' | 'CHALLENGE' | 'RETRY'
   readonly model?: string
   readonly requestId?: string
+  readonly assistanceStage?: import('@portolan/domain').AssistanceStage
+  readonly interactionPreference?: import('@portolan/domain').AssistanceInteractionPreference
+  readonly requestedDirectSolution?: boolean
+  readonly independentPracticeMode?: boolean
 }
 
 export interface QuerySessionResult {
@@ -132,6 +136,7 @@ export interface QuerySessionResult {
   readonly groundingBasis: GroundingBasis
   readonly helpLevel: TutorHelpLevel
   readonly mode: LearningSessionMode
+  readonly assistanceStageSpec?: import('@portolan/domain').AssistanceStageSpec
   readonly errorCode?: string
   readonly errorMessage?: string
 }

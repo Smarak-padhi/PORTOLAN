@@ -756,6 +756,15 @@ const bridge: GravitasDesktopBridge = {
   setDailyCompassDisposition: async (itemId: string, disposition: 'PENDING' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED') => {
     return ipcRenderer.invoke('gravitas:daily-compass-disposition', { itemId, disposition })
   },
+  getByokAiStatus: async () => {
+    return ipcRenderer.invoke('gravitas:ai-byok-status')
+  },
+  configureByokAiProvider: async (input: { providerId: string; apiKey?: string; consentGranted?: boolean }) => {
+    return ipcRenderer.invoke('gravitas:ai-byok-configure', input)
+  },
+  clearByokAiProvider: async (providerId: string) => {
+    return ipcRenderer.invoke('gravitas:ai-byok-clear', providerId)
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

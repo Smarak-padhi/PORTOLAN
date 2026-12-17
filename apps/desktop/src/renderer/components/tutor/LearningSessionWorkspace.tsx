@@ -118,6 +118,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
   const [messages, setMessages] = useState<LearningSessionMessageRecord[]>([])
   const [inputText, setInputText] = useState('')
   const [activeHelpLevel, setActiveHelpLevel] = useState<TutorHelpLevel>('NUDGE')
+  const [independentPracticeMode, setIndependentPracticeMode] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submittingElapsedSec, setSubmittingElapsedSec] = useState(0)
   const [lastRetrievedSources, setLastRetrievedSources] = useState<readonly TutorCitation[]>([])
@@ -268,7 +269,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
 
   // Handle Send Message or Trigger Student Action
   const handleSendMessage = useCallback(
-    async (textToSend?: string, studentAction?: any) => {
+    async (textToSend?: string, studentAction?: any, requestedDirectSolution?: boolean) => {
       if (!currentSession) return
       const text = (textToSend || inputText).trim()
       if (!text && !studentAction) return
@@ -297,6 +298,8 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
           studentAction,
           model: selectedModel || undefined,
           requestId: reqId,
+          requestedDirectSolution,
+          independentPracticeMode,
         })
 
         if (!result.success) {
@@ -1228,6 +1231,45 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
               }}
             >
               💡 Give me a hint
+            </button>
+            <button
+              onClick={() => handleSendMessage('Please explain the full solution directly.', 'WORKED_SOLUTION', true)}
+              disabled={isSubmitting || !currentSession || independentPracticeMode}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '3px 8px',
+                borderRadius: '12px',
+                backgroundColor: tokens.bgMain,
+                border: `1px solid ${tokens.borderMuted}`,
+                color: tokens.textSecondary,
+                fontSize: '10px',
+                cursor: independentPracticeMode ? 'not-allowed' : 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Explain Directly (Stage 7)
+            </button>
+            <button
+              type="button"
+              onClick={() => setIndependentPracticeMode((v) => !v)}
+              aria-pressed={independentPracticeMode}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '3px 8px',
+                borderRadius: '12px',
+                backgroundColor: independentPracticeMode ? 'rgba(86, 182, 194, 0.16)' : tokens.bgMain,
+                border: `1px solid ${independentPracticeMode ? '#56B6C2' : tokens.borderMuted}`,
+                color: independentPracticeMode ? '#56B6C2' : tokens.textSecondary,
+                fontSize: '10px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {independentPracticeMode ? 'Independent Practice (No AI: ON)' : 'Independent Practice (No AI)'}
             </button>
             <button
               onClick={() => handleSendMessage('', 'SIMPLER')}
