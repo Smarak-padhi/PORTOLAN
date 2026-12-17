@@ -38,18 +38,27 @@ function isEarlyStage(year: AcademicYearStage): boolean {
 
 export function buildCareerRoadmap(input: BuildCareerRoadmapInput): CareerRoadmap {
   const nowIso = input.nowIso ?? new Date().toISOString()
-  const role =
-    input.role ??
-    getRoleById(input.goal.targetRoleId) ??
-    ROLE_CATALOGUE[0]!
+  const resolvedRole = input.role ?? getRoleById(input.goal.targetRoleId)
+  const role = resolvedRole ?? ROLE_CATALOGUE[0]!
 
-  const effectiveWeeklyHours = Math.max(
-    1,
-    Math.round(input.goal.weeklyHours || input.profile.weeklyAvailableHours || 6),
-  )
+  const rawGoalHours =
+    Number.isFinite(input.goal.weeklyHours) && input.goal.weeklyHours > 0
+      ? input.goal.weeklyHours
+      : undefined
+  const rawProfileHours =
+    Number.isFinite(input.profile.weeklyAvailableHours) && input.profile.weeklyAvailableHours > 0
+      ? input.profile.weeklyAvailableHours
+      : undefined
+  const effectiveWeeklyHours = Math.max(1, Math.round(rawGoalHours ?? rawProfileHours ?? 6))
 
   const milestones: CareerMilestone[] = []
   const adaptationNotes: string[] = []
+
+  if (!resolvedRole) {
+    adaptationNotes.push(
+      `Target role "${input.goal.targetRoleId}" was not found in the catalogue; defaulted to ${role.title}.`,
+    )
+  }
 
   const skillMap = new Map(
     input.profile.skills.map((s) => [s.skillId.toLowerCase(), s]),
@@ -63,20 +72,26 @@ export function buildCareerRoadmap(input: BuildCareerRoadmapInput): CareerRoadma
   )
   adaptationNotes.push(`Paced at ${effectiveWeeklyHours} hours/week.`)
 
-  // 1. Weak-area remediation milestones (always HIGH priority)
-  for (const [idx, weakArea] of input.profile.weakAreas.entries()) {
+  // 1. Weak-area remediation milestones (always HIGH priority, case-insensitively deduplicated)
+  const seenWeakAreas = new Set<string>()
+  let weakIdx = 0
+  for (const weakArea of input.profile.weakAreas) {
     const trimmed = weakArea.trim()
     if (!trimmed) continue
-    const lower = trimmed.toLowerCase()
+    const weakKey = trimmed.toLowerCase()
+    if (seenWeakAreas.has(weakKey)) continue
+    seenWeakAreas.add(weakKey)
+    weakIdx += 1
+
     const linkedModule =
-      lower.includes('dsa') || lower.includes('algorithm') || lower.includes('complexity')
+      weakKey.includes('dsa') || weakKey.includes('algorithm') || weakKey.includes('complexity')
         ? 'DSA'
-        : lower.includes('project') || lower.includes('architecture')
+        : weakKey.includes('project') || weakKey.includes('architecture')
           ? 'PROJECTS'
           : 'COURSES'
 
     milestones.push({
-      id: `ms-weak-${idx + 1}`,
+      id: `ms-weak-${weakIdx}`,
       title: `Remediate weak area: ${trimmed}`,
       description: `Close foundational gaps in "${trimmed}" through unassisted recall and worked verification.`,
       linkedModule,
@@ -146,9 +161,9 @@ export function buildCareerRoadmap(input: BuildCareerRoadmapInput): CareerRoadma
     })
   }
 
-  // 4. Verified Project milestone (or Defense if projects already exist)
+  // 4. Verified Project milestone (CODE_GEN_ASSISTED never counts as independent proof)
   const verifiedProjects = input.profile.portfolioProjects.filter(
-    (p) => p.verifiedMilestonesCompleted > 0,
+    (p) => p.verifiedMilestonesCompleted > 0 && p.provenance !== 'CODE_GEN_ASSISTED',
   )
   if (verifiedProjects.length === 0) {
     milestones.push({
@@ -225,6 +240,7 @@ export function buildCareerRoadmap(input: BuildCareerRoadmapInput): CareerRoadma
 }
 
 export function pauseCareerRoadmap(roadmap: CareerRoadmap, nowIso = new Date().toISOString()): CareerRoadmap {
+  if (roadmap.status === 'COMPLETED') return roadmap
   return {
     ...roadmap,
     status: 'PAUSED',
@@ -236,6 +252,7 @@ export function pauseCareerRoadmap(roadmap: CareerRoadmap, nowIso = new Date().t
 }
 
 export function resumeCareerRoadmap(roadmap: CareerRoadmap, nowIso = new Date().toISOString()): CareerRoadmap {
+  if (roadmap.status === 'COMPLETED') return roadmap
   return {
     ...roadmap,
     status: 'ACTIVE',

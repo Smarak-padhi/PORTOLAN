@@ -542,13 +542,39 @@ function normalizeToken(value: string): string {
   return value.trim().toLowerCase()
 }
 
+function normalizePhrase(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[_/,-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+}
+
+function tokenizeWords(value: string): Set<string> {
+  return new Set(
+    normalizePhrase(value)
+      .split(/\s+/)
+      .filter(Boolean),
+  )
+}
+
+function matchesTerm(haystackText: string, haystackWords: ReadonlySet<string>, needle: string): boolean {
+  const norm = normalizePhrase(needle)
+  if (!norm) return false
+  if (norm.length <= 3 && !norm.includes(' ')) {
+    return haystackWords.has(norm)
+  }
+  return haystackWords.has(norm) || haystackText.includes(norm)
+}
+
 /**
  * Deterministic, beginner-friendly role recommendation.
  * Zero personality gatekeeping: never excludes roles due to missing experience.
  */
 export function recommendRoles(input: RoleRecommendationInput): readonly RoleRecommendation[] {
-  const interestTokens = input.interests.map(normalizeToken).filter(Boolean)
-  const domainToken = input.engineeringDomain ? normalizeToken(input.engineeringDomain) : ''
+  const interestTokens = input.interests.map(normalizePhrase).filter(Boolean)
+  const domainToken = input.engineeringDomain ? normalizePhrase(input.engineeringDomain).replace(/\s+/g, '_') : ''
+  const domainPhrase = input.engineeringDomain ? normalizePhrase(input.engineeringDomain) : ''
   const skills = input.demonstratedSkills ?? []
 
   const scored = ROLE_CATALOGUE.map((role) => {
@@ -556,16 +582,18 @@ export function recommendRoles(input: RoleRecommendationInput): readonly RoleRec
     const reasons: string[] = []
     const matchedSignals: string[] = []
 
-    const roleText = [
-      role.title,
-      role.domain,
-      role.summary,
-      ...role.tags,
-      ...role.technologies,
-      ...role.coreConcepts,
-    ]
-      .join(' ')
-      .toLowerCase()
+    const roleText = normalizePhrase(
+      [
+        role.title,
+        role.domain,
+        role.summary,
+        ...role.tags,
+        ...role.technologies,
+        ...role.coreConcepts,
+      ].join(' '),
+    )
+    const roleWords = tokenizeWords(roleText)
+    const roleTagsNorm = role.tags.map(normalizePhrase)
 
     // 1. Passport / engineering domain alignment
     if (domainToken) {
@@ -573,9 +601,11 @@ export function recommendRoles(input: RoleRecommendationInput): readonly RoleRec
         cs: ['software', 'backend', 'full_stack', 'frontend', 'ai_ml', 'cybersecurity', 'cloud_devops', 'research'],
         computer_science: ['software', 'backend', 'full_stack', 'frontend', 'ai_ml', 'cybersecurity', 'research'],
         software: ['software', 'backend', 'full_stack', 'frontend', 'cloud_devops'],
+        software_engineering: ['software', 'backend', 'full_stack', 'frontend', 'cloud_devops'],
         ai: ['ai_ml', 'data_science', 'research', 'robotics'],
         ai_ml: ['ai_ml', 'data_science', 'research'],
         data: ['data_science', 'data_engineering', 'ai_ml'],
+        data_science: ['data_science', 'data_engineering', 'ai_ml'],
         electronics: ['electronics', 'embedded', 'iot', 'robotics'],
         ece: ['electronics', 'embedded', 'iot', 'robotics'],
         iot: ['iot', 'embedded', 'electronics'],
@@ -586,7 +616,7 @@ export function recommendRoles(input: RoleRecommendationInput): readonly RoleRec
       if (
         role.domain.toLowerCase() === domainToken ||
         mapped.includes(role.domain.toLowerCase()) ||
-        role.tags.some((t) => domainToken.includes(t))
+        roleTagsNorm.some((t) => t === domainPhrase || (t.length >= 3 && domainPhrase.includes(t)))
       ) {
         score += 20
         reasons.push(`Aligns with your ${input.engineeringDomain} Passport domain.`)
@@ -597,7 +627,10 @@ export function recommendRoles(input: RoleRecommendationInput): readonly RoleRec
     // 2. Interest matching
     const matchedInterests: string[] = []
     for (const interest of interestTokens) {
-      if (roleText.includes(interest) || role.tags.some((t) => t.includes(interest) || interest.includes(t))) {
+      const tagMatch = roleTagsNorm.some((t) =>
+        interest.length <= 3 ? t === interest : t.includes(interest) || interest.includes(t),
+      )
+      if (matchesTerm(roleText, roleWords, interest) || tagMatch) {
         score += 18
         matchedInterests.push(interest)
         matchedSignals.push(`interest:${interest}`)
@@ -611,18 +644,28 @@ export function recommendRoles(input: RoleRecommendationInput): readonly RoleRec
     let skillBonus = 0
     const matchedSkillNames: string[] = []
     for (const skill of skills) {
-      const sName = normalizeToken(skill.skillName)
+      const sName = normalizePhrase(skill.skillName)
       const sId = normalizeToken(skill.skillId)
-      const matchesReq = role.skillRequirements.some(
-        (r) =>
-          normalizeToken(r.skillId) === sId ||
-          normalizeToken(r.skillName).includes(sName) ||
-          sName.includes(normalizeToken(r.skillName)),
-      )
-      const matchesTech = role.technologies.some((t) => normalizeToken(t).includes(sName))
+      if (!sName && !sId) continue
+
+      const matchesReq = role.skillRequirements.some((r) => {
+        if (sId && normalizeToken(r.skillId) === sId) return true
+        if (!sName) return false
+        const reqName = normalizePhrase(r.skillName)
+        const reqWords = tokenizeWords(reqName)
+        return matchesTerm(reqName, reqWords, sName) || (reqName.length >= 4 && sName.includes(reqName))
+      })
+      const matchesTech =
+        Boolean(sName) &&
+        role.technologies.some((t) => {
+          const techNorm = normalizePhrase(t)
+          const techWords = tokenizeWords(techNorm)
+          return matchesTerm(techNorm, techWords, sName)
+        })
+
       if (matchesReq || matchesTech) {
         skillBonus += EVIDENCE_WEIGHT[skill.evidenceLevel] * 2
-        matchedSkillNames.push(`${skill.skillName} (${skill.evidenceLevel})`)
+        matchedSkillNames.push(`${skill.skillName || skill.skillId} (${skill.evidenceLevel})`)
         matchedSignals.push(`skill:${skill.skillId}`)
       }
     }

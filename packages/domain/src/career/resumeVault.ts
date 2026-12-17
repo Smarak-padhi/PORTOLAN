@@ -394,6 +394,9 @@ export function parseUntrustedResumePreview(
   }
 
   // Markdown / Plain-text extraction
+  if (rawText.trim().length === 0) {
+    warnings.push('Input resume text was empty.')
+  }
   const lines = rawText.split(/\r?\n/).map((l) => l.trim())
   let currentSection: ResumeSectionKind = 'EXPERIENCE'
   let claimCounter = 0
@@ -402,6 +405,7 @@ export function parseUntrustedResumePreview(
     if (!line) continue
 
     const headingMatch = line.match(/^#{1,3}\s+(.+)$/)
+    const isBullet = /^[-*•]\s+/.test(line)
     const rawHeading = headingMatch ? headingMatch[1]!.trim() : line
     const lower = rawHeading.toLowerCase()
 
@@ -410,21 +414,32 @@ export function parseUntrustedResumePreview(
       continue
     }
 
-    if (lower.includes('skill')) {
-      currentSection = 'SKILL'
-      if (headingMatch || lower === 'skills' || lower === 'skills:') continue
-    } else if (lower.includes('project')) {
-      currentSection = 'PROJECT'
-      if (headingMatch || lower === 'projects' || lower === 'projects:') continue
-    } else if (lower.includes('education')) {
-      currentSection = 'EDUCATION'
-      if (headingMatch || lower === 'education' || lower === 'education:') continue
-    } else if (lower.includes('summary') || lower.includes('objective')) {
-      currentSection = 'SUMMARY'
-      if (headingMatch || lower === 'summary' || lower === 'summary:') continue
-    } else if (lower.includes('experience') || lower.includes('work')) {
-      currentSection = 'EXPERIENCE'
-      if (headingMatch || lower === 'experience' || lower === 'experience:') continue
+    const isPlainSectionHeader =
+      !isBullet &&
+      /^(technical\s+)?(skills?|projects?|education|summary|objective|experience|work(\s+experience)?|achievements?)\s*:?$/i.test(
+        rawHeading,
+      )
+
+    if (headingMatch || isPlainSectionHeader) {
+      if (lower.includes('skill')) {
+        currentSection = 'SKILL'
+        continue
+      } else if (lower.includes('project')) {
+        currentSection = 'PROJECT'
+        continue
+      } else if (lower.includes('education')) {
+        currentSection = 'EDUCATION'
+        continue
+      } else if (lower.includes('summary') || lower.includes('objective')) {
+        currentSection = 'SUMMARY'
+        continue
+      } else if (lower.includes('achievement')) {
+        currentSection = 'ACHIEVEMENT'
+        continue
+      } else if (lower.includes('experience') || lower.includes('work')) {
+        currentSection = 'EXPERIENCE'
+        continue
+      }
     }
 
     const cleaned = line.replace(/^[-*•]\s+/, '').trim()
@@ -726,9 +741,11 @@ function tokenMatchesClaim(
   claimLower: string,
   reqToken: string,
 ): boolean {
-  if (claimTokens.has(reqToken) || claimLower.includes(reqToken)) return true
-  const singular = reqToken.endsWith('s') && reqToken.length > 3 ? reqToken.slice(0, -1) : reqToken
-  return claimTokens.has(singular) || claimLower.includes(singular)
+  if (claimTokens.has(reqToken)) return true
+  if (reqToken.length <= 3) return false
+  const singular = reqToken.endsWith('s') ? reqToken.slice(0, -1) : reqToken
+  if (claimTokens.has(singular)) return true
+  return reqToken.length >= 4 && (claimLower.includes(reqToken) || (singular.length >= 4 && claimLower.includes(singular)))
 }
 
 export interface AnalyzeJobAlignmentOptions {

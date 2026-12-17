@@ -131,6 +131,36 @@ describe('Career Domain — Role Catalogue & Recommendations', () => {
       expect(rec.reasons.length).toBeGreaterThan(0)
     }
   })
+
+  it('avoids false-positive matches on empty or single-letter skills and normalizes spaced domains/interests', () => {
+    const emptySkillRecs = recommendRoles({
+      interests: [],
+      demonstratedSkills: [
+        { skillId: '', skillName: '   ', evidenceLevel: 'APPLIED_UNFAMILIAR' },
+      ],
+    })
+    expect(emptySkillRecs.every((r) => r.score === 10)).toBe(true)
+
+    const cSkillRecs = recommendRoles({
+      interests: [],
+      demonstratedSkills: [
+        { skillId: 'c-lang', skillName: 'C', evidenceLevel: 'RETAINED' },
+      ],
+    })
+    const frontendRec = cSkillRecs.find((r) => r.role.id === 'frontend-engineer')!
+    const embeddedRec = cSkillRecs.find((r) => r.role.id === 'embedded-systems-engineer')!
+    expect(frontendRec.matchedSignals).not.toContain('skill:c-lang')
+    expect(embeddedRec.matchedSignals).toContain('skill:c-lang')
+
+    const spacedRecs = recommendRoles({
+      interests: ['data science'],
+      engineeringDomain: 'Computer Science',
+    })
+    const dsRec = spacedRecs.find((r) => r.role.id === 'data-scientist')!
+    const sweRec = spacedRecs.find((r) => r.role.id === 'software-engineer')!
+    expect(dsRec.matchedSignals).toContain('interest:data science')
+    expect(sweRec.matchedSignals).toContain('domain:Computer Science')
+  })
 })
 
 describe('Career Domain — Adaptive Roadmap Engine', () => {
@@ -191,6 +221,31 @@ describe('Career Domain — Adaptive Roadmap Engine', () => {
     const switched = changeRoadmapGoal(profile, newGoal, NOW)
     expect(switched.roleId).toBe('ai-ml-engineer')
     expect(switched.goalId).toBe('goal-2')
+  })
+
+  it('does not treat CODE_GEN_ASSISTED projects as verified proof and sanitizes invalid weeklyHours', () => {
+    const profile = makeProfile({
+      weeklyAvailableHours: 9,
+      weakAreas: ['SQL', 'sql'],
+      portfolioProjects: [
+        makePortfolioProject({
+          projectId: 'proj-codegen',
+          provenance: 'CODE_GEN_ASSISTED',
+          verifiedMilestonesCompleted: 4,
+        }),
+      ],
+    })
+    const goal = makeGoal({
+      targetRoleId: 'nonexistent-role',
+      weeklyHours: -5,
+    })
+
+    const roadmap = buildCareerRoadmap({ profile, goal, nowIso: NOW })
+    expect(roadmap.weeklyHours).toBe(9)
+    expect(roadmap.milestones.some((m) => m.id === 'ms-project-build')).toBe(true)
+    expect(roadmap.milestones.some((m) => m.id === 'ms-project-defense')).toBe(false)
+    expect(roadmap.milestones.filter((m) => m.id.startsWith('ms-weak-'))).toHaveLength(1)
+    expect(roadmap.adaptationNotes.some((n) => n.includes('not found in the catalogue'))).toBe(true)
   })
 })
 
@@ -310,6 +365,19 @@ describe('Career Domain — Resume Vault, Provenance & Truthful Tailoring', () =
     const malformedJson = parseUntrustedResumePreview('{bad json\nBuilt a CLI tool')
     expect(malformedJson.sourceFormat).toBe('PLAIN_TEXT')
     expect(malformedJson.warnings.some((w) => w.includes('failed to parse'))).toBe(true)
+
+    const bulletKeywordMd = parseUntrustedResumePreview(
+      `## Experience
+- Mentored interns on SQL skills and project architecture
+- Built a distributed cache`,
+    )
+    expect(bulletKeywordMd.extractedSkills).toEqual([])
+    expect(bulletKeywordMd.extractedClaims).toHaveLength(2)
+    expect(bulletKeywordMd.extractedClaims.every((c) => c.section === 'EXPERIENCE')).toBe(true)
+
+    const emptyPreview = parseUntrustedResumePreview('   \n  ')
+    expect(emptyPreview.extractedClaims).toHaveLength(0)
+    expect(emptyPreview.warnings.some((w) => w.includes('empty'))).toBe(true)
   })
 
   it('exports JSON Resume and renders accessible HTML templates safely', () => {
@@ -415,5 +483,37 @@ describe('Career Domain — Resume Vault, Provenance & Truthful Tailoring', () =
     expect(highlight?.suggestedFraming).toBe(highlight?.currentStatement)
     const gapNotes = diff.entries.filter((e) => e.action === 'GAP_NOTE')
     expect(gapNotes).toHaveLength(2)
+  })
+
+  it('does not falsely match short tokens like Go or UI against unrelated words and handles empty JD', () => {
+    const doc: ResumeDocument = {
+      id: 'doc-3',
+      ownerName: 'Aarav Mehta',
+      contact: { links: [] },
+      education: [],
+      claims: [
+        createResumeClaim({
+          id: 'c-1',
+          section: 'PROJECT',
+          statement: 'Built a MongoDB category indexer.',
+          provenance: 'VERIFIED_PROJECT',
+          nowIso: NOW,
+        }),
+      ],
+      versions: [],
+      updatedAt: NOW,
+    }
+
+    const alignment = analyzeJobAlignment('- Experience with Go and UI', doc, {
+      roleTitle: 'Backend Engineer',
+    })
+    expect(alignment.matchedStrengths).toHaveLength(0)
+    expect(alignment.genuineGaps).toHaveLength(1)
+
+    const emptyAlignment = analyzeJobAlignment('   \n ', doc, {
+      roleTitle: 'Backend Engineer',
+    })
+    expect(emptyAlignment.normalizedRequirements).toHaveLength(0)
+    expect(emptyAlignment.honestSummary).toContain('No structured requirements')
   })
 })
