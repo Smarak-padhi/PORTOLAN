@@ -38,7 +38,7 @@ import {
   getPersonalCompassStorage,
   getProjectStorage,
 } from '../academicServices.js'
-import { checkRepoIndexStaleness, scanRepositoryReadOnly } from '../../projects/repoIntelligence.js'
+import { checkRepoIndexStaleness, scanRepositoryReadOnlyAsync } from '../../projects/repoIntelligence.js'
 import type { SqliteProjectStorage } from '../../projects/projectStorage.js'
 import type { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
 
@@ -289,15 +289,17 @@ export function registerProjectIpcHandlers(deps: ProjectIpcDeps): void {
     })
     store.saveProject(updated)
 
-    // Engineering Skill Transfer: record APPLIED_UNFAMILIAR evidence for project milestones
+    // Engineering Skill Transfer: record APPLIED_UNFAMILIAR evidence for independent/mentored milestones,
+    // or cap at GUIDED_SOLVED when aiAssistedOnly or CODE_GEN_ASSISTED
     try {
+      const isAssisted = Boolean(p.aiAssistedOnly) || updated.provenance === 'CODE_GEN_ASSISTED'
       await evidenceStorage().recordAbility({
         id: '',
         skillId: `project-${updated.discipline.toLowerCase()}`,
         skillName: `${updated.discipline} Project Execution`,
         domain: updated.discipline,
-        evidenceLevel: 'APPLIED_UNFAMILIAR',
-        assistanceLevel: updated.provenance === 'INDEPENDENT' ? 0 : updated.provenance === 'MENTORED' ? 1 : 2,
+        evidenceLevel: isAssisted ? 'GUIDED_SOLVED' : 'APPLIED_UNFAMILIAR',
+        assistanceLevel: isAssisted ? 3 : updated.provenance === 'MENTORED' ? 1 : 0,
         outcome: 'PASS',
         sourceKind: 'PROJECT',
         artifactRef: `${updated.id}:${p.milestoneId}`,
@@ -479,7 +481,7 @@ export function registerProjectIpcHandlers(deps: ProjectIpcDeps): void {
     activeRepoScans.set(p.projectId, controller)
 
     try {
-      const index = scanRepositoryReadOnly(p.projectId, p.repoPath, { signal: controller.signal })
+      const index = await scanRepositoryReadOnlyAsync(p.projectId, p.repoPath, { signal: controller.signal })
       store.saveRepoIndex(index)
       store.saveProject({
         ...project,
@@ -585,16 +587,24 @@ export function registerProjectIpcHandlers(deps: ProjectIpcDeps): void {
     })
     store.saveDefenseAssessment(assessment)
 
-    // Record EXPLAINED evidence when defense shows STRONG or DEVELOPING understanding
+    // Record honest evidence without overstating independent mastery
     if (assessment.overallVerdict !== 'NEEDS_DEPTH') {
       try {
+        const isCodeGenAssisted = project.provenance === 'CODE_GEN_ASSISTED'
+        const isMentored = project.provenance === 'MENTORED'
+        const evidenceLevel = isCodeGenAssisted
+          ? 'GUIDED_SOLVED'
+          : assessment.overallVerdict === 'STRONG'
+          ? 'EXPLAINED'
+          : 'EXPOSED'
+        const assistanceLevel = isCodeGenAssisted ? 3 : isMentored ? 1 : 0
         await evidenceStorage().recordAbility({
           id: '',
           skillId: `project-defense-${question.topic.toLowerCase()}`,
           skillName: `Project Defense: ${question.topic}`,
           domain: project.discipline,
-          evidenceLevel: 'EXPLAINED',
-          assistanceLevel: 0,
+          evidenceLevel,
+          assistanceLevel,
           outcome: assessment.overallVerdict === 'STRONG' ? 'PASS' : 'PARTIAL',
           sourceKind: 'PROJECT',
           artifactRef: assessment.id,

@@ -526,6 +526,237 @@ export function scanRepositoryReadOnly(
   }
 }
 
+export async function scanRepositoryReadOnlyAsync(
+  projectId: string,
+  requestedRoot: string,
+  options: RepoScanOptions = {}
+): Promise<RepoIndexSummary> {
+  if (!requestedRoot || !requestedRoot.trim()) {
+    throw new Error('INVALID_REPO_PATH: Repository path is required.')
+  }
+
+  const resolvedRoot = path.resolve(requestedRoot.trim())
+  if (!fs.existsSync(resolvedRoot)) {
+    throw new Error(`REPO_NOT_FOUND: Directory does not exist: ${resolvedRoot}`)
+  }
+
+  const realRoot = fs.realpathSync(resolvedRoot)
+  const stat = fs.statSync(realRoot)
+  if (!stat.isDirectory()) {
+    throw new Error(`INVALID_REPO_PATH: Path is not a directory: ${realRoot}`)
+  }
+
+  const maxFiles = options.maxFiles ?? DEFAULT_MAX_FILES
+  const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
+  const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES
+  const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH
+
+  const langCounts = new Map<string, number>()
+  const manifests: RepoManifestSummary[] = []
+  const entryPoints: { filePath: string; reason: string; confidence: RepoFactConfidence }[] = []
+  const tests: string[] = []
+  const docs: string[] = []
+  const symbols: RepoSymbol[] = []
+  const componentFiles = new Map<string, string[]>()
+  const warnings: string[] = []
+
+  let filesScanned = 0
+  let filesSkippedSecret = 0
+  let filesSkippedLimit = 0
+  let totalBytesRead = 0
+  let truncated = false
+  let ticks = 0
+
+  const yieldToLoop = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+  const walkAsync = async (dir: string, depth: number): Promise<void> => {
+    if (options.signal?.aborted) {
+      throw new Error('REPO_SCAN_CANCELLED')
+    }
+    if (depth > maxDepth || filesScanned >= maxFiles || totalBytesRead >= maxTotalBytes) {
+      truncated = true
+      return
+    }
+
+    let entries: fs.Dirent[]
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+
+    for (const entry of entries) {
+      ticks++
+      if (ticks % 10 === 0) {
+        await yieldToLoop()
+      }
+      if (options.signal?.aborted) {
+        throw new Error('REPO_SCAN_CANCELLED')
+      }
+      if (filesScanned >= maxFiles || totalBytesRead >= maxTotalBytes) {
+        truncated = true
+        return
+      }
+
+      const candidate = path.join(dir, entry.name)
+      if (!isPathContained(candidate, realRoot)) {
+        warnings.push(`Skipped uncontained path: ${entry.name}`)
+        continue
+      }
+
+      let realEntry: string
+      try {
+        realEntry = fs.realpathSync(candidate)
+      } catch {
+        continue
+      }
+
+      if (!isPathContained(realEntry, realRoot)) {
+        warnings.push(`Blocked symlink/junction escape outside repository root: ${path.relative(realRoot, candidate)}`)
+        continue
+      }
+
+      let entryStat: fs.Stats
+      try {
+        entryStat = fs.statSync(realEntry)
+      } catch {
+        continue
+      }
+
+      if (entryStat.isDirectory()) {
+        if (EXCLUDED_DIRS.has(entry.name.toLowerCase())) {
+          continue
+        }
+        await walkAsync(realEntry, depth + 1)
+        continue
+      }
+
+      if (!entryStat.isFile()) {
+        continue
+      }
+
+      const relPath = path.relative(realRoot, candidate).replace(/\\/g, '/')
+
+      if (isSensitiveFileName(entry.name)) {
+        filesSkippedSecret++
+        continue
+      }
+
+      if (entryStat.size > maxFileBytes) {
+        filesSkippedLimit++
+        continue
+      }
+
+      filesScanned++
+
+      const ext = path.extname(entry.name).toLowerCase()
+      const lang = LANGUAGE_BY_EXT[ext]
+      if (lang) {
+        langCounts.set(lang, (langCounts.get(lang) ?? 0) + 1)
+      }
+
+      const topDir = relPath.includes('/') ? relPath.split('/')[0] : '.'
+      if (topDir !== '.') {
+        const list = componentFiles.get(topDir) ?? []
+        list.push(relPath)
+        componentFiles.set(topDir, list)
+      }
+
+      if (/\.(test|spec)\.[^.]+$/i.test(entry.name) || /(^|\/)(__tests__|tests?)\//i.test(relPath)) {
+        tests.push(relPath)
+      }
+
+      if (ext === '.md' || /^(readme|contributing|architecture|changelog)/i.test(entry.name)) {
+        docs.push(relPath)
+      }
+
+      if (/^(src\/)?(index|main|app|server|cli)\.(ts|tsx|js|jsx|mjs|py|rs|go|c|cpp)$/i.test(relPath)) {
+        entryPoints.push({
+          filePath: relPath,
+          reason: 'Matched standard application entry-point filename',
+          confidence: 'HEURISTIC_INTERPRETATION',
+        })
+      }
+
+      const isTextReadable =
+        Boolean(lang) ||
+        ['package.json', 'requirements.txt', 'pyproject.toml', 'Cargo.toml', 'go.mod'].includes(entry.name)
+
+      if (isTextReadable && totalBytesRead + entryStat.size <= maxTotalBytes) {
+        try {
+          const content = fs.readFileSync(realEntry, 'utf8')
+          totalBytesRead += entryStat.size
+
+          const manifest = parseManifest(relPath, entry.name, content)
+          if (manifest) {
+            manifests.push(manifest)
+          }
+
+          if (['.ts', '.tsx', '.js', '.jsx', '.mjs', '.py'].includes(ext) && symbols.length < 200) {
+            symbols.push(...extractSymbolsFromText(relPath, content))
+          }
+        } catch {
+          // Ignore unreadable/binary files safely
+        }
+      }
+    }
+  }
+
+  await walkAsync(realRoot, 0)
+
+  const languages = Array.from(langCounts.entries())
+    .map(([language, fileCount]) => ({ language, fileCount }))
+    .sort((a, b) => b.fileCount - a.fileCount)
+
+  const frameworks = detectFrameworksFromManifests(manifests)
+
+  const components: RepoComponent[] = Array.from(componentFiles.entries())
+    .slice(0, 12)
+    .map(([dirName, files]) => ({
+      name: dirName,
+      rootPath: dirName,
+      role:
+        dirName === 'src'
+          ? 'Primary source module'
+          : dirName === 'tests' || dirName === 'test'
+          ? 'Test suite'
+          : dirName === 'docs'
+          ? 'Documentation'
+          : `Module (${files.length} file${files.length === 1 ? '' : 's'})`,
+      confidence: 'HEURISTIC_INTERPRETATION' as const,
+      citations: files.slice(0, 3).map((f) => ({ filePath: f })),
+    }))
+
+  const gitMetadata = readGitMetadataReadOnly(realRoot)
+
+  return {
+    id: `repo_${crypto.randomUUID().slice(0, 12)}`,
+    projectId,
+    repoPath: realRoot,
+    indexedAt: new Date().toISOString(),
+    isStale: false,
+    languages,
+    frameworks,
+    manifests,
+    entryPoints,
+    components,
+    tests,
+    docs,
+    symbols,
+    gitMetadata,
+    stats: {
+      filesScanned,
+      filesSkippedSecret,
+      filesSkippedLimit,
+      totalBytesRead,
+      truncated,
+    },
+    warnings,
+  }
+}
+
 export function checkRepoIndexStaleness(repoIndex: RepoIndexSummary): { isStale: boolean; reason?: string } {
   try {
     if (!fs.existsSync(repoIndex.repoPath)) {

@@ -2,10 +2,10 @@
 
 ## Bundle & Startup Metrics (Measured on `1436d1b`)
 - **`apps/desktop/dist` Total Size:** **15.01 MB** (vs. `15.13 MB` in Phase 3).
-- **Live Electron Cold Interactive Startup (CDP, Mode 0):** **1802 ms**.
+- **Live Electron Cold Interactive Startup (CDP, Mode 0):** **1644 ms**.
 - **10x Workspace Transition Memory (`PROJECTS -> DSA -> COMPASS` x10, 30 switches):**
-  - Before: **638.59 MB** across `5` Electron processes.
-  - After: **689.68 MB** across `5` Electron processes (**+51.09 MB** delta, 0 process leaks).
+  - Before: **542.06 MB** across `5` Electron processes.
+  - After: **593.47 MB** across `5` Electron processes (**+51.41 MB** delta, 0 process leaks).
 
 ## Domain & Storage Microbenchmarks (100-iteration averages via `tsx`)
 | Operation | Measured Avg Latency |

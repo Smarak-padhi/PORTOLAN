@@ -248,4 +248,65 @@ describe('Phase 4 Desktop — Repo Intelligence, Storage, Profile Isolation & IP
     fs.utimesSync(path.join(repoDir, 'lib', 'math.py'), future, future)
     expect(checkRepoIndexStaleness(idx).isStale).toBe(true)
   })
+
+  it('Mid-flight IPC cancellation & CODE_GEN_ASSISTED defense evidence capping', async () => {
+    const db = new DatabaseSync(':memory:')
+    const projectStore = new SqliteProjectStorage(db)
+    const evidenceStore = new SqliteEvidenceStorage(db)
+    const handlers = new Map<string, (event: any, ...args: any[]) => Promise<any> | any>()
+
+    registerProjectIpcHandlers({
+      handle: (ch, fn) => handlers.set(ch, fn),
+      validateSender: () => ({ valid: true }),
+      winGetter: () => ({ id: 1 } as any),
+      companionWinGetter: () => null,
+      projectStorageGetter: () => projectStore,
+      evidenceStorageGetter: () => evidenceStore,
+    })
+
+    const assistedProj = await handlers.get('portolan:projects:create-from-dossier')!(
+      {},
+      { dossierId: STARTER_PROJECT_CATALOGUE[0].id, variation: 'LEARNING', provenance: 'CODE_GEN_ASSISTED' }
+    )
+
+    // Create 40 files so async scan yields to event loop at least 4 times
+    const largeRepo = path.join(tmpRoot, 'large-repo')
+    fs.mkdirSync(path.join(largeRepo, 'src'), { recursive: true })
+    for (let i = 0; i < 40; i++) {
+      fs.writeFileSync(path.join(largeRepo, 'src', `mod${i}.ts`), `export const v${i} = ${i}\n`)
+    }
+
+    const scanPromise = handlers.get('portolan:projects:repo-index')!(
+      {},
+      { projectId: assistedProj.id, repoPath: largeRepo }
+    )
+    // Cancel mid-flight while async scan is yielding
+    const cancelRes = await handlers.get('portolan:projects:repo-cancel')!(
+      {},
+      { projectId: assistedProj.id }
+    )
+    expect(cancelRes.cancelled).toBe(true)
+    await expect(scanPromise).rejects.toThrow(/REPO_SCAN_CANCELLED/)
+
+    // CODE_GEN_ASSISTED project defense must cap evidence at ASSISTED even on STRONG verdict
+    const qs = await handlers.get('portolan:projects:defense-questions')!(
+      {},
+      { projectId: assistedProj.id }
+    )
+    const assessment = await handlers.get('portolan:projects:defense-assess')!(
+      {},
+      {
+        projectId: assistedProj.id,
+        questionId: qs[0].id,
+        responseText:
+          'We chose this deterministic graph architecture because students need offline cycle detection with clear invariants. The trade-off is single-writer SQLite concurrency, which we mitigate via WAL transactions in the storage module and explicit table constraints. We validate all edges in our test suite before commit, though very large cyclic graphs remain a scalability risk.',
+      }
+    )
+    expect(assessment.overallVerdict).toBe('STRONG')
+    const abilities = await evidenceStore.listAbilities()
+    const defAbility = abilities.find((a) => a.artifactRef === assessment.id)
+    expect(defAbility).toBeTruthy()
+    expect(defAbility?.evidenceLevel).toBe('GUIDED_SOLVED')
+    expect(defAbility?.assistanceLevel).toBe(3)
+  })
 })
