@@ -128,6 +128,7 @@ export interface QuerySessionResult {
   readonly success: boolean
   readonly response?: string
   readonly citations?: readonly TutorCitation[]
+  readonly retrievedSources?: readonly TutorCitation[]
   readonly groundingBasis: GroundingBasis
   readonly helpLevel: TutorHelpLevel
   readonly mode: LearningSessionMode

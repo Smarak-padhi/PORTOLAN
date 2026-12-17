@@ -11,6 +11,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
+import { renderMarkdownWithMath } from '../studio/FloatingPanels.js'
 import { getDesktopBridge } from '../../bridge.js'
 import type {
   LearningSessionRecord,
@@ -118,6 +119,8 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
   const [inputText, setInputText] = useState('')
   const [activeHelpLevel, setActiveHelpLevel] = useState<TutorHelpLevel>('NUDGE')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submittingElapsedSec, setSubmittingElapsedSec] = useState(0)
+  const [lastRetrievedSources, setLastRetrievedSources] = useState<readonly TutorCitation[]>([])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null)
   const [savedNoteSuccess, setSavedNoteSuccess] = useState<string | null>(null)
@@ -328,6 +331,7 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
             setErrorMessage(result.errorMessage || 'Unable to reach the local AI tutor right now.')
           }
         } else {
+          setLastRetrievedSources(result.retrievedSources ?? [])
           // Re-fetch authoritative messages from SQLite
           const refreshed = await bridge.getLearningSessionMessages(currentSession.id)
           setMessages(refreshed || [])
@@ -343,6 +347,18 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
   )
 
   // Handle Cancel Query
+  useEffect(() => {
+    if (!isSubmitting) {
+      setSubmittingElapsedSec(0)
+      return
+    }
+    const started = Date.now()
+    const timer = setInterval(() => {
+      setSubmittingElapsedSec(Math.floor((Date.now() - started) / 1000))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [isSubmitting])
+
   const handleCancel = async () => {
     if (!activeRequestId) return
     const bridge = getDesktopBridge()
@@ -588,7 +604,9 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
               }}
             >
               {isSubmitting
-                ? '● Loading / Thinking'
+                ? submittingElapsedSec >= 4
+                  ? `● Warming local model… (${submittingElapsedSec}s)`
+                  : '● Loading / Thinking'
                 : localAiStatus.checking
                 ? '○ Checking AI...'
                 : !localAiStatus.daemonAvailable
@@ -987,50 +1005,51 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                       </div>
 
                       {/* Content */}
-                      <div style={{ whiteSpace: 'pre-wrap' }}>
-                        {m.content.split(/(```[\s\S]*?```|\*\*[^*]+\*\*|`[^`]+`)/g).map((part, pIdx) => {
-                          if (part.startsWith('```') && part.endsWith('```') && part.length >= 6) {
-                            const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\r?\n/, '')
-                            return (
-                              <pre
-                                key={pIdx}
-                                style={{
-                                  fontFamily: tokens.fontMono,
-                                  fontSize: '11.5px',
-                                  backgroundColor: tokens.codeBg,
-                                  border: `1px solid ${tokens.codeBorder}`,
-                                  padding: '10px 12px',
-                                  borderRadius: '6px',
-                                  overflowX: 'auto',
-                                  margin: '8px 0',
-                                }}
-                              >
-                                <code>{inner.trim()}</code>
-                              </pre>
-                            )
-                          }
-                          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-                            return <strong key={pIdx}>{part.slice(2, -2)}</strong>
-                          }
-                          if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-                            return (
-                              <code
-                                key={pIdx}
-                                style={{
-                                  fontFamily: tokens.fontMono,
-                                  fontSize: '0.9em',
-                                  backgroundColor: tokens.codeBg,
-                                  padding: '1px 4px',
-                                  borderRadius: '3px',
-                                }}
-                              >
-                                {part.slice(1, -1)}
-                              </code>
-                            )
-                          }
-                          return <React.Fragment key={pIdx}>{part}</React.Fragment>
-                        })}
-                      </div>
+                      <div
+                        className="portolan-markdown"
+                        style={{ lineHeight: 1.55 }}
+                        dangerouslySetInnerHTML={{ __html: renderMarkdownWithMath(m.content) }}
+                      />
+
+                      {/* Retrieved Context fallback when model omitted inline citation markers */}
+                      {!isStudent &&
+                        (!m.citations || m.citations.length === 0) &&
+                        m.id === messages[messages.length - 1]?.id &&
+                        lastRetrievedSources.length > 0 && (
+                          <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: `1px solid ${tokens.borderHairline}` }}>
+                            <div style={{ fontSize: '10px', color: tokens.textMuted, marginBottom: '4px' }}>
+                              Retrieved Course Context (uncited by model):
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                              {lastRetrievedSources.map((cite, cIdx) => {
+                                const targetDoc = cite.documentId || cite.fileName
+                                return (
+                                  <button
+                                    key={cIdx}
+                                    onClick={() => onOpenPdfPage?.(targetDoc, cite.pageNumber)}
+                                    title={cite.textSnippet ? `Page ${cite.pageNumber}: "${cite.textSnippet}"` : `Open ${cite.fileName} p.${cite.pageNumber}`}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                      padding: '2px 8px',
+                                      borderRadius: '4px',
+                                      backgroundColor: tokens.bgMain,
+                                      border: `1px solid ${tokens.borderMuted}`,
+                                      color: tokens.textSecondary,
+                                      fontSize: '10px',
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    <BookOpen size={10} />
+                                    <span>{cite.fileName} (p. {cite.pageNumber})</span>
+                                    <ExternalLink size={9} />
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )}
 
                       {/* Citations if any */}
                       {m.citations && m.citations.length > 0 && (
@@ -1151,7 +1170,11 @@ export const LearningSessionWorkspace: React.FC<LearningSessionWorkspaceProps> =
                   color: tokens.textSecondary,
                 }}
               >
-                <span>Tutor is formulating Socratic response...</span>
+                <span>
+                  {submittingElapsedSec >= 4
+                    ? `Warming local model on first request (up to ~90s)… ${submittingElapsedSec}s`
+                    : 'Tutor is formulating Socratic response...'}
+                </span>
                 <button
                   onClick={handleCancel}
                   style={{

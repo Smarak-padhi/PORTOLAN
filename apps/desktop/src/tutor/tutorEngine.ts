@@ -246,7 +246,7 @@ export class SocraticTutorEngine {
         messages: promptMessages,
         model: input.model,
         signal: options?.signal,
-        timeoutMs: 45000,
+        timeoutMs: 105000,
       })
 
       // 6. Extract cited sources
@@ -274,10 +274,16 @@ export class SocraticTutorEngine {
         courseId: session.courseId || undefined,
       })
 
+      const retrievedSources =
+        citedSources.length === 0 && assembledContext.candidateCitations.length > 0
+          ? assembledContext.candidateCitations.slice(0, 3)
+          : undefined
+
       return {
         success: true,
         response: responseText,
         citations: citedSources,
+        ...(retrievedSources ? { retrievedSources } : {}),
         groundingBasis,
         helpLevel,
         mode,
@@ -391,7 +397,7 @@ export class SocraticTutorEngine {
         messages,
         model: input.model,
         signal: options?.signal,
-        timeoutMs: 45000,
+        timeoutMs: 105000,
       })
 
       const citedSources = extractCitationsFromResponse(responseText, candidateCitations)

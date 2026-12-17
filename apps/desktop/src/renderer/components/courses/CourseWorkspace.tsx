@@ -57,6 +57,7 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
 }) => {
   const [course, setCourse] = useState<CourseRecord | null>(null)
   const [documents, setDocuments] = useState<readonly CourseDocumentRecord[]>([])
+  const [ocrRunningDocId, setOcrRunningDocId] = useState<string | null>(null)
   const [plansByDocId, setPlansByDocId] = useState<Record<string, StudentAssignmentPlan>>({})
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'ASSIGNMENTS' | 'SEARCH' | 'NOTES'>('ASSIGNMENTS')
@@ -783,21 +784,54 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
                               </span>
                             )}
                             {doc.extractionStatus === 'NO_EXTRACTABLE_TEXT' && (
-                              <span
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  fontSize: '11px',
-                                  fontWeight: 500,
-                                  color: '#E5C07B',
-                                  backgroundColor: 'rgba(229, 192, 123, 0.12)',
-                                  padding: '2px 7px',
-                                  borderRadius: '4px',
-                                }}
-                              >
-                                <AlertTriangle size={12} />
-                                <span>Scanned PDF (No text)</span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    fontSize: '11px',
+                                    fontWeight: 500,
+                                    color: '#E5C07B',
+                                    backgroundColor: 'rgba(229, 192, 123, 0.12)',
+                                    padding: '2px 7px',
+                                    borderRadius: '4px',
+                                  }}
+                                >
+                                  <AlertTriangle size={12} />
+                                  <span>Scanned PDF (No text)</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={ocrRunningDocId === doc.id}
+                                  onClick={async (e) => {
+                                    e.stopPropagation()
+                                    const bridge = getDesktopBridge()
+                                    if (!bridge?.ocrReindexDocument) return
+                                    setOcrRunningDocId(doc.id)
+                                    try {
+                                      const res = await bridge.ocrReindexDocument(doc.id)
+                                      if (res.success && bridge.listCourseDocuments) {
+                                        const refreshed = await bridge.listCourseDocuments(courseId)
+                                        setDocuments(refreshed)
+                                      }
+                                    } finally {
+                                      setOcrRunningDocId(null)
+                                    }
+                                  }}
+                                  style={{
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    padding: '2px 8px',
+                                    borderRadius: '4px',
+                                    border: `1px solid ${tokens.accentBrass}`,
+                                    backgroundColor: 'transparent',
+                                    color: tokens.accentBrass,
+                                    cursor: ocrRunningDocId === doc.id ? 'wait' : 'pointer',
+                                  }}
+                                >
+                                  {ocrRunningDocId === doc.id ? 'Running OCR…' : 'Run Local OCR'}
+                                </button>
                               </span>
                             )}
                             {doc.extractionStatus === 'FAILED' && (

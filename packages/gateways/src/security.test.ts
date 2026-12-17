@@ -14,7 +14,7 @@ import {
   CURRENT_GATEWAY_NEXT_VERSION,
   GATEWAY_SECURITY_PROFILE_VERSION,
 } from './types.js';
-import { compilePrompt } from '../../prompts/src/index.js';
+import { composePrompt } from '@gravitas/core';
 
 describe('OmniRoute Gateway Security Closure (Wave 11.3M - 13 Mandatory Security Gates)', () => {
   const tempEvidencePath = resolve('./temp-security-test-evidence.json');
@@ -152,33 +152,17 @@ describe('OmniRoute Gateway Security Closure (Wave 11.3M - 13 Mandatory Security
     const manager = new OmniRouteProcessManager({ port: 20145, dataDir: './tmp-test-data' });
     const secrets = manager.getGeneratedSecrets();
 
-    const compiled = compilePrompt({
-      contract: {
-        version: '1.0.0',
-        goal: 'Verify security boundaries and isolation',
-        repository: 'C:/test/repo',
-        baseBranch: 'main',
-        constraints: ['Do not leak credentials', 'Use loopback only'],
-        acceptanceCriteria: [{ id: 'C1', description: 'Zero secrets leaked' }],
-        requiredEvidence: [],
-      },
-      task: {
-        id: 'task-sec-01',
-        runId: 'run-sec-01',
-        title: 'Security isolation task',
-        objective: 'Verify security boundaries',
-        state: 'READY' as const,
-        dependencies: [],
-        acceptanceCriteria: [{ id: 'C1', description: 'Zero secrets leaked' }],
-        requiresApproval: true,
-        createdAt: new Date().toISOString(),
-      },
+    const compiled = composePrompt({
+      global: 'Do not leak credentials. Use loopback only.',
+      project: 'Verify security boundaries and isolation (C:/test/repo)',
+      task: 'Security isolation task: Verify security boundaries',
+      agentRole: 'IMPLEMENTER',
     });
 
     for (const secret of secrets) {
-      expect(compiled.text).not.toContain(secret);
+      expect(compiled.prompt).not.toContain(secret);
     }
-    expect(compiled.text).not.toContain('CHANGEME');
+    expect(compiled.prompt).not.toContain('CHANGEME');
   });
 
   // Helper to build mock evidence

@@ -1686,6 +1686,16 @@ export interface PortolanDesktopBridge {
     readonly configuredModel: string
     readonly error?: string
   }>
+
+  // FSRS Spaced Repetition Flashcards
+  listFlashcards?(filter?: { subject?: string; courseId?: string }): Promise<import('./flashcards/flashcardService.js').FlashcardRecord[]>
+  listDueFlashcards?(): Promise<import('./flashcards/flashcardService.js').FlashcardRecord[]>
+  createFlashcard?(input: import('./flashcards/flashcardService.js').CreateFlashcardInput): Promise<import('./flashcards/flashcardService.js').FlashcardRecord>
+  reviewFlashcard?(id: string, rating: import('./flashcards/flashcardService.js').FlashcardRating): Promise<import('./flashcards/flashcardService.js').FlashcardReviewResult>
+  deleteFlashcard?(id: string): Promise<boolean>
+
+  // Opt-In Local PDF OCR
+  ocrReindexDocument?(documentId: string): Promise<{ success: boolean; extractedChars: number; status: string; errorMessage?: string }>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

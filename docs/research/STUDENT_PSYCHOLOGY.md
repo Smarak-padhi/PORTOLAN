@@ -1,0 +1,17 @@
+# Phase E — Student Psychology & Motivation Architecture
+
+---
+
+## 1. Psychological Mechanisms & Portolan Design Rules
+
+| Mechanism & Key Citations | Empirical Evidence | Failure Modes to Avoid | Concrete Portolan Design |
+|---|---|---|---|
+| **Self-Determination Theory (SDT)** (Howard et al., 2021, N>223k; Bureau et al., 2022, N>79k) | Autonomous motivation drives persistence; **Competence** is the #1 predictor, followed by **Autonomy** and **Relatedness**. | Controlling UX, guilt-tripping alerts, rigid forced study paths. | Editable `AssignmentBreakerEngine` plans (*Autonomy*); ~70–85% success-zone scaffolding (*Competence*); warm, non-judgmental Tutor (*Relatedness*). |
+| **Gamification** (Sailer & Homner, 2020, cognitive $g=0.49$; Bai et al., 2020, $g=0.504$) | Medium positive effects over 1–3 months; **competition triggers anxiety and jealousy**. | **Punitive streaks** (loss-aversion abandonment), public leaderboards, XP farming. | Zero leaderboards, zero punitive streak resets; show non-punitive monthly active days and mastery milestones. |
+| **Planning Prompts & Behavioral Nudges** (Yeomans & Reich, 2017; Kizilcec et al., 2020, N>250k) | Light-touch generic nudges have **near-zero main effect at scale**; specific implementation intentions work when paired with friction removal. | Notification fatigue; generic "Time to study!" pop-ups. | `Study Guardian` suggests concrete deadline-linked blocks ("25 min on Milestone 2?") with 1-click launch into the exact task. |
+| **Procrastination (Temporal Motivation)** (Steel, 2007 meta-analysis) | Driven by low self-efficacy, high **task aversiveness**, and delay discounting. | Large ambiguous assignments causing avoidance; guilt reminders. | `AssignmentBreakerEngine` immediately generates a low-aversiveness 10-min "First Step" skeleton. |
+| **Self-Efficacy & Fear of Failure** (Bandura, 1997; Richardson et al., 2012; Elliot & McGregor, 2001) | Self-efficacy is a top predictor of GPA, built via **mastery experiences** (not pep talks). Fear of failure drives avoidance. | Harsh red-X scoring, social comparison, sycophantic praise. | Private local-first workspace; neutral diagnostic error framing; surface concrete past unassisted wins in `Compass`. |
+| **Metacognition & Calibration** (Dignath & Büttner, 2008 $d=0.69$; Donker et al., 2014) | Strategy modeling + calibration beats passive prompts. | Metacognitive prompts ignored as busywork. | 1-click **"Confidence vs. Reality"** check before FSRS/quiz reveal to expose illusions of competence. |
+| **Habit Formation & Flow** (Lally et al., 2010: mean 66 days; Csikszentmihalyi, 1990) | Missing 1 day does not break a habit; irregular cues and modal interruptions break flow. | Interrupting deep study with pop-ups; resetting progress on missed days. | Suppress non-critical notifications during active sessions; anchor reviews to user-chosen cues with graceful resume. |
+| **Tutorial & AI Dependency / Cognitive Offloading** (Risko & Gilbert, 2016) | Offloading reduces strain but weakens schema encoding and distorts self-assessment. | "Tutorial hell" and copy-paste "vibe coding". | Track **Assistance Level (0=Unassisted .. 3=Full Walkthrough)** and nudge learners down to Level 0. |
+| **Engineering Identity & Career Uncertainty** (Godwin, 2016) | Interest + Competence + Recognition predict STEM persistence. | Disconnected academic busywork with no career link. | Map mastered course concepts in Knowledge Map directly to real-world engineering skills & projects. |

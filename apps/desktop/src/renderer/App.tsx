@@ -1,6 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { StudioHeader, StudioSummonBar } from './components/studio/StudioControls.js'
-import { StudioScene } from './components/studio/StudioScene.js'
 import { FloatingPanels, ActivePanel, ChatMessage } from './components/studio/FloatingPanels.js'
 import { MascotId, MascotState, MascotBubbleData } from './components/studio/MascotFamily.js'
 import { parseAssistantCommand } from '../assistant/commandParser.js'
@@ -20,10 +18,8 @@ import {
   SLATE_TOKENS,
   VELLUM_TOKENS,
 } from './components/studio/telemetryCodexTokens.js'
-import { SanctuaryIndex } from './components/studio/SanctuaryIndex.js'
 import { AdaStudyFolio } from './components/studio/AdaStudyFolio.js'
 import { CompanionDialogueFlap } from './components/studio/CompanionDialogueFlap.js'
-import { GravPrototypeInspector } from './components/studio/GravPrototypeInspector.js'
 import { WorkspaceExpandedFolio } from './components/studio/WorkspaceExpandedFolio.js'
 import { WorkspaceExplorer } from './components/studio/WorkspaceExplorer.js'
 import type { WorkspaceContextInfo } from './components/studio/CompanionDialogueFlap.js'
@@ -43,6 +39,7 @@ import { resolvePdfNavigationTarget } from './components/cartography/pdfNavigati
 import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
 import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
 import { PersonalCompassModal } from './components/compass/PersonalCompassModal.js'
+import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
 
@@ -87,6 +84,13 @@ export const App: React.FC = () => {
   const [isWalActive, setIsWalActive] = useState<boolean | undefined>(undefined)
   const [isCompassModalOpen, setIsCompassModalOpen] = useState<boolean>(false)
   const [activeProfileLabel, setActiveProfileLabel] = useState<string>('Local Profile')
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('portolan_onboarding_done') !== '1'
+    } catch {
+      return false
+    }
+  })
   const currentTokens = folioTheme === 'slate' ? SLATE_TOKENS : VELLUM_TOKENS
 
   // Mascot states and activity bubbles
@@ -749,18 +753,65 @@ export const App: React.FC = () => {
     triggerBubble('cipher', `Logged task: "${title.slice(0, 28)}" to SQLite WAL`, 'info', 'work')
   }
 
-  // Handle reviewing a flashcard with SM-2 spaced repetition (Phase 05)
-  const handleReviewFlashcard = (_cardId: string, rating: 'again' | 'good' | 'easy') => {
+  // Handle reviewing a flashcard with real FSRS spaced repetition persisted in SQLite
+  const handleReviewFlashcard = async (cardId: string, rating: 'again' | 'good' | 'easy') => {
+    const bridge = getDesktopBridge()
+    if (bridge?.reviewFlashcard && !cardId.startsWith('fc_')) {
+      // Static template card ID fallback
+      const intervalMap = { again: '1d', good: '3d', easy: '7d' }
+      triggerBubble('ada', `Card reviewed (${rating.toUpperCase()}): interval updated to ${intervalMap[rating]}`, 'success', 'work')
+      return
+    }
+    if (bridge?.reviewFlashcard) {
+      try {
+        const res = await bridge.reviewFlashcard(cardId, rating)
+        triggerBubble(
+          'ada',
+          `FSRS scheduled (${rating.toUpperCase()}): next review in ${res.scheduledDays} day(s)`,
+          'success',
+          'work'
+        )
+        return
+      } catch {
+        // Fallback to toast if card not in SQLite
+      }
+    }
     const intervalMap = { again: '1d', good: '3d', easy: '7d' }
     triggerBubble('ada', `Card reviewed (${rating.toUpperCase()}): interval updated to ${intervalMap[rating]}`, 'success', 'work')
   }
 
-  // Handle Markdown export/import feedback (Phase 05)
-  const handleExportMarkdown = (note: any) => {
-    triggerBubble('ada', `Exported note "${note.title.slice(0, 24)}" to Obsidian Markdown`, 'info', 'work')
+  // Handle Markdown export/import with real persistence
+  const handleExportMarkdown = (markdownOrNote: string | { title?: string }) => {
+    if (typeof markdownOrNote === 'string') {
+      try {
+        void navigator.clipboard?.writeText(markdownOrNote)
+      } catch {
+        // Ignore clipboard errors in headless environments
+      }
+      const titleMatch = markdownOrNote.match(/^#\s+(.+)$/m)
+      const label = titleMatch?.[1]?.trim().slice(0, 24) || 'Study Note'
+      triggerBubble('ada', `Copied "${label}" as Obsidian Markdown`, 'success', 'work')
+      return
+    }
+    const label = (markdownOrNote?.title || 'Study Note').slice(0, 24)
+    triggerBubble('ada', `Exported note "${label}" to Obsidian Markdown`, 'info', 'work')
   }
 
-  const handleImportMarkdown = (imported: { title: string; subject: string; content: string }) => {
+  const handleImportMarkdown = async (imported: { title: string; subject: string; content: string }) => {
+    const bridge = getDesktopBridge()
+    if (bridge?.saveIdea) {
+      try {
+        await bridge.saveIdea({
+          title: imported.title,
+          originalText: imported.content,
+          collection: 'STUDY_NOTE',
+          subject: imported.subject || 'General',
+          tags: ['imported', 'obsidian'],
+        })
+      } catch {
+        // Non-fatal fallback to toast feedback
+      }
+    }
     triggerBubble('ada', `Imported Obsidian note: "${imported.title.slice(0, 24)}"`, 'success', 'work')
   }
 
@@ -1052,17 +1103,6 @@ export const App: React.FC = () => {
           />
         ) : (
           <>
-            {activeSurface === 'SANCTUARY' && (
-              <SanctuaryIndex
-                tokens={currentTokens}
-                onOpenAdaFolio={(noteId) => {
-                  if (noteId) setActiveFolioNoteId(noteId)
-                  setActiveSurface('ADA_FOLIO')
-                }}
-                onOpenDialogueFlap={() => setIsDialogueFlapOpen(true)}
-              />
-            )}
-
             {activeSurface === 'MAP' && (
               <PortolanCartographicWorkspace
                 tokens={currentTokens}
@@ -1177,90 +1217,13 @@ export const App: React.FC = () => {
               />
             )}
 
-            {activeSurface === 'GRAV_PROTOTYPE' && (
-              <GravPrototypeInspector
-                tokens={currentTokens}
-                onOpenDialogueFlap={() => setIsDialogueFlapOpen(true)}
-              />
-            )}
-
-            {(activeSurface === 'SUBJECTS' || activeSurface === 'PROJECTS') && (
+            {activeSurface === 'PROJECTS' && (
               <WorkspaceExplorer
-                initialCollection={activeSurface === 'SUBJECTS' ? 'SUBJECT' : 'PROJECT'}
+                initialCollection="PROJECT"
                 tokens={currentTokens}
                 onOpenDialogueFlap={() => setIsDialogueFlapOpen(true)}
                 onSetActiveWorkspaceContext={setActiveWorkspaceContext}
               />
-            )}
-
-            {activeSurface === 'STUDIO' && (
-              <div style={{ flex: 1, position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                <StudioHeader
-                  theme={theme}
-                  isMicMuted={isMicMuted}
-                  onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-                  onToggleMicMute={() => setIsMicMuted((m) => !m)}
-                  onOpen3DOffice={() => {
-                    setActivePanel('OFFICE_3D')
-                    setActiveAgent(null)
-                  }}
-                  onOpenMusicCorner={() => {
-                    setActivePanel('MUSIC_CORNER')
-                    setActiveAgent(null)
-                  }}
-                />
-                <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-                  <StudioScene
-                    activeAgent={activeAgent}
-                    agentStates={agentStates}
-                    agentBubbles={agentBubbles}
-                    isReducedMotion={isReducedMotion}
-                    onSelectAgent={handleSelectAgent}
-                    onOpenMusicCorner={() => setActivePanel('MUSIC_CORNER')}
-                    onOpenQuickSummon={() => {
-                      setActiveSpecialist('grav')
-                      setActiveAgent('grav')
-                      setActivePanel('NONE')
-                      setIsDialogueFlapOpen(true)
-                    }}
-                    onOpenAdaNotes={() => {
-                      setActivePanel('ADA_NOTES')
-                      setActiveAgent('ada')
-                    }}
-                    onOpenCipherTasks={() => {
-                      setActivePanel('CIPHER_TASKS')
-                      setActiveAgent('cipher')
-                    }}
-                    onCoffeeSip={() => {
-                      triggerBubble('grav', 'Fresh brew poured ☕ Ready to engineer.', 'info', 'decorative')
-                    }}
-                    onPixelCanvas={() => {
-                      triggerBubble('pixel', 'Drafting board active — UI wireframes loaded', 'info', 'decorative')
-                    }}
-                    onScoutObservatory={() => {
-                      triggerBubble('scout', 'Observatory focused — Scanning research sources', 'info', 'decorative')
-                    }}
-                  />
-                </div>
-                <StudioSummonBar
-                  onOpenGravChat={() => {
-                    setActiveSpecialist('grav')
-                    setActiveAgent('grav')
-                    setActivePanel('NONE')
-                    setIsDialogueFlapOpen(true)
-                  }}
-                  onOpenAdaNotes={() => {
-                    setActivePanel('ADA_NOTES')
-                    setActiveAgent('ada')
-                  }}
-                  onOpenCipherTasks={() => {
-                    setActivePanel('CIPHER_TASKS')
-                    setActiveAgent('cipher')
-                  }}
-                  onVoiceDictation={handleVoiceToggle}
-                  isListening={isListening}
-                />
-              </div>
             )}
           </>
         )}
@@ -1321,6 +1284,15 @@ export const App: React.FC = () => {
           onProfileSwitched={() => {
             window.location.reload()
           }}
+        />
+
+        <PortolanOnboardingModal
+          isOpen={isOnboardingOpen}
+          tokens={currentTokens}
+          onClose={() => setIsOnboardingOpen(false)}
+          onOpenCourses={() => setActiveSurface('COURSES')}
+          onOpenLibrary={() => setActiveSurface('LIBRARY')}
+          onOpenCompass={() => setIsCompassModalOpen(true)}
         />
       </div>
 

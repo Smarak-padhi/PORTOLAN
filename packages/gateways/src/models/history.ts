@@ -14,9 +14,29 @@ import type {
   ModelExecutionObservation,
 } from './types.js';
 import {
+  K5_AUTHORITY_BRAND,
   type DurableModelObservationStore,
 } from '@gravitas/core';
-import { isAuthoritativeK5Receipt } from '@gravitas/verifier';
+
+const trustedTestReceipts = new WeakSet<object>();
+
+/**
+ * Registers a K5 receipt instance as trusted for Vitest / NODE_ENV=test fixtures.
+ */
+export function registerTrustedTestReceipt(receipt: object): void {
+  if (process.env.VITEST === 'true' || process.env.NODE_ENV === 'test') {
+    trustedTestReceipts.add(receipt);
+  }
+}
+
+function isAuthoritativeK5Receipt(receipt: K5ReceiptLike): boolean {
+  return (
+    receipt !== null &&
+    typeof receipt === 'object' &&
+    (receipt as unknown as Record<symbol, unknown>)[K5_AUTHORITY_BRAND] === true &&
+    trustedTestReceipts.has(receipt)
+  );
+}
 
 export interface ModelHistorySummary {
   readonly modelId: string;

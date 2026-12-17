@@ -109,6 +109,8 @@ import {
   type TutorQueryResult,
   type TutorHelpLevel,
 } from '../tutor/index.js'
+import { FlashcardService } from '../flashcards/flashcardService.js'
+import { extractPdfWithOcr } from '../ingestion/ocrService.js'
 import {
   LibraryService,
   LibraryStorage,
@@ -383,6 +385,17 @@ export function getRecentActivityService(customDataRoot?: string): RecentActivit
 
 export function resetRecentActivityService(service?: RecentActivityService | null): void {
   activeRecentActivityService = service ?? null
+}
+
+let activeFlashcardService: FlashcardService | null = null
+
+export function getFlashcardService(customDataRoot?: string): FlashcardService {
+  if (activeFlashcardService) {
+    return activeFlashcardService
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  activeFlashcardService = new FlashcardService(libSvc.getStorage().getDatabase())
+  return activeFlashcardService
 }
 
 let activeDiscoveryStorage: DiscoveryStorage | null = null
@@ -3613,6 +3626,73 @@ export function initMainIpc(
     }
     const svc = resolveRecentActivity()
     return svc.getResumeContext()
+  })
+
+  // ── FSRS Flashcards & Opt-In Local OCR ────────────────────────────────────
+  handle('gravitas:flashcards-list', async (event, filter: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) throw new Error(senderValidation.code)
+    return getFlashcardService().listFlashcards(filter && typeof filter === 'object' ? (filter as any) : undefined)
+  })
+
+  handle('gravitas:flashcards-due', async (event) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) throw new Error(senderValidation.code)
+    return getFlashcardService().listDueFlashcards()
+  })
+
+  handle('gravitas:flashcards-create', async (event, input: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) throw new Error(senderValidation.code)
+    if (!input || typeof input !== 'object') throw new Error('INVALID_ARGUMENT: Flashcard payload required')
+    return getFlashcardService().createFlashcard(input as any)
+  })
+
+  handle('gravitas:flashcards-review', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) throw new Error(senderValidation.code)
+    const p = payload as { id?: string; rating?: 'again' | 'hard' | 'good' | 'easy' } | undefined
+    if (!p?.id || !p?.rating) throw new Error('INVALID_ARGUMENT: id and rating are required')
+    return getFlashcardService().reviewFlashcard(p.id, p.rating)
+  })
+
+  handle('gravitas:flashcards-delete', async (event, id: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) throw new Error(senderValidation.code)
+    if (typeof id !== 'string' || !id) throw new Error('INVALID_ARGUMENT: id is required')
+    return getFlashcardService().deleteFlashcard(id)
+  })
+
+  handle('gravitas:document-ocr-reindex', async (event, payload: unknown) => {
+    const senderValidation = validateOllamaStreamSender(event, winGetter(), companionWinGetter())
+    if (senderValidation.valid === false) throw new Error(senderValidation.code)
+    const docId = (payload as { documentId?: string } | undefined)?.documentId
+    if (!docId) throw new Error('INVALID_ARGUMENT: documentId is required')
+    const ingestionSvc = getDocumentIngestionService()
+    const doc = ingestionSvc.getStorage().getDocument(docId)
+    if (!doc) return { success: false, extractedChars: 0, status: 'NOT_FOUND', errorMessage: 'Document not found' }
+    const ocrResult = await extractPdfWithOcr(doc.filePath)
+    if (ocrResult.status !== 'EXTRACTED' || ocrResult.totalChars === 0) {
+      return {
+        success: false,
+        extractedChars: 0,
+        status: ocrResult.status,
+        errorMessage: ocrResult.errorMessage || 'OCR found no extractable text.',
+      }
+    }
+    const db = ingestionSvc.getStorage().getDatabase()
+    db.prepare(`DELETE FROM document_chunks WHERE document_id = ?`).run(doc.id)
+    const insertChunk = db.prepare(
+      `INSERT INTO document_chunks (id, document_id, course_id, page_number, chunk_index, content, char_count)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    ocrResult.pages.forEach((p, idx) => {
+      if (p.text.trim()) {
+        insertChunk.run(`${doc.id}_ocr_${idx}`, doc.id, doc.courseId, p.pageNumber, idx, p.text, p.text.length)
+      }
+    })
+    db.prepare(`UPDATE course_documents SET extraction_status = 'EXTRACTED' WHERE id = ?`).run(doc.id)
+    return { success: true, extractedChars: ocrResult.totalChars, status: 'EXTRACTED' }
   })
 
   // ── Knowledge Discovery & Explainable Suggestions (Loop 008) ────────────────

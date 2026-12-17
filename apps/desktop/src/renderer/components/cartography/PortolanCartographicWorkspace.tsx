@@ -218,25 +218,7 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
           setHistoryIndex(0)
 
           if (containerRef.current) {
-            const xs = resolved.places.map((p) => p.x)
-            const ys = resolved.places.map((p) => p.y)
-            const minX = Math.min(...xs)
-            const maxX = Math.max(...xs)
-            const minY = Math.min(...ys)
-            const maxY = Math.max(...ys)
-            const graphW = Math.max(maxX - minX, 240)
-            const graphH = Math.max(maxY - minY, 200)
-            const drawerOffset = 340
-            const availW = Math.max(containerRef.current.clientWidth - drawerOffset - 80, 320)
-            const availH = Math.max(containerRef.current.clientHeight - 120, 260)
-            const fitScale = Math.min(Math.max(Math.min(availW / graphW, availH / graphH), 0.55), 1.0)
-            const cx = (minX + maxX) / 2
-            const cy = (minY + maxY) / 2
-            setTransform({
-              x: drawerOffset + availW / 2 - cx * fitScale + 20,
-              y: containerRef.current.clientHeight / 2 - cy * fitScale,
-              scale: fitScale,
-            })
+            requestAnimationFrame(() => fitGraphToViewport(resolved.places))
           }
         }
       }
@@ -385,8 +367,37 @@ export const PortolanCartographicWorkspace: React.FC<PortolanCartographicWorkspa
     })
   }
 
+  const fitGraphToViewport = useCallback((places: readonly { x: number; y: number }[]) => {
+    if (!containerRef.current || places.length === 0) return
+    const xs = places.map((p) => p.x)
+    const ys = places.map((p) => p.y)
+    const minX = Math.min(...xs)
+    const maxX = Math.max(...xs)
+    const minY = Math.min(...ys)
+    const maxY = Math.max(...ys)
+    const graphW = Math.max(maxX - minX, 240)
+    const graphH = Math.max(maxY - minY, 200)
+    const drawerOffset = 340
+    const containerW = containerRef.current.clientWidth || 1000
+    const containerH = containerRef.current.clientHeight || 700
+    const availW = Math.max(containerW - drawerOffset - 100, 320)
+    const availH = Math.max(containerH - 140, 260)
+    const fitScale = Math.min(Math.max(Math.min(availW / graphW, availH / graphH), 0.5), 1.0)
+    const cx = (minX + maxX) / 2
+    const cy = (minY + maxY) / 2
+    setTransform({
+      x: drawerOffset + availW / 2 - cx * fitScale + 20,
+      y: containerH / 2 - cy * fitScale,
+      scale: fitScale,
+    })
+  }, [])
+
   const handleResetZoom = () => {
-    setTransform({ x: 60, y: 40, scale: 1.0 })
+    if (graph.places.length > 0) {
+      fitGraphToViewport(graph.places)
+    } else {
+      setTransform({ x: 60, y: 40, scale: 1.0 })
+    }
   }
 
   // Pan interaction handlers

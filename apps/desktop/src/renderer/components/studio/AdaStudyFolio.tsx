@@ -121,6 +121,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   const [isStudyingFlashcards, setIsStudyingFlashcards] = useState<boolean>(false)
   const [flashcardIndex, setFlashcardIndex] = useState<number>(0)
   const [isAnswerRevealed, setIsAnswerRevealed] = useState<boolean>(false)
+  const [dbFlashcards, setDbFlashcards] = useState<StudyFlashcard[] | null>(null)
 
   // Current note being inspected (null when user has no notes yet)
   const currentNote: StudyNote | null = notes.find((n) => n.id === selectedNoteId) || notes[0] || null
@@ -157,6 +158,31 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
         })
     } else {
       setNotesLoaded(true)
+    }
+
+    if (bridge?.listFlashcards) {
+      bridge
+        .listFlashcards()
+        .then((cards) => {
+          if (cards && cards.length > 0) {
+            setDbFlashcards(
+              cards.map((c) => ({
+                id: c.id,
+                subject: c.subject,
+                topic: c.subject,
+                question: c.front,
+                solution: c.back,
+                front: c.front,
+                back: c.back,
+                intervalDays: Math.max(1, c.scheduledDays || 1),
+                easeFactor: Math.max(1.3, 2.5 - c.difficulty * 0.1),
+                reviewCount: c.reps,
+                nextReviewAt: c.dueAt,
+              }))
+            )
+          }
+        })
+        .catch(() => {})
     }
   }, [])
 
@@ -296,9 +322,11 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     }
   }
 
-  // Active flashcard deck
+  // Active flashcard deck (prefers persisted SQLite FSRS cards when available)
   const activeDeck: StudyFlashcard[] =
-    (currentNote?.subject && DEFAULT_FLASHCARDS[currentNote.subject]) || DEFAULT_FLASHCARDS.Algorithms
+    dbFlashcards && dbFlashcards.length > 0
+      ? dbFlashcards
+      : (currentNote?.subject && DEFAULT_FLASHCARDS[currentNote.subject]) || DEFAULT_FLASHCARDS.Algorithms
   const currentCard = activeDeck[flashcardIndex] || activeDeck[0]
 
   const handleCardRating = (rating: 'again' | 'good' | 'easy') => {

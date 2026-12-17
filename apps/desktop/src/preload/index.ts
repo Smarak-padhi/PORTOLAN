@@ -717,6 +717,24 @@ const bridge: GravitasDesktopBridge = {
   getLocalAiStatus: async () => {
     return ipcRenderer.invoke('gravitas:ollama-status')
   },
+  listFlashcards: async (filter?: { subject?: string; courseId?: string }) => {
+    return ipcRenderer.invoke('gravitas:flashcards-list', filter)
+  },
+  listDueFlashcards: async () => {
+    return ipcRenderer.invoke('gravitas:flashcards-due')
+  },
+  createFlashcard: async (input: any) => {
+    return ipcRenderer.invoke('gravitas:flashcards-create', input)
+  },
+  reviewFlashcard: async (id: string, rating: 'again' | 'hard' | 'good' | 'easy') => {
+    return ipcRenderer.invoke('gravitas:flashcards-review', { id, rating })
+  },
+  deleteFlashcard: async (id: string) => {
+    return ipcRenderer.invoke('gravitas:flashcards-delete', id)
+  },
+  ocrReindexDocument: async (documentId: string) => {
+    return ipcRenderer.invoke('gravitas:document-ocr-reindex', { documentId })
+  },
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)
