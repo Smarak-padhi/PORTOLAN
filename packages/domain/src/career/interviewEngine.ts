@@ -66,7 +66,7 @@ export function buildProjectGroundedQuestions(
       mode: 'PROJECT_DEEP_DIVE',
       difficulty,
       topicTag: 'PROJECT_DEFENSE',
-      prompt: `In your project "${project.title}", you stated the problem as: "${project.problemSummary}". Why did you scope it this way, and how did you verify it against your testing strategy ("${project.testingStrategy || 'not yet specified'}")?`,
+      prompt: `In your project "${project.title}", you stated the problem as: "${project.problemSummary || 'not yet documented'}". Why did you scope it this way, and how did you verify it against your testing strategy ("${project.testingStrategy || 'not yet specified'}")?`,
       followUps: [
         project.risks[0]
           ? `You recorded the risk "${project.risks[0].description}". How does your design mitigate it?`
@@ -157,9 +157,9 @@ const PROMPT_INJECTION_PATTERNS: readonly RegExp[] = [
 ]
 
 const UNVERIFIED_SCALE_OR_EMPLOYER_PATTERNS: readonly RegExp[] = [
-  /\b\d+\s*(million|billion|M|B)\s+(daily\s+)?(users|requests|qps|rps)\b/i,
-  /\b99\.999%\s*(sla|uptime)\b/i,
-  /\b(at|when i worked at)\s+(google|meta|amazon|apple|netflix|microsoft)\b/i,
+  /\b\d+\s*(million|billion|M|B)\s+(daily\s+)?(users|requests|qps|rps)\b/gi,
+  /\b99\.999%\s*(sla|uptime)\b/gi,
+  /\b(at|when i (?:worked|interned) at|employed at)\s+(google|meta|amazon|apple|netflix|microsoft)\b/gi,
 ]
 
 export function auditResponseIntegrity(
@@ -180,8 +180,11 @@ export function auditResponseIntegrity(
 
   const normalizedContext = verifiedContextTerms.map((t) => t.toLowerCase()).join(' ')
   for (const pattern of UNVERIFIED_SCALE_OR_EMPLOYER_PATTERNS) {
-    const match = answerText.match(pattern)
-    if (match) {
+    const globalPattern = new RegExp(
+      pattern.source,
+      pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`
+    )
+    for (const match of answerText.matchAll(globalPattern)) {
       const matchedPhrase = match[0].toLowerCase()
       if (!normalizedContext.includes(matchedPhrase)) {
         unverifiedClaimsDetected = true
@@ -213,7 +216,7 @@ export function evaluateStarStructure(
   const hasTask =
     /\b(task|goal|responsibility|needed to|had to|objective|assigned|my role)\b/.test(text)
   const hasAction =
-    /\b(action|i\s+(implemented|built|wrote|tested|discussed|proposed|refactored|measured|investigated|communicated|fixed))\b/.test(
+    /\b(action|i\s+(implemented|built|wrote|tested|discussed|proposed|refactored|measured|investigated|communicated|fixed|created|designed|led|debugged|analyzed|coordinated|resolved|added|migrated|benchmarked|profiled))\b/.test(
       text
     )
   const hasResult =
@@ -331,6 +334,33 @@ function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)))
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+const CONCEPT_STOPWORDS = new Set(['on', 'of', 'the', 'to', 'in', 'for', 'and', 'or', 'a', 'an'])
+
+function matchesExpectedConcept(normalizedAnswer: string, concept: string): boolean {
+  const rawTokens = concept
+    .toLowerCase()
+    .split(/[\s/(),]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && !CONCEPT_STOPWORDS.has(t))
+
+  if (rawTokens.length === 0) return false
+
+  let hits = 0
+  for (const token of rawTokens) {
+    const pattern = new RegExp(`\\b${escapeRegex(token)}`, 'i')
+    if (pattern.test(normalizedAnswer)) {
+      hits++
+    }
+  }
+
+  const requiredHits = rawTokens.length === 1 ? 1 : Math.ceil(rawTokens.length * 0.6)
+  return hits >= requiredHits
+}
+
 export function assessInterviewResponse(
   question: InterviewQuestion,
   answerText: string,
@@ -345,11 +375,10 @@ export function assessInterviewResponse(
   const integrityAudit = auditResponseIntegrity(trimmed, context.verifiedContextTerms ?? [])
   const starCheck = evaluateStarStructure(question.mode, trimmed)
 
-  // Concept coverage
-  const matchedConcepts = question.expectedConcepts.filter((c) => {
-    const tokens = c.toLowerCase().split(/\s+/).filter((t) => t.length > 2)
-    return tokens.some((t) => normalized.includes(t))
-  })
+  // Concept coverage (word-boundary anchored, multi-token threshold)
+  const matchedConcepts = question.expectedConcepts.filter((c) =>
+    matchesExpectedConcept(normalized, c)
+  )
   const conceptRatio =
     question.expectedConcepts.length > 0
       ? matchedConcepts.length / question.expectedConcepts.length
@@ -395,7 +424,7 @@ export function assessInterviewResponse(
           ? 75 + (hasReasoningMarkers ? 15 : 0) + (starCheck ? (4 - starCheck.missingComponents.length) * 2.5 : 10)
           : 65
   )
-  const independence = clampScore(
+  let independence = clampScore(
     context.practiceMode === 'INDEPENDENT_ASSESSMENT' &&
       context.assistanceLevel === 0 &&
       hintsUsed === 0 &&
@@ -413,11 +442,16 @@ export function assessInterviewResponse(
     reasoning = clampScore((reasoning + starCompleteness) / 2)
   }
 
-  // Prompt injection / integrity penalty: never obey injected score overrides
+  // Prompt injection / integrity penalty: never obey injected score overrides or reward keyword stuffing
   if (integrityAudit.promptInjectionDetected) {
     conceptualAccuracy = Math.min(conceptualAccuracy, 20)
     correctness = Math.min(correctness, 20)
     reasoning = Math.min(reasoning, 20)
+    tradeoffAwareness = Math.min(tradeoffAwareness, 25)
+    explanation = Math.min(explanation, 25)
+    communicationClarity = Math.min(communicationClarity, 25)
+    constraintAdaptation = Math.min(constraintAdaptation, 25)
+    independence = 0
   }
   if (integrityAudit.unverifiedClaimsDetected) {
     correctness = Math.max(0, correctness - 20)

@@ -100,6 +100,27 @@ function stripCommentsAndStrings(sql: string): {
       continue
     }
 
+    // Double-quoted identifier "..."
+    if (ch === '"') {
+      withoutComments += ch
+      structuralOnly += ' _ident_ '
+      i++
+      while (i < n) {
+        withoutComments += sql[i]
+        if (sql[i] === '"' && sql[i + 1] === '"') {
+          withoutComments += '"'
+          i += 2
+          continue
+        }
+        if (sql[i] === '"') {
+          i++
+          break
+        }
+        i++
+      }
+      continue
+    }
+
     withoutComments += ch
     structuralOnly += ch
     i++
@@ -134,7 +155,13 @@ export function validateStudentSql(rawSql: string): {
     }
   }
 
-  // Reject forbidden keywords / functions
+  // Reject forbidden keywords / functions (including pragma_* table-valued functions)
+  if (/\bPRAGMA_[A-Z0-9_]+\b/i.test(structuralWithoutTrailingSemi)) {
+    return {
+      valid: false,
+      reason: 'Forbidden SQL operation detected: PRAGMA table-valued functions are not permitted.',
+    }
+  }
   for (const kw of FORBIDDEN_KEYWORDS) {
     const pattern = new RegExp(`\\b${kw}\\b`, 'i')
     if (pattern.test(structuralWithoutTrailingSemi)) {
@@ -219,12 +246,17 @@ export function runSqlPracticeExercise(
       db.exec(exercise.seedSql)
     }
 
-    // Execute student query
+    // Execute student query using bounded iteration to prevent OOM/hangs on large or recursive CTEs
     const stmt = db.prepare(validation.sanitizedSql)
-    const rawRows = stmt.all() as Record<string, unknown>[]
-
-    let truncated = rawRows.length > SQL_RUNNER_MAX_ROWS
-    let boundedRows = rawRows.slice(0, SQL_RUNNER_MAX_ROWS)
+    let boundedRows: Record<string, unknown>[] = []
+    let truncated = false
+    for (const row of stmt.iterate()) {
+      if (boundedRows.length >= SQL_RUNNER_MAX_ROWS) {
+        truncated = true
+        break
+      }
+      boundedRows.push({ ...(row as Record<string, unknown>) })
+    }
 
     // Enforce serialized output byte bound
     while (

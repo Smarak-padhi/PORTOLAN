@@ -88,4 +88,55 @@ describe('Local SQL Practice Runner (Section 15)', () => {
     expect(result.rowCount).toBe(SQL_RUNNER_MAX_ROWS)
     expect(result.passed).toBe(false)
   })
+
+  it('rejects pragma_* table-valued functions and bounds infinite recursive CTEs', () => {
+    const baseExercise = SQL_EXERCISES[0]
+    const pragmaFnResult = runSqlPracticeExercise(
+      baseExercise,
+      "SELECT * FROM pragma_table_info('courses');"
+    )
+    expect(pragmaFnResult.ok).toBe(false)
+    expect(pragmaFnResult.error).toContain('PRAGMA')
+
+    const infiniteCteResult = runSqlPracticeExercise(
+      baseExercise,
+      'WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt) SELECT x FROM cnt;'
+    )
+    expect(infiniteCteResult.ok).toBe(true)
+    expect(infiniteCteResult.truncated).toBe(true)
+    expect(infiniteCteResult.rowCount).toBe(SQL_RUNNER_MAX_ROWS)
+    expect(infiniteCteResult.passed).toBe(false)
+  })
+
+  it('allows double-quoted identifiers containing keywords and enforces output byte bounds', () => {
+    const baseExercise = SQL_EXERCISES[0]
+    const quotedIdentResult = runSqlPracticeExercise(
+      baseExercise,
+      'SELECT code AS "attach", credits FROM courses WHERE is_active = 1;'
+    )
+    expect(quotedIdentResult.ok).toBe(true)
+
+    const wideExercise: SqlExercise = {
+      id: 'sql-wide-byte-bound-test',
+      title: 'Wide Output Byte Bound',
+      difficulty: 'FOUNDATIONAL',
+      schemaSql: 'CREATE TABLE blobs (id INTEGER PRIMARY KEY, payload TEXT);',
+      seedSql: `
+        WITH RECURSIVE cnt(x) AS (
+          SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 10
+        )
+        INSERT INTO blobs (id, payload) SELECT x, printf('%.*c', 12000, 'a') FROM cnt;
+      `,
+      prompt: 'Return payloads.',
+      referenceSql: 'SELECT id, payload FROM blobs;',
+      expectedRows: [{ id: 1, payload: 'a' }],
+      expectedConcepts: ['SELECT'],
+      sampleSolutionOutline: 'SELECT id, payload FROM blobs;',
+      commonPitfalls: [],
+    }
+    const wideResult = runSqlPracticeExercise(wideExercise, 'SELECT id, payload FROM blobs;')
+    expect(wideResult.ok).toBe(true)
+    expect(wideResult.truncated).toBe(true)
+    expect(wideResult.passed).toBe(false)
+  })
 })
