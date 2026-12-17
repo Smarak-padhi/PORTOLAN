@@ -1764,6 +1764,9 @@ export function initMainIpc(
   })
 
   handle('gravitas:vault-list-subjects', async () => {
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1') {
+      return []
+    }
     return sup.listStudySubjects()
   })
 
@@ -2302,6 +2305,19 @@ export function initMainIpc(
   })
 
   handle('gravitas:voice-ptt-status', async () => {
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1') {
+      return {
+        pttState: 'IDLE',
+        activeSessionId: null,
+        sttStatus: 'MODEL_NOT_INSTALLED',
+        engineName: 'whisper.cpp-offline',
+        expectedModelPath: '',
+        modelInstalled: false,
+        setupMessage: 'Legacy kernel disabled in default academic mode',
+        cloudAudioSent: false,
+        silentDownloadPerformed: false,
+      }
+    }
     return sup.getVoiceSttStatus()
   })
 
@@ -2318,6 +2334,12 @@ export function initMainIpc(
   })
 
   handle('gravitas:assistant-capabilities', async () => {
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1') {
+      return {
+        capabilities: [],
+        proposals: [],
+      }
+    }
     return sup.getAssistantCapabilities()
   })
 
@@ -2326,6 +2348,19 @@ export function initMainIpc(
   })
 
   handle('gravitas:study-guardian-op', async (_event, payload: StudyGuardianRequestPayload) => {
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1') {
+      return {
+        success: false,
+        action: payload?.action ?? 'LIST_SUBJECTS',
+        semesterSubjects: [],
+        assignments: [],
+        inboxImports: [],
+        assignmentDrafts: [],
+        reminderHistory: [],
+        studyAnswers: [],
+        errorMessage: 'Legacy kernel disabled in default academic mode',
+      }
+    }
     return sup.executeStudyGuardianOperation(payload)
   })
 

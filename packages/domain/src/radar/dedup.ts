@@ -501,22 +501,49 @@ export function deduplicateAndMergeOpportunities(
   let mergedCount = 0
   let addedCount = 0
 
+  const urlToIdx = new Map<string, number[]>()
+  const identityToIdx = new Map<string, number[]>()
+  const orgTitleToIdx = new Map<string, number[]>()
+
+  const pushIndex = (map: Map<string, number[]>, key: string, idx: number) => {
+    if (!key) return
+    const list = map.get(key)
+    if (list) list.push(idx)
+    else map.set(key, [idx])
+  }
+
+  const indexOpportunity = (opp: Opportunity, idx: number) => {
+    pushIndex(urlToIdx, canonicalizeUrl(opp.sourceFacts.canonicalUrl), idx)
+    pushIndex(identityToIdx, opp.provenance.identityKey, idx)
+    pushIndex(orgTitleToIdx, normalizeOrgAndTitle(opp.sourceFacts.title, opp.sourceFacts.organizer), idx)
+  }
+
+  for (let i = 0; i < result.length; i++) {
+    indexOpportunity(result[i]!, i)
+  }
+
   for (const incRaw of incoming) {
     const inc = withEvaluatedUncertainty(incRaw, nowIso)
     const incUrl = canonicalizeUrl(inc.sourceFacts.canonicalUrl)
     const incOrgTitle = normalizeOrgAndTitle(inc.sourceFacts.title, inc.sourceFacts.organizer)
 
-    const matchIdx = result.findIndex((ex) => {
-      if (!areSameOpportunityCohort(ex, inc)) return false
-      const exUrl = canonicalizeUrl(ex.sourceFacts.canonicalUrl)
-      if (incUrl && exUrl && incUrl === exUrl) return true
-      if (ex.provenance.identityKey === inc.provenance.identityKey) return true
-      if (normalizeOrgAndTitle(ex.sourceFacts.title, ex.sourceFacts.organizer) === incOrgTitle) return true
-      return false
-    })
+    let matchIdx = -1
+    const findCohortMatch = (candidates: number[] | undefined): number => {
+      if (!candidates) return -1
+      for (const idx of candidates) {
+        if (areSameOpportunityCohort(result[idx]!, inc)) return idx
+      }
+      return -1
+    }
+
+    if (incUrl) matchIdx = findCohortMatch(urlToIdx.get(incUrl))
+    if (matchIdx === -1) matchIdx = findCohortMatch(identityToIdx.get(inc.provenance.identityKey))
+    if (matchIdx === -1) matchIdx = findCohortMatch(orgTitleToIdx.get(incOrgTitle))
 
     if (matchIdx === -1) {
+      const newIdx = result.length
       result.push(inc)
+      indexOpportunity(inc, newIdx)
       addedCount++
       continue
     }
