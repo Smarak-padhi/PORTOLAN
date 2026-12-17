@@ -1,0 +1,288 @@
+import { randomUUID } from 'node:crypto'
+import type { IpcMainInvokeEvent, BrowserWindow } from 'electron'
+import {
+  DSA_CURRICULUM_TOPICS,
+  DSA_PROBLEMS,
+  getDsaProblemById,
+  mapDsaOutcomeToEvidenceLevel,
+  type AssistanceLevel,
+  type DsaAttemptRecord,
+  type DsaDifficulty,
+  type ExternalPlatformId,
+} from '@portolan/domain'
+import { getDsaStorage, getEvidenceStorage } from '../academicServices.js'
+import { SandboxedPythonRunner } from '../../dsa/sandboxedPythonRunner.js'
+import { analyzeSolutionAndCoach } from '../../dsa/optimizationMentor.js'
+import {
+  createManualExternalLink,
+  fetchCodeforcesSubmissions,
+} from '../../dsa/externalPlatforms.js'
+
+export interface DsaIpcDeps {
+  handle: (channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<unknown> | unknown) => void
+  validateSender: (
+    event: IpcMainInvokeEvent,
+    targetWindow: BrowserWindow,
+    companionWindow?: BrowserWindow
+  ) => { valid: true } | { valid: false; code: string; message: string }
+  winGetter: () => BrowserWindow | null
+  companionWinGetter: () => BrowserWindow | null
+}
+
+const pythonRunner = new SandboxedPythonRunner()
+
+function clampAssistanceLevel(val: unknown): AssistanceLevel {
+  const num = typeof val === 'number' ? Math.round(val) : 0
+  if (num <= 0) return 0
+  if (num === 1) return 1
+  if (num === 2) return 2
+  return 3
+}
+
+export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
+  const { handle, validateSender, winGetter, companionWinGetter } = deps
+
+  const assertSender = (event: IpcMainInvokeEvent) => {
+    const win = winGetter()
+    if (!win) {
+      throw new Error('NO_MAIN_WINDOW')
+    }
+    const check = validateSender(event, win, companionWinGetter() ?? undefined)
+    if (check.valid === false) {
+      throw new Error(check.code)
+    }
+  }
+
+  handle('portolan:dsa:get-curriculum', async (event) => {
+    assertSender(event)
+    const runtimeAvailable = await pythonRunner.isAvailable()
+    return {
+      topics: DSA_CURRICULUM_TOPICS,
+      problems: DSA_PROBLEMS,
+      runtimeAvailable,
+    }
+  })
+
+  handle('portolan:dsa:get-draft', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { problemId?: unknown } | undefined
+    if (!p || typeof p.problemId !== 'string' || !p.problemId) {
+      throw new Error('INVALID_PAYLOAD: problemId is required')
+    }
+    return { code: getDsaStorage().getDraft(p.problemId) }
+  })
+
+  handle('portolan:dsa:save-draft', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { problemId?: unknown; code?: unknown } | undefined
+    if (!p || typeof p.problemId !== 'string' || typeof p.code !== 'string') {
+      throw new Error('INVALID_PAYLOAD: problemId and code are required')
+    }
+    getDsaStorage().saveDraft(p.problemId, p.code)
+    return { ok: true }
+  })
+
+  handle('portolan:dsa:run-code', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { problemId?: unknown; code?: unknown; timeoutMs?: unknown } | undefined
+    if (!p || typeof p.problemId !== 'string' || typeof p.code !== 'string') {
+      throw new Error('INVALID_PAYLOAD: problemId and code are required')
+    }
+    const problem = getDsaProblemById(p.problemId)
+    if (!problem) {
+      throw new Error(`NOT_FOUND: Unknown DSA problem ${p.problemId}`)
+    }
+    const timeoutMs =
+      typeof p.timeoutMs === 'number' && p.timeoutMs >= 500 && p.timeoutMs <= 10000
+        ? p.timeoutMs
+        : 3000
+
+    const execution = await pythonRunner.executeTests({
+      code: p.code,
+      functionName: problem.functionName,
+      testCases: problem.testCases,
+      timeoutMs,
+    })
+
+    const coaching = await analyzeSolutionAndCoach({
+      problem,
+      code: p.code,
+      execResult: execution,
+      runScalingBench: execution.passed,
+    })
+
+    return { execution, coaching }
+  })
+
+  handle('portolan:dsa:submit-attempt', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      problemId?: unknown
+      code?: unknown
+      assistanceLevel?: unknown
+    } | undefined
+    if (!p || typeof p.problemId !== 'string' || typeof p.code !== 'string') {
+      throw new Error('INVALID_PAYLOAD: problemId and code are required')
+    }
+    const problem = getDsaProblemById(p.problemId)
+    if (!problem) {
+      throw new Error(`NOT_FOUND: Unknown DSA problem ${p.problemId}`)
+    }
+    const assistanceLevel = clampAssistanceLevel(p.assistanceLevel)
+
+    const execution = await pythonRunner.executeTests({
+      code: p.code,
+      functionName: problem.functionName,
+      testCases: problem.testCases,
+      timeoutMs: 3000,
+    })
+
+    const coaching = await analyzeSolutionAndCoach({
+      problem,
+      code: p.code,
+      execResult: execution,
+      runScalingBench: execution.passed,
+    })
+
+    const nowIso = new Date().toISOString()
+    const attempt: DsaAttemptRecord = {
+      id: `att_${randomUUID()}`,
+      problemId: problem.id,
+      topicId: problem.topicId,
+      language: 'python',
+      code: p.code,
+      passed: execution.passed,
+      passedCount: execution.passedCount,
+      totalCount: execution.totalCount,
+      assistanceLevel,
+      durationMs: execution.durationMs,
+      detectedMistakes: coaching.mistakes,
+      complexityCategory: coaching.complexity.heuristicCategory,
+      createdAt: nowIso,
+    }
+
+    const dsaStore = getDsaStorage()
+    dsaStore.saveDraft(problem.id, p.code)
+    dsaStore.recordAttempt(attempt)
+
+    let fsrsReview = null
+    if (execution.passed) {
+      const grade: 1 | 2 | 3 | 4 =
+        assistanceLevel >= 3
+          ? 2
+          : !coaching.optimizationRecommended
+          ? 4
+          : 3
+      fsrsReview = dsaStore.scheduleFsrsReview(problem.id, problem.title, grade)
+    }
+
+    const evidenceLevel = mapDsaOutcomeToEvidenceLevel({
+      passed: execution.passed,
+      assistanceLevel,
+      isTransferProblem: problem.isAppliedTransfer,
+    })
+
+    const evidenceStore = getEvidenceStorage()
+    const evidenceRes = await evidenceStore.recordAbility({
+      id: `ev_dsa_${attempt.id}`,
+      skillId: `dsa_${problem.topicId}`,
+      skillName: `DSA: ${problem.topicId.replace(/-/g, ' ')}`,
+      domain: 'dsa',
+      evidenceLevel,
+      assistanceLevel,
+      outcome: execution.passed ? 'PASS' : 'FAIL',
+      sourceKind: 'DSA',
+      artifactRef: problem.id,
+      assessmentContext: `DSA ${problem.title} (${execution.passedCount}/${execution.totalCount} tests, optimize=${coaching.optimizationRecommended})`,
+      dedupKey: `dsa_${attempt.id}`,
+      verifiedAt: nowIso,
+    })
+
+    return {
+      attempt,
+      execution,
+      coaching,
+      fsrsReview,
+      evidenceLevel,
+      evidenceRecorded: evidenceRes.inserted,
+    }
+  })
+
+  handle('portolan:dsa:list-attempts', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { problemId?: unknown } | undefined
+    const problemId = typeof p?.problemId === 'string' ? p.problemId : undefined
+    return getDsaStorage().listAttempts(problemId)
+  })
+
+  handle('portolan:dsa:list-mistakes', async (event) => {
+    assertSender(event)
+    return getDsaStorage().listMistakes()
+  })
+
+  handle('portolan:dsa:list-reviews', async (event) => {
+    assertSender(event)
+    const store = getDsaStorage()
+    return {
+      due: store.getDueReviews(),
+      all: store.listAllReviews(),
+    }
+  })
+
+  handle('portolan:dsa:review-fsrs', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { problemId?: unknown; title?: unknown; grade?: unknown } | undefined
+    if (
+      !p ||
+      typeof p.problemId !== 'string' ||
+      typeof p.title !== 'string' ||
+      (p.grade !== 1 && p.grade !== 2 && p.grade !== 3 && p.grade !== 4)
+    ) {
+      throw new Error('INVALID_PAYLOAD: problemId, title, and grade (1..4) are required')
+    }
+    return getDsaStorage().scheduleFsrsReview(p.problemId, p.title, p.grade)
+  })
+
+  handle('portolan:dsa:list-external', async (event) => {
+    assertSender(event)
+    return getDsaStorage().listExternalLinks()
+  })
+
+  handle('portolan:dsa:save-external', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      id?: string
+      platform: ExternalPlatformId
+      title: string
+      url: string
+      topicId: string
+      difficulty?: DsaDifficulty
+      selfReportedStatus?: 'TODO' | 'SOLVED_SELF_REPORTED' | 'NEEDS_REVIEW'
+      provenanceOrigin?: 'USER_IMPORTED' | 'OFFICIAL_CODEFORCES_API'
+      notes?: string
+      userSolutionCode?: string
+    }
+    const link = createManualExternalLink(p)
+    getDsaStorage().saveExternalLink(link)
+    return link
+  })
+
+  handle('portolan:dsa:delete-external', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { id?: unknown } | undefined
+    if (!p || typeof p.id !== 'string') {
+      throw new Error('INVALID_PAYLOAD: id is required')
+    }
+    getDsaStorage().deleteExternalLink(p.id)
+    return { ok: true }
+  })
+
+  handle('portolan:dsa:fetch-codeforces', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { handle?: unknown } | undefined
+    if (!p || typeof p.handle !== 'string') {
+      throw new Error('INVALID_PAYLOAD: handle is required')
+    }
+    return fetchCodeforcesSubmissions(p.handle)
+  })
+}

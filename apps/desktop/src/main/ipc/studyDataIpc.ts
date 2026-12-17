@@ -11,6 +11,7 @@ import {
   getActiveProfileDataRoot,
   getBaseDataRoot,
   getDocumentIngestionService,
+  getDsaStorage,
   getEvidenceStorage,
   getFlashcardService,
   getPersonalCompassStorage,
@@ -366,6 +367,10 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       ...compass.learningInterests.slice(0, 2),
     ].filter(Boolean)
 
+    const dsaStore = getDsaStorage()
+    const dueDsaReviews = dsaStore.getDueReviews()
+    const recurringDsaMistakes = dsaStore.listMistakes().slice(0, 3)
+
     return buildDailyCompass({
       dueFlashcardsCount: dueCards.length,
       dueSubjects,
@@ -374,6 +379,8 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       upcomingAssignments,
       userPriorities,
       dispositions: compass.compassDispositions || {},
+      dueDsaReviews,
+      recurringDsaMistakes,
     })
   })
 

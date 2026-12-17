@@ -12,6 +12,7 @@ export type CompassDisposition = 'PENDING' | 'DISMISSED' | 'POSTPONED' | 'PRIORI
 
 export type DailyCompassItemKind =
   | 'FLASHCARD_REVISION'
+  | 'DSA_REVISION'
   | 'WEAK_CONCEPT'
   | 'UNFINISHED_SESSION'
   | 'DEADLINE'
@@ -22,7 +23,7 @@ export interface DailyCompassRecommendation {
   readonly kind: DailyCompassItemKind
   readonly title: string
   readonly rationale: string
-  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS'
+  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA'
   readonly priorityScore: number
   readonly disposition: CompassDisposition
 }
@@ -35,6 +36,8 @@ export interface DailyCompassInput {
   readonly upcomingAssignments: readonly { id: string; title: string; courseId?: string }[]
   readonly userPriorities: readonly string[]
   readonly dispositions: Record<string, CompassDisposition>
+  readonly dueDsaReviews?: readonly { problemId: string; title: string; dueAt: string }[]
+  readonly recurringDsaMistakes?: readonly { category: string; count: number }[]
 }
 
 export interface DailyCompassSummary {
@@ -82,6 +85,37 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
         : `Currently at ${skill.effectiveLevel} (${skill.unassistedPassCount} unassisted passes).`,
       targetSurface: 'SESSIONS',
       priorityScore: skill.crutchVelocityDetected ? 88 : 72,
+      disposition: input.dispositions[id] ?? 'PENDING',
+    })
+  }
+
+  if (input.dueDsaReviews && input.dueDsaReviews.length > 0) {
+    const id = 'compass_due_dsa_reviews'
+    const titles = input.dueDsaReviews
+      .slice(0, 2)
+      .map((r) => r.title)
+      .join(', ')
+    items.push({
+      id,
+      kind: 'DSA_REVISION',
+      title: `Revise ${input.dueDsaReviews.length} due DSA problem${input.dueDsaReviews.length === 1 ? '' : 's'}`,
+      rationale: `Scheduled by FSRS for spaced algorithm retention (${titles}).`,
+      targetSurface: 'DSA',
+      priorityScore: 86,
+      disposition: input.dispositions[id] ?? 'PENDING',
+    })
+  }
+
+  const topMistake = input.recurringDsaMistakes?.[0]
+  if (topMistake) {
+    const id = `compass_dsa_mistake_${topMistake.category.toLowerCase()}`
+    items.push({
+      id,
+      kind: 'WEAK_CONCEPT',
+      title: `Targeted DSA practice: ${topMistake.category.replace(/_/g, ' ')}`,
+      rationale: `Observed ${topMistake.count} recurring occurrence${topMistake.count === 1 ? '' : 's'} in recent coding attempts.`,
+      targetSurface: 'DSA',
+      priorityScore: 84,
       disposition: input.dispositions[id] ?? 'PENDING',
     })
   }

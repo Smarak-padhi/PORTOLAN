@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto'
 import { DesktopSupervisor } from './supervisor.js'
 import { buildAuthorizedRestartCaller, buildValidateOllamaStreamSender } from './ipcAuth.js'
 import { registerStudyDataIpcHandlers } from './ipc/studyDataIpc.js'
+import { registerDsaIpcHandlers } from './ipc/dsaIpc.js'
 import {
   activeTutorQueries,
   getBaseDataRoot,
@@ -3410,6 +3411,13 @@ export function initMainIpc(
         } catch {}
       }
     },
+  })
+
+  registerDsaIpcHandlers({
+    handle,
+    validateSender: validateOllamaStreamSender,
+    winGetter,
+    companionWinGetter,
   })
 }
 

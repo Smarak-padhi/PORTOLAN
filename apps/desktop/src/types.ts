@@ -1723,6 +1723,23 @@ export interface PortolanDesktopBridge {
     consentGranted?: boolean
   }): Promise<{ providerId: string; consentGranted: boolean; hasCredential: boolean }>
   clearByokAiProvider?(providerId: string): Promise<boolean>
+  dsaGetCurriculum?(): Promise<any>
+  dsaGetDraft?(problemId: string): Promise<{ code: string | null }>
+  dsaSaveDraft?(problemId: string, code: string): Promise<{ ok: boolean }>
+  dsaRunCode?(problemId: string, code: string, timeoutMs?: number): Promise<any>
+  dsaSubmitAttempt?(input: {
+    problemId: string
+    code: string
+    assistanceLevel: number
+  }): Promise<any>
+  dsaListAttempts?(problemId?: string): Promise<any[]>
+  dsaListMistakes?(): Promise<any[]>
+  dsaListReviews?(): Promise<{ due: any[]; all: any[] }>
+  dsaReviewFsrs?(problemId: string, title: string, grade: 1 | 2 | 3 | 4): Promise<any>
+  dsaListExternal?(): Promise<any[]>
+  dsaSaveExternal?(input: any): Promise<any>
+  dsaDeleteExternal?(id: string): Promise<{ ok: boolean }>
+  dsaFetchCodeforces?(handle: string): Promise<any[]>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

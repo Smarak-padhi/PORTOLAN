@@ -9,6 +9,7 @@ export type SurfaceMode =
   | 'DISCOVERY'
   | 'SESSIONS'
   | 'ADA_FOLIO'
+  | 'DSA'
   | 'PROJECTS'
 
 export interface InstrumentSpineProps {
@@ -214,6 +215,23 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             <path d="M6 12v5c3 3 9 3 12 0v-5" />
           </svg>
           {isExpanded && <span>Sessions</span>}
+        </button>
+
+        {/* 2b. DSA & Coding Lab */}
+        <button
+          id="spine-nav-dsa"
+          type="button"
+          onClick={() => onSelectSurface('DSA')}
+          title="DSA & Coding Lab — Sandboxed Practice, Visualizations & FSRS"
+          aria-label="DSA Lab"
+          aria-current={activeSurface === 'DSA' ? 'page' : undefined}
+          style={navBtnStyle(activeSurface === 'DSA')}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </svg>
+          {isExpanded && <span>DSA Lab</span>}
         </button>
 
         {/* 3. Personal Library */}

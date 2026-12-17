@@ -765,6 +765,40 @@ const bridge: GravitasDesktopBridge = {
   clearByokAiProvider: async (providerId: string) => {
     return ipcRenderer.invoke('gravitas:ai-byok-clear', providerId)
   },
+  dsaGetCurriculum: async () => ipcRenderer.invoke('portolan:dsa:get-curriculum'),
+  dsaGetDraft: async (problemId: string) =>
+    ipcRenderer.invoke('portolan:dsa:get-draft', { problemId }),
+  dsaSaveDraft: async (problemId: string, code: string) =>
+    ipcRenderer.invoke('portolan:dsa:save-draft', { problemId, code }),
+  dsaRunCode: async (problemId: string, code: string, timeoutMs?: number) =>
+    ipcRenderer.invoke('portolan:dsa:run-code', { problemId, code, timeoutMs }),
+  dsaSubmitAttempt: async (input: {
+    problemId: string
+    code: string
+    assistanceLevel: number
+  }) => ipcRenderer.invoke('portolan:dsa:submit-attempt', input),
+  dsaListAttempts: async (problemId?: string) =>
+    ipcRenderer.invoke('portolan:dsa:list-attempts', { problemId }),
+  dsaListMistakes: async () => ipcRenderer.invoke('portolan:dsa:list-mistakes'),
+  dsaListReviews: async () => ipcRenderer.invoke('portolan:dsa:list-reviews'),
+  dsaReviewFsrs: async (problemId: string, title: string, grade: 1 | 2 | 3 | 4) =>
+    ipcRenderer.invoke('portolan:dsa:review-fsrs', { problemId, title, grade }),
+  dsaListExternal: async () => ipcRenderer.invoke('portolan:dsa:list-external'),
+  dsaSaveExternal: async (input: {
+    id?: string
+    platform: string
+    title: string
+    externalId?: string
+    url: string
+    topicId: string
+    status?: string
+    notes?: string
+    userCode?: string
+  }) => ipcRenderer.invoke('portolan:dsa:save-external', input),
+  dsaDeleteExternal: async (id: string) =>
+    ipcRenderer.invoke('portolan:dsa:delete-external', { id }),
+  dsaFetchCodeforces: async (handle: string) =>
+    ipcRenderer.invoke('portolan:dsa:fetch-codeforces', { handle }),
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

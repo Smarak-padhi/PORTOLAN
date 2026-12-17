@@ -1,0 +1,161 @@
+import { describe, it, expect } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
+import { buildDailyCompass, mapDsaOutcomeToEvidenceLevel } from '@portolan/domain'
+import { SqliteDsaStorage } from '../dsaStorage.js'
+import { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
+import {
+  createManualExternalLink,
+  fetchCodeforcesSubmissions,
+  validateExternalProblemUrl,
+} from '../externalPlatforms.js'
+
+describe('Slice 6 & 7: DSA SQLite Storage, FSRS, Evidence, Daily Compass & External Platforms', () => {
+  it('persists drafts, attempts, recurring mistakes, FSRS reviews, and Daily Compass recommendations', async () => {
+    const db = new DatabaseSync(':memory:')
+    const dsa = new SqliteDsaStorage(db)
+    const evidence = new SqliteEvidenceStorage(db)
+
+    // Draft persistence
+    dsa.saveDraft('two-sum', 'def two_sum(nums, target):\n  return []')
+    expect(dsa.getDraft('two-sum')).toContain('def two_sum')
+
+    // Record failed attempt with recurring mistake
+    dsa.recordAttempt({
+      id: 'att_1',
+      problemId: 'two-sum',
+      topicId: 'hashing',
+      language: 'python',
+      code: 'def two_sum(nums, target): return []',
+      passed: false,
+      passedCount: 0,
+      totalCount: 3,
+      assistanceLevel: 0,
+      durationMs: 12,
+      detectedMistakes: ['MISSING_BASE_CASE', 'REPEATED_REDUNDANT_SEARCH'],
+      complexityCategory: 'INCONCLUSIVE',
+      createdAt: new Date().toISOString(),
+    })
+
+    const mistakes = dsa.listMistakes()
+    expect(mistakes.length).toBe(2)
+    expect(mistakes[0].count).toBe(1)
+
+    // Schedule FSRS review in the past so it is due
+    const past = new Date(Date.now() - 86_400_000 * 5)
+    const rev = dsa.scheduleFsrsReview('two-sum', 'Two Sum', 1, past)
+    expect(rev.problemId).toBe('two-sum')
+
+    // Verify due query
+    const due = dsa.getDueReviews(new Date(Date.now() + 86_400_000).toISOString())
+    expect(due.some((d) => d.problemId === 'two-sum')).toBe(true)
+
+    // Evidence mapping honors assistance level (assisted pass -> GUIDED_SOLVED, unassisted transfer -> APPLIED_UNFAMILIAR)
+    expect(
+      mapDsaOutcomeToEvidenceLevel({
+        passed: true,
+        assistanceLevel: 7,
+        isTransferProblem: true,
+      })
+    ).toBe('GUIDED_SOLVED')
+
+    expect(
+      mapDsaOutcomeToEvidenceLevel({
+        passed: true,
+        assistanceLevel: 0,
+        isTransferProblem: true,
+      })
+    ).toBe('APPLIED_UNFAMILIAR')
+
+    expect(
+      mapDsaOutcomeToEvidenceLevel({
+        passed: true,
+        assistanceLevel: 0,
+        isTransferProblem: false,
+      })
+    ).toBe('INDEPENDENTLY_DEMONSTRATED')
+
+    await evidence.recordAbility({
+      id: 'ev_1',
+      skillId: 'dsa_hashing',
+      skillName: 'DSA: hashing',
+      domain: 'dsa',
+      evidenceLevel: 'INDEPENDENTLY_DEMONSTRATED',
+      assistanceLevel: 0,
+      outcome: 'PASS',
+      sourceKind: 'INDEPENDENT_ASSESSMENT',
+      artifactRef: 'two-sum',
+      assessmentContext: 'Two Sum passed',
+      verifiedAt: new Date().toISOString(),
+    })
+
+    const summaries = await evidence.listSkillEvidenceSummaries()
+    expect(summaries.length).toBe(1)
+    expect(summaries[0].verifiedLevel).toBe('INDEPENDENTLY_DEMONSTRATED')
+
+    const compass = buildDailyCompass({
+      dueFlashcardsCount: 0,
+      dueSubjects: [],
+      evidenceSummaries: summaries,
+      recentSessions: [],
+      upcomingAssignments: [],
+      userPriorities: [],
+      dispositions: {},
+      dueDsaReviews: due,
+      recurringDsaMistakes: mistakes,
+    })
+    expect(
+      compass.recommendations.some((r) => r.targetSurface === 'DSA' && r.kind === 'DSA_REVISION')
+    ).toBe(true)
+    expect(
+      compass.recommendations.some((r) => r.targetSurface === 'DSA' && r.kind === 'WEAK_CONCEPT')
+    ).toBe(true)
+    db.close()
+  })
+
+  it('validates external platform URLs, tracks provenance, and fetches Codeforces API cleanly via mock transport', async () => {
+    expect(() => validateExternalProblemUrl('leetcode', 'http://leetcode.com/problems/two-sum')).toThrow(
+      /INSECURE_URL/
+    )
+    expect(() => validateExternalProblemUrl('leetcode', 'https://evil.example.com/two-sum')).toThrow(
+      /HOST_MISMATCH/
+    )
+
+    const link = createManualExternalLink({
+      platform: 'leetcode',
+      title: 'Two Sum',
+      url: 'https://leetcode.com/problems/two-sum/',
+      topicId: 'hashing',
+      selfReportedStatus: 'SOLVED_SELF_REPORTED',
+    })
+    expect(link.provenanceOrigin).toBe('USER_IMPORTED')
+    expect(link.selfReportedStatus).toBe('SOLVED_SELF_REPORTED')
+
+    const db = new DatabaseSync(':memory:')
+    const dsa = new SqliteDsaStorage(db)
+    dsa.saveExternalLink(link)
+    expect(dsa.listExternalLinks().length).toBe(1)
+    dsa.deleteExternalLink(link.id)
+    expect(dsa.listExternalLinks().length).toBe(0)
+    db.close()
+
+    const mockFetch = (async () => ({
+      ok: true,
+      json: async () => ({
+        status: 'OK',
+        result: [
+          {
+            id: 999111,
+            verdict: 'OK',
+            programmingLanguage: 'Python 3',
+            problem: { contestId: 4, index: 'A', name: 'Watermelon' },
+          },
+        ],
+      }),
+    })) as unknown as typeof fetch
+
+    const subs = await fetchCodeforcesSubmissions('tourist', mockFetch)
+    expect(subs.length).toBe(1)
+    expect(subs[0].name).toBe('Watermelon')
+    expect(subs[0].url).toBe('https://codeforces.com/problemset/problem/4/A')
+  })
+})

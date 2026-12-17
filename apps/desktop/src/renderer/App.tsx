@@ -40,6 +40,7 @@ import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
 import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
 import { PersonalCompassModal } from './components/compass/PersonalCompassModal.js'
 import { DailyCompassView } from './components/compass/DailyCompassView.js'
+import { DsaWorkspace } from './components/dsa/DsaWorkspace.js'
 import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
@@ -1225,6 +1226,8 @@ export const App: React.FC = () => {
                 onExportObsidian={handleExportMarkdown}
               />
             )}
+
+            {activeSurface === 'DSA' && <DsaWorkspace tokens={currentTokens} />}
 
             {activeSurface === 'PROJECTS' && (
               <WorkspaceExplorer
