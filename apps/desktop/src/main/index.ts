@@ -1622,7 +1622,16 @@ export function initMainIpc(
     }
   }
   handle('gravitas:get-health', async () => {
-    return sup.getHealth()
+    const health = await sup.getHealth()
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1' && health.status === 'STOPPED' && !health.kernelPid) {
+      return {
+        ...health,
+        status: 'DISABLED_ACADEMIC_MODE',
+        kernelEnabled: false,
+        reason: 'Legacy kernel disabled in default academic mode (set PORTOLAN_ENABLE_KERNEL=1 to enable)',
+      }
+    }
+    return health
   })
 
   handle('gravitas:get-snapshot', async () => {
@@ -3395,9 +3404,11 @@ export function initMainIpc(
     resetAllProfileBoundServices,
     onProfileSwitched: async (newDataRoot: string) => {
       sup.setDataRoot(newDataRoot)
-      try {
-        await sup.start()
-      } catch {}
+      if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+        try {
+          await sup.start()
+        } catch {}
+      }
     },
   })
 }
@@ -3466,8 +3477,13 @@ export async function bootstrapDesktopApp(): Promise<void> {
   registerCompanionShortcut()
   createDesktopTray()
 
-  await supervisor.start()
-  updateTrayMenu(supervisor.getStatus())
+  const isKernelEnabled = process.env['PORTOLAN_ENABLE_KERNEL'] === '1'
+  if (isKernelEnabled) {
+    await supervisor.start()
+    updateTrayMenu(supervisor.getStatus())
+  } else {
+    updateTrayMenu('ACADEMIC_READY')
+  }
 
   try {
     powerMonitor?.on?.('unlock-screen', () => {

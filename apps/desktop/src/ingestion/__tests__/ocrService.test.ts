@@ -117,7 +117,33 @@ describe('ocrService', () => {
     rect(64, 42, 22, 6)
 
     const bmp = encodeRawPixelsToBmp({ data: rgb, width: w, height: h, kind: 2 })!
-    const text = await recognizeImageBuffer(bmp, 'eng')
-    expect(text.toUpperCase()).toContain('HI')
+    const cacheDir = path.join(os.tmpdir(), `portolan-ocr-cache-${Date.now()}`)
+    try {
+      const text = await recognizeImageBuffer(bmp, 'eng', { cachePath: cacheDir })
+      expect(text.toUpperCase()).toContain('HI')
+    } finally {
+      await fs.rm(cacheDir, { recursive: true, force: true })
+    }
   }, 30000)
+
+  it('fails closed in offlineOnly mode when traineddata is absent without network egress', async () => {
+    const w = 16
+    const h = 16
+    const rgb = new Uint8Array(w * h * 3).fill(240)
+    const pdfBuf = buildSyntheticScannedPdf(w, h, rgb)
+    const tmp = path.join(os.tmpdir(), `ocr-offline-${Date.now()}.pdf`)
+    const emptyCache = path.join(os.tmpdir(), `ocr-empty-cache-${Date.now()}`)
+    await fs.writeFile(tmp, pdfBuf)
+    try {
+      const res = await extractPdfWithOcr(tmp, {
+        cachePath: emptyCache,
+        offlineOnly: true,
+      })
+      expect(res.status).toBe('NO_EXTRACTABLE_TEXT')
+      expect(res.errorMessage).toContain('Offline OCR model')
+    } finally {
+      await fs.rm(tmp, { force: true })
+      await fs.rm(emptyCache, { recursive: true, force: true })
+    }
+  })
 })

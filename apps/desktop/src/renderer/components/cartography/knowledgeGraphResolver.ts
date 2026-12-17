@@ -127,7 +127,7 @@ export const DEFAULT_CARTOGRAPHIC_GRAPH: CartographicGraph = {
       provenance: {
         originType: 'GIT_REPO',
         identifier: 'project_portolan',
-        sourcePath: 'C:\\Users\\smara\\Desktop\\PORTOLAN',
+        sourcePath: '~/Projects/Portolan',
       },
       tags: ['engineering', 'typescript', 'electron'],
       x: 620,

@@ -1,4 +1,5 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
+import path from 'node:path'
 import { LocalProfileRegistry } from '@gravitas/core'
 import { extractPdfWithOcr } from '../../ingestion/ocrService.js'
 import { IdeasVaultStore } from '../../assistant/ideasVault.js'
@@ -80,7 +81,10 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     const ingestionSvc = getDocumentIngestionService()
     const doc = ingestionSvc.getStorage().getDocument(docId)
     if (!doc) return { success: false, extractedChars: 0, status: 'NOT_FOUND', errorMessage: 'Document not found' }
-    const ocrResult = await extractPdfWithOcr(doc.filePath)
+    const ocrResult = await extractPdfWithOcr(doc.filePath, {
+      cachePath: path.join(getBaseDataRoot(), 'ocr-tessdata'),
+      offlineOnly: process.env['PORTOLAN_OCR_ALLOW_DOWNLOAD'] !== '1',
+    })
     if (ocrResult.status !== 'EXTRACTED' || ocrResult.totalChars === 0) {
       return {
         success: false,
@@ -170,38 +174,65 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
   )
 
   // ── Local Profiles & Personal Compass ─────────────────────────────────────
-  handle('gravitas:profiles-list', async () => {
+  handle('gravitas:profiles-list', async (event) => {
+    assertSender(event)
     return new LocalProfileRegistry(getBaseDataRoot()).listProfiles()
   })
 
-  handle('gravitas:profiles-active', async () => {
+  handle('gravitas:profiles-active', async (event) => {
+    assertSender(event)
     return new LocalProfileRegistry(getBaseDataRoot()).getActiveProfile()
   })
 
-  handle('gravitas:profiles-create', async (_event, input: { displayName: string; avatarColor?: string }) => {
-    return new LocalProfileRegistry(getBaseDataRoot()).createProfile(input)
+  handle('gravitas:profiles-create', async (event, input: unknown) => {
+    assertSender(event)
+    const p = input as { displayName?: unknown; avatarColor?: unknown } | undefined
+    if (!p || typeof p.displayName !== 'string' || !p.displayName.trim() || p.displayName.length > 80) {
+      throw new Error('INVALID_ARGUMENT: displayName must be a non-empty string (<= 80 chars)')
+    }
+    if (p.avatarColor !== undefined && typeof p.avatarColor !== 'string') {
+      throw new Error('INVALID_ARGUMENT: avatarColor must be a string')
+    }
+    return new LocalProfileRegistry(getBaseDataRoot()).createProfile({
+      displayName: p.displayName.trim(),
+      avatarColor: typeof p.avatarColor === 'string' ? p.avatarColor : undefined,
+    })
   })
 
-  handle('gravitas:profiles-switch', async (_event, profileId: string) => {
-    const switched = new LocalProfileRegistry(getBaseDataRoot()).switchProfile(profileId)
+  handle('gravitas:profiles-switch', async (event, profileId: unknown) => {
+    assertSender(event)
+    if (typeof profileId !== 'string' || !profileId.trim() || profileId.length > 128) {
+      throw new Error('INVALID_ARGUMENT: profileId must be a non-empty string')
+    }
+    const switched = new LocalProfileRegistry(getBaseDataRoot()).switchProfile(profileId.trim())
     deps.resetAllProfileBoundServices()
     await deps.onProfileSwitched(switched.dataRoot)
     return switched
   })
 
-  handle('gravitas:compass-get', async () => {
+  handle('gravitas:compass-get', async (event) => {
+    assertSender(event)
     return getPersonalCompassStorage().getProfile()
   })
 
-  handle('gravitas:compass-save', async (_event, input: SavePersonalCompassInput) => {
-    return getPersonalCompassStorage().saveProfile(input)
+  handle('gravitas:compass-save', async (event, input: unknown) => {
+    assertSender(event)
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new Error('INVALID_ARGUMENT: Compass profile payload must be an object')
+    }
+    return getPersonalCompassStorage().saveProfile(input as SavePersonalCompassInput)
   })
 
-  handle('gravitas:compass-reset', async (_event, section: CompassResetSection) => {
-    return getPersonalCompassStorage().resetSection(section)
+  handle('gravitas:compass-reset', async (event, section: unknown) => {
+    assertSender(event)
+    if (typeof section !== 'string' || !section.trim()) {
+      throw new Error('INVALID_ARGUMENT: section must be a non-empty string')
+    }
+    return getPersonalCompassStorage().resetSection(section as CompassResetSection)
   })
 
-  handle('gravitas:compass-export', async () => {
+  handle('gravitas:compass-export', async (event) => {
+    assertSender(event)
     return getPersonalCompassStorage().exportProfileJson()
   })
 }

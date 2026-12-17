@@ -6,6 +6,8 @@
  */
 
 import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 
 export interface OcrPdfPageText {
   readonly pageNumber: number
@@ -23,8 +25,45 @@ export interface OcrPdfExtractionResult {
 export interface OcrOptions {
   readonly maxPages?: number
   readonly language?: string
+  readonly cachePath?: string
+  readonly langPath?: string
+  readonly offlineOnly?: boolean
   readonly onProgress?: (page: number, totalPages: number) => void
   readonly recognizeImage?: (imageBuffer: Buffer) => Promise<string>
+}
+
+async function resolveOcrWorkerOptions(language: string, options: OcrOptions): Promise<{
+  cachePath: string
+  langPath?: string
+  offlineMissingMessage?: string
+}> {
+  const cachePath =
+    options.cachePath ||
+    process.env['PORTOLAN_OCR_DATA_DIR'] ||
+    path.join(os.tmpdir(), 'portolan-ocr-tessdata')
+  await fs.mkdir(cachePath, { recursive: true })
+
+  const trainedFile = `${language}.traineddata`
+  const langDir = options.langPath ?? cachePath
+  const localFileExists = await fs
+    .access(path.join(langDir, trainedFile))
+    .then(() => true)
+    .catch(() =>
+      fs
+        .access(path.join(cachePath, trainedFile))
+        .then(() => true)
+        .catch(() => false)
+    )
+
+  if (options.offlineOnly && !localFileExists) {
+    return {
+      cachePath,
+      langPath: options.langPath,
+      offlineMissingMessage: `Offline OCR model '${trainedFile}' is not installed in ${cachePath}. Download or place it locally to enable OCR.`,
+    }
+  }
+
+  return { cachePath, langPath: options.langPath }
 }
 
 export interface PdfRawImage {
@@ -136,8 +175,21 @@ export async function extractPdfWithOcr(
   let worker: Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>> | null = null
   try {
     if (!options.recognizeImage) {
+      const workerOpts = await resolveOcrWorkerOptions(lang, options)
+      if (workerOpts.offlineMissingMessage) {
+        return {
+          pageCount: doc.numPages,
+          pages: [],
+          totalChars: 0,
+          status: 'NO_EXTRACTABLE_TEXT',
+          errorMessage: workerOpts.offlineMissingMessage,
+        }
+      }
       const { createWorker } = await import('tesseract.js')
-      worker = await createWorker(lang)
+      worker = await createWorker(lang, undefined, {
+        cachePath: workerOpts.cachePath,
+        ...(workerOpts.langPath ? { langPath: workerOpts.langPath } : {}),
+      })
     }
 
     for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
@@ -205,10 +257,18 @@ export async function extractPdfWithOcr(
  */
 export async function recognizeImageBuffer(
   imageBuffer: Buffer,
-  language = 'eng'
+  language = 'eng',
+  options: Pick<OcrOptions, 'cachePath' | 'langPath' | 'offlineOnly'> = {}
 ): Promise<string> {
+  const workerOpts = await resolveOcrWorkerOptions(language, options)
+  if (workerOpts.offlineMissingMessage) {
+    throw new Error(workerOpts.offlineMissingMessage)
+  }
   const { createWorker } = await import('tesseract.js')
-  const worker = await createWorker(language)
+  const worker = await createWorker(language, undefined, {
+    cachePath: workerOpts.cachePath,
+    ...(workerOpts.langPath ? { langPath: workerOpts.langPath } : {}),
+  })
   try {
     const result = await worker.recognize(imageBuffer)
     return result.data.text.trim()
