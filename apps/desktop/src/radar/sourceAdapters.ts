@@ -763,6 +763,8 @@ export class RadarIngestionManager {
       }
       case 'MANUAL_IMPORT':
         return parseRadarFeedEnvelope(body, source.id, nowIso)
+      default:
+        throw new Error(`UNSUPPORTED_SOURCE_KIND: ${String((source as { kind?: unknown }).kind)}`)
     }
   }
 }

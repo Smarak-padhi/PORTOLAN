@@ -76,6 +76,31 @@ const VALID_APPLICATION_STATUSES = new Set<ApplicationStatus>([
   'ARCHIVED',
 ])
 
+const VALID_SOURCE_KINDS = new Set<RadarSourceKind>([
+  'HACKATHON_RADAR_ENVELOPE',
+  'GREENHOUSE_ATS',
+  'LEVER_ATS',
+  'ASHBY_ATS',
+  'CODEFORCES_CONTEST',
+  'RSS_ATOM_FEED',
+  'JSON_FEED',
+  'MANUAL_IMPORT',
+])
+
+const VALID_OPPORTUNITY_KINDS = new Set<OpportunityKind>([
+  'HACKATHON',
+  'INTERNSHIP',
+  'GRADUATE_JOB',
+  'RESEARCH_INTERNSHIP',
+  'FELLOWSHIP',
+  'SCHOLARSHIP',
+  'OPEN_SOURCE_PROGRAM',
+  'TECHNICAL_COMPETITION',
+  'WORKSHOP',
+  'CONFERENCE',
+  'MENTORSHIP_PROGRAM',
+])
+
 let activeSyncController: AbortController | null = null
 
 export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
@@ -264,6 +289,9 @@ export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
     if (!p || typeof p.title !== 'string' || !p.title.trim() || typeof p.url !== 'string' || !p.url.trim()) {
       throw new Error('INVALID_PAYLOAD: title and url are required')
     }
+    if (p.kind !== undefined && (typeof p.kind !== 'string' || !VALID_OPPORTUNITY_KINDS.has(p.kind as OpportunityKind))) {
+      throw new Error(`INVALID_PAYLOAD: invalid OpportunityKind (${String(p.kind)})`)
+    }
     const opp = buildManualOpportunity({
       title: p.title.trim(),
       organizer: typeof p.organizer === 'string' && p.organizer.trim() ? p.organizer.trim() : 'Manual Entry',
@@ -311,6 +339,16 @@ export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
       | undefined
     if (!p || typeof p.name !== 'string' || !p.name.trim() || typeof p.url !== 'string' || !p.url.trim()) {
       throw new Error('INVALID_PAYLOAD: name and url are required')
+    }
+    if (p.kind !== undefined && (typeof p.kind !== 'string' || !VALID_SOURCE_KINDS.has(p.kind as RadarSourceKind))) {
+      throw new Error(`INVALID_PAYLOAD: invalid RadarSourceKind (${String(p.kind)})`)
+    }
+    if (
+      p.defaultOpportunityKind !== undefined &&
+      (typeof p.defaultOpportunityKind !== 'string' ||
+        !VALID_OPPORTUNITY_KINDS.has(p.defaultOpportunityKind as OpportunityKind))
+    ) {
+      throw new Error(`INVALID_PAYLOAD: invalid OpportunityKind (${String(p.defaultOpportunityKind)})`)
     }
     // Validate public URL upfront to prevent SSRF configuration
     await validatePublicUrl(p.url.trim())
@@ -504,6 +542,12 @@ export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
       typeof p?.targetTitle === 'string' && p.targetTitle.trim()
         ? p.targetTitle.trim()
         : opp?.sourceFacts.title ?? 'Target Engineering Role'
+    if (
+      p?.targetKind !== undefined &&
+      (typeof p.targetKind !== 'string' || !VALID_OPPORTUNITY_KINDS.has(p.targetKind as OpportunityKind))
+    ) {
+      throw new Error(`INVALID_PAYLOAD: invalid OpportunityKind (${String(p.targetKind)})`)
+    }
     const targetKind = (
       typeof p?.targetKind === 'string' ? p.targetKind : opp?.sourceFacts.kind ?? 'INTERNSHIP'
     ) as OpportunityKind

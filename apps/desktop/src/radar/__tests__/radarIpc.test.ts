@@ -161,6 +161,41 @@ describe('Phase 5 Radar IPC Handlers & UI Render', () => {
     ).rejects.toThrow(/non-public/i)
   })
 
+  it('rejects invalid RadarSourceKind and OpportunityKind values over IPC', async () => {
+    const { invoke } = setupRadarIpc(true)
+    await expect(
+      invoke('portolan:radar:save-source', {
+        name: 'Bad Source Kind',
+        kind: 'CODEFORCES_API',
+        url: 'https://codeforces.com/api/contest.list',
+      })
+    ).rejects.toThrow(/INVALID_PAYLOAD: invalid RadarSourceKind/)
+
+    await expect(
+      invoke('portolan:radar:save-source', {
+        name: 'Bad Default Opp Kind',
+        kind: 'RSS_ATOM_FEED',
+        defaultOpportunityKind: 'BOGUS_KIND',
+        url: 'https://example.org/feed.xml',
+      })
+    ).rejects.toThrow(/INVALID_PAYLOAD: invalid OpportunityKind/)
+
+    await expect(
+      invoke('portolan:radar:import-manual', {
+        title: 'Bad Kind',
+        kind: 'BOGUS_KIND',
+        url: 'https://example.org/opp',
+      })
+    ).rejects.toThrow(/INVALID_PAYLOAD: invalid OpportunityKind/)
+
+    await expect(
+      invoke('portolan:radar:build-roadmap', {
+        targetTitle: 'Bad Target',
+        targetKind: 'BOGUS_KIND',
+      })
+    ).rejects.toThrow(/INVALID_PAYLOAD: invalid OpportunityKind/)
+  })
+
   it('renders RadarWorkspace cleanly with Telemetry Codex tokens', () => {
     const html = renderToStaticMarkup(
       React.createElement(RadarWorkspace, {
