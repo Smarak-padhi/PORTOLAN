@@ -32,13 +32,9 @@ import type {
   SubjectSectionEntryRecord,
 } from '../types.js'
 import type { PhoneSyncPlatform, PersonaArchetype } from '@gravitas/core'
-import { initWorldView } from './world/worldView.js'
-import type { WorldViewController } from './world/worldView.js'
-import type { WorldDataSource } from './world/worldModel.js'
 
 let activeDialogTriggerButton: HTMLElement | null = null
 let currentDialogItem: { targetId: string; revision: number; outcome: string } | null = null
-let worldView: WorldViewController | null = null
 
 // ─── Notes & Knowledge Hub Master-Detail Controller ──────────────────────────
 
@@ -3377,41 +3373,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       })
     })
 
-    // D3 Living HQ: receives a RUNTIME-narrowed read-only D1 subset (no submitIntent/lifecycle methods exist on it).
-    const worldSource: WorldDataSource = {
-      getHealth: () => bridge.getHealth(),
-      getOverview: () => bridge.getOverview(),
-      getWorkHierarchy: () => bridge.getWorkHierarchy(),
-      getApprovalQueue: () => bridge.getApprovalQueue(),
-      getExecution: () => bridge.getExecution(),
-      getSystem: () => bridge.getSystem(),
-      getVerification: (planId?: string) => bridge.getVerification(planId),
-      getTaskDetail: (taskId: string) => bridge.getTaskDetail(taskId),
-    }
-    worldView = initWorldView(
-      worldSource,
-      {
-        showCommandCenter: () => {
-          const activeNav = document.querySelector<HTMLButtonElement>('.nav-btn.active')
-          const target = activeNav?.getAttribute('data-surface') || 'surface-overview'
-          activateSurface(target)
-        },
-        openTaskInCommandCenter: (taskId) => {
-          worldView?.hide()
-          activateSurface('surface-work')
-          void refreshWorkHierarchy(bridge).then(() => inspectTask(bridge, taskId))
-        },
-        openApprovalUi: (targetId) => {
-          worldView?.hide()
-          activateSurface('surface-approvals')
-          void refreshApprovalQueue(bridge).then(() => {
-            const btn = document.querySelector<HTMLElement>(`button[data-queue-target-id="${CSS.escape(targetId)}"]`)
-            btn?.focus()
-          })
-        },
-      },
-      { probe: typeof location !== 'undefined' && location.search.includes('d3probe=1') }
-    )
 
     // Workspace prompt bar interactions
     const quickInput = document.getElementById('workspace-quick-input') as HTMLInputElement | null
@@ -3612,13 +3573,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             : 'badge-starting')
       }
       announce(`Kernel status transitioned to ${status}`)
-      if (worldView?.isVisible()) void worldView.refresh()
     })
 
     bridge.onProjectionUpdate((projectionType: string) => {
       announce(`Projection update received: ${projectionType}`)
       refreshAll(bridge)
-      if (worldView?.isVisible()) void worldView.refresh()
     })
 
     // Navigation target listener from Companion or IPC

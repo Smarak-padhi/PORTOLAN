@@ -3,15 +3,11 @@ import { CODEX_LAYOUT, FolioTheme } from './telemetryCodexTokens.js'
 
 export type SurfaceMode =
   | 'MAP'
-  | 'SANCTUARY'
   | 'COURSES'
   | 'LIBRARY'
   | 'DISCOVERY'
   | 'SESSIONS'
   | 'ADA_FOLIO'
-  | 'STUDIO'
-  | 'GRAV_PROTOTYPE'
-  | 'SUBJECTS'
   | 'PROJECTS'
 
 export interface InstrumentSpineProps {

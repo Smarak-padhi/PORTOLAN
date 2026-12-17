@@ -187,12 +187,13 @@ export function renderMarkdownWithMath(markdownText: string): string {
     return `${prefix}${token}`
   })
 
-  // 3. Parse Markdown using marked
+  // 3. Parse Markdown using marked (escape raw HTML tags first to prevent XSS from untrusted text)
+  const safeMarkdown = processed.replace(/</g, '&lt;').replace(/>/g, '&gt;')
   let html = ''
   try {
-    html = marked.parse(processed, { async: false, breaks: true }) as string
+    html = marked.parse(safeMarkdown, { async: false, breaks: true }) as string
   } catch {
-    html = processed
+    html = safeMarkdown
   }
 
   // 4. Restore math placeholders safely (split/join avoids $ regex replacement corruption in KaTeX output)

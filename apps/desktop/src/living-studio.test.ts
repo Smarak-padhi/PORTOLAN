@@ -11,7 +11,6 @@ import {
   StudyFlashcard,
   EngineeringProject,
 } from './renderer/components/studio/KnowledgeHubEngine.js'
-import * as THREE from 'three'
 
 describe('GRAVITAS 2.0 — Living Studio Alpha Renderer Foundation', () => {
   describe('1. 2D Mascot Family Invariants', () => {
@@ -196,98 +195,6 @@ describe('GRAVITAS 2.0 — Living Studio Alpha Renderer Foundation', () => {
       expect(getAnimationVariant(isReducedMotion, 'idle')).toEqual({})
       expect(getAnimationVariant(isReducedMotion, 'working')).toEqual({})
       expect(getAnimationVariant(false, 'working')).toHaveProperty('y')
-    })
-  })
-
-  describe('6. Gate B0: Three.js Resource Disposal & Reduced-Motion Execution Check', () => {
-    it('traverses and disposes all geometries and materials on unmount', () => {
-      const scene = new THREE.Scene()
-      let disposedGeos = 0
-      let disposedMats = 0
-
-      // Create mock geometries and materials
-      const geo1 = new THREE.BoxGeometry(1, 1, 1)
-      const mat1 = new THREE.MeshBasicMaterial({ color: 0xff0000 })
-      geo1.dispose = () => { disposedGeos++ }
-      mat1.dispose = () => { disposedMats++ }
-      const mesh1 = new THREE.Mesh(geo1, mat1)
-      scene.add(mesh1)
-
-      const grid = new THREE.GridHelper(10, 10)
-      grid.geometry.dispose = () => { disposedGeos++ }
-      if (Array.isArray(grid.material)) {
-        grid.material.forEach((m) => { m.dispose = () => { disposedMats++ } })
-      } else {
-        grid.material.dispose = () => { disposedMats++ }
-      }
-      scene.add(grid)
-
-      // Simulate Gate B0 unmount cleanup loop
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry?.dispose()
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose())
-          } else if (obj.material) {
-            obj.material.dispose()
-          }
-        } else if (obj instanceof THREE.GridHelper) {
-          obj.geometry?.dispose()
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose())
-          } else if (obj.material) {
-            obj.material.dispose()
-          }
-        }
-      })
-
-      expect(disposedGeos).toBe(2)
-      expect(disposedMats).toBeGreaterThanOrEqual(2)
-    })
-
-    it('survives repeated 10x open/close cycles without resource leaks', () => {
-      let openCount = 0
-      let closeCount = 0
-
-      for (let i = 0; i < 10; i++) {
-        // Open
-        const scene = new THREE.Scene()
-        const geo = new THREE.BoxGeometry(1, 1, 1)
-        const mat = new THREE.MeshBasicMaterial()
-        const mesh = new THREE.Mesh(geo, mat)
-        scene.add(mesh)
-        openCount++
-
-        // Close & Cleanup
-        scene.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.geometry?.dispose()
-            obj.material?.dispose()
-          }
-        })
-        scene.clear()
-        closeCount++
-      }
-
-      expect(openCount).toBe(10)
-      expect(closeCount).toBe(10)
-    })
-
-    it('avoids continuous animation loop when reduced motion is requested', () => {
-      const isReducedMotion = true
-      let rAFCallCount = 0
-
-      const fakeRAF = () => {
-        rAFCallCount++
-        return 1
-      }
-
-      // In reduced motion mode, renderStatic runs once, rAF is NOT invoked
-      if (!isReducedMotion) {
-        fakeRAF()
-      }
-
-      expect(rAFCallCount).toBe(0)
     })
   })
 
