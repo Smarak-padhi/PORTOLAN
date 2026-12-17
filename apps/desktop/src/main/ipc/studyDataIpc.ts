@@ -16,6 +16,7 @@ import {
   getFlashcardService,
   getPersonalCompassStorage,
   getProjectStorage,
+  getRadarStorage,
   getSocraticTutorEngine,
 } from '../academicServices.js'
 import type { DiscoveryStorage, TopicDiscoveryService, ConnectionSuggestionService } from '../../discovery/index.js'
@@ -397,6 +398,50 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       }))
     } catch {}
 
+    let radarDeadlines: {
+      opportunityId: string
+      title: string
+      kind: string
+      deadlineIso: string
+      daysRemaining: number
+    }[] = []
+    let radarPrepItems: { opportunityId: string; title: string; nextStep: string }[] = []
+    try {
+      const radarStore = getRadarStorage()
+      const nowMs = Date.now()
+      const apps = new Map(radarStore.listApplications().map((a) => [a.opportunityId, a]))
+      for (const opp of radarStore.listOpportunities()) {
+        const app = apps.get(opp.id)
+        if (app && (app.status === 'ARCHIVED' || app.status === 'WITHDRAWN' || app.status === 'REJECTED')) {
+          continue
+        }
+        const dl = opp.userProvidedInfo.customDeadlineIso || opp.sourceFacts.deadlineIso
+        if (dl) {
+          const dlMs = Date.parse(dl)
+          if (!Number.isNaN(dlMs) && dlMs >= nowMs) {
+            const daysRemaining = Math.ceil((dlMs - nowMs) / (1000 * 60 * 60 * 24))
+            if (daysRemaining <= 14) {
+              radarDeadlines.push({
+                opportunityId: opp.id,
+                title: opp.sourceFacts.title,
+                kind: opp.sourceFacts.kind,
+                deadlineIso: dl,
+                daysRemaining,
+              })
+            }
+          }
+        }
+        if (app && app.status === 'PREPARING') {
+          radarPrepItems.push({
+            opportunityId: opp.id,
+            title: opp.sourceFacts.title,
+            nextStep: app.notes || `Continue preparation checklist for ${opp.sourceFacts.title}.`,
+          })
+        }
+      }
+      radarDeadlines.sort((a, b) => a.daysRemaining - b.daysRemaining)
+    } catch {}
+
     return buildDailyCompass({
       dueFlashcardsCount: dueCards.length,
       dueSubjects,
@@ -409,6 +454,8 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       recurringDsaMistakes,
       projectPrerequisites,
       stalledProjects,
+      radarDeadlines,
+      radarPrepItems,
     })
   })
 

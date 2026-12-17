@@ -21,6 +21,7 @@ import { buildAuthorizedRestartCaller, buildValidateOllamaStreamSender } from '.
 import { registerStudyDataIpcHandlers } from './ipc/studyDataIpc.js'
 import { registerDsaIpcHandlers } from './ipc/dsaIpc.js'
 import { registerProjectIpcHandlers } from './ipc/projectIpc.js'
+import { registerRadarIpcHandlers } from './ipc/radarIpc.js'
 import {
   activeTutorQueries,
   getBaseDataRoot,
@@ -1728,6 +1729,9 @@ export function initMainIpc(
   })
 
   handle('gravitas:vault-list-ideas', async (_event, filter) => {
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1') {
+      return []
+    }
     return sup.listIdeas(filter)
   })
 
@@ -3422,6 +3426,13 @@ export function initMainIpc(
   })
 
   registerProjectIpcHandlers({
+    handle,
+    validateSender: validateOllamaStreamSender,
+    winGetter,
+    companionWinGetter,
+  })
+
+  registerRadarIpcHandlers({
     handle,
     validateSender: validateOllamaStreamSender,
     winGetter,

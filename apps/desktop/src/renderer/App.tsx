@@ -47,6 +47,11 @@ const ProjectStudioWorkspace = lazy(() =>
     default: m.ProjectStudioWorkspace,
   }))
 )
+const RadarWorkspace = lazy(() =>
+  import('./components/radar/RadarWorkspace.js').then((m) => ({
+    default: m.RadarWorkspace,
+  }))
+)
 import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
@@ -1255,6 +1260,28 @@ export const App: React.FC = () => {
                 <ProjectStudioWorkspace
                   tokens={currentTokens}
                   onNavigateToDsa={() => setActiveSurface('DSA')}
+                />
+              </Suspense>
+            )}
+
+            {activeSurface === 'RADAR' && (
+              <Suspense
+                fallback={
+                  <div
+                    style={{
+                      padding: '32px',
+                      color: currentTokens.textSecondary,
+                      fontFamily: currentTokens.fontMono,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Loading Opportunity Radar...
+                  </div>
+                }
+              >
+                <RadarWorkspace
+                  tokens={currentTokens}
+                  onNavigateSurface={(surface) => setActiveSurface(surface)}
                 />
               </Suspense>
             )}

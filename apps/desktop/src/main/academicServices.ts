@@ -17,6 +17,7 @@ import { FlashcardService } from '../flashcards/flashcardService.js'
 import { SqliteEvidenceStorage } from '../companion/evidenceStorage.js'
 import { SqliteDsaStorage } from '../dsa/dsaStorage.js'
 import { SqliteProjectStorage } from '../projects/projectStorage.js'
+import { SqliteRadarStorage } from '../radar/radarStorage.js'
 import {
   DiscoveryStorage,
   TopicDiscoveryService,
@@ -51,6 +52,7 @@ let activeFlashcardService: FlashcardService | null = null
 let activeEvidenceStorage: SqliteEvidenceStorage | null = null
 let activeDsaStorage: SqliteDsaStorage | null = null
 let activeProjectStorage: SqliteProjectStorage | null = null
+let activeRadarStorage: SqliteRadarStorage | null = null
 let activeDiscoveryStorage: DiscoveryStorage | null = null
 let activeTopicDiscoveryService: TopicDiscoveryService | null = null
 let activeConnectionSuggestionService: ConnectionSuggestionService | null = null
@@ -83,6 +85,7 @@ export function resetAllAcademicProfileServices(onResetExtra?: () => void): void
   activeEvidenceStorage = null
   activeDsaStorage = null
   activeProjectStorage = null
+  activeRadarStorage = null
   activeDiscoveryStorage = null
   activeTopicDiscoveryService = null
   activeConnectionSuggestionService = null
@@ -228,6 +231,18 @@ export function getProjectStorage(customDataRoot?: string): SqliteProjectStorage
   const store = new SqliteProjectStorage(libSvc.getStorage().getDatabase())
   if (!customDataRoot) {
     activeProjectStorage = store
+  }
+  return store
+}
+
+export function getRadarStorage(customDataRoot?: string): SqliteRadarStorage {
+  if (!customDataRoot && activeRadarStorage) {
+    return activeRadarStorage
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  const store = new SqliteRadarStorage(libSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activeRadarStorage = store
   }
   return store
 }

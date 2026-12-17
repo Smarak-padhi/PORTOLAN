@@ -1,0 +1,434 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  buildReverseRoadmap,
+  createDefaultHackathonWorkspace,
+  type LearnerOpportunityProfile,
+  type RadarFeedEnvelope,
+  type RadarSourceConfig,
+} from '@portolan/domain'
+import { LibraryStorage } from '../../library/libraryStorage.js'
+import { SqliteRadarStorage } from '../radarStorage.js'
+import {
+  buildManualOpportunity,
+  exportRadarFeedEnvelope,
+  parseAshbyJobsResponse,
+  parseCodeforcesContestsResponse,
+  parseGreenhouseJobsResponse,
+  parseLeverPostingsResponse,
+  parseRadarFeedEnvelope,
+  parseRssOrAtomFeed,
+  RadarIngestionManager,
+} from '../sourceAdapters.js'
+import {
+  isPublicIpAddress,
+  safeFetchPublicUrl,
+  SsrfBlockedError,
+  validatePublicUrl,
+  type DnsLookupFn,
+} from '../urlSecurity.js'
+
+const tempDirs: string[] = []
+const openStorages: LibraryStorage[] = []
+
+function createTempRadarStorage(): SqliteRadarStorage {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portolan-radar-test-'))
+  tempDirs.push(dir)
+  const lib = new LibraryStorage(dir)
+  openStorages.push(lib)
+  return new SqliteRadarStorage(lib.getDatabase())
+}
+
+afterEach(() => {
+  while (openStorages.length > 0) {
+    try {
+      openStorages.pop()?.close()
+    } catch {}
+  }
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!
+    try {
+      fs.rmSync(dir, { recursive: true, force: true })
+    } catch {}
+  }
+})
+
+const publicDns: DnsLookupFn = async () => [{ address: '93.184.216.34', family: 4 }]
+
+describe('Phase 5 Radar Desktop — SSRF & Network Containment', () => {
+  it('blocks private, loopback, link-local, CGNAT, IPv6 local, embedded creds, and non-80/443 ports', async () => {
+    expect(isPublicIpAddress('93.184.216.34')).toBe(true)
+    expect(isPublicIpAddress('127.0.0.1')).toBe(false)
+    expect(isPublicIpAddress('10.0.0.5')).toBe(false)
+    expect(isPublicIpAddress('169.254.169.254')).toBe(false)
+    expect(isPublicIpAddress('100.64.0.1')).toBe(false)
+    expect(isPublicIpAddress('::1')).toBe(false)
+    expect(isPublicIpAddress('fe80::1')).toBe(false)
+
+    await expect(validatePublicUrl('http://localhost:8080/feed', publicDns)).rejects.toThrow(
+      SsrfBlockedError
+    )
+    await expect(validatePublicUrl('https://metadata.google.internal/computeMetadata', publicDns)).rejects.toThrow(
+      SsrfBlockedError
+    )
+    await expect(validatePublicUrl('https://user:pass@example.com/feed', publicDns)).rejects.toThrow(
+      SsrfBlockedError
+    )
+    await expect(validatePublicUrl('https://example.com:8443/feed', publicDns)).rejects.toThrow(
+      SsrfBlockedError
+    )
+    await expect(validatePublicUrl('file:///etc/passwd', publicDns)).rejects.toThrow(SsrfBlockedError)
+  })
+
+  it('blocks DNS rebinding to private IPs and unsafe redirect hops', async () => {
+    const privateDns: DnsLookupFn = async () => [{ address: '192.168.1.10', family: 4 }]
+    await expect(validatePublicUrl('https://rebind.example.com/feed', privateDns)).rejects.toThrow(
+      SsrfBlockedError
+    )
+
+    const mockFetch: typeof fetch = async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: 'http://169.254.169.254/latest/meta-data/' },
+      })
+
+    await expect(
+      safeFetchPublicUrl('https://example.com/start', {
+        fetchFn: mockFetch,
+        dnsLookup: publicDns,
+      })
+    ).rejects.toThrow(SsrfBlockedError)
+  })
+
+  it('enforces response byte limits', async () => {
+    const mockFetch: typeof fetch = async () =>
+      new Response('x'.repeat(2048), { status: 200 })
+
+    await expect(
+      safeFetchPublicUrl('https://example.com/huge', {
+        fetchFn: mockFetch,
+        dnsLookup: publicDns,
+        maxBytes: 512,
+        maxRetries: 0,
+      })
+    ).rejects.toThrow(/RESPONSE_TOO_LARGE/)
+  })
+})
+
+describe('Phase 5 Radar Desktop — Source Adapters & Ingestion Manager', () => {
+  const now = '2026-06-01T12:00:00.000Z'
+
+  it('parses HACKATHON RADAR v1.0 envelope and round-trips v2.0 export', () => {
+    const v1: RadarFeedEnvelope = {
+      schemaVersion: '1.0',
+      generatedAt: now,
+      sourceSystem: 'HACKATHON_RADAR',
+      opportunities: [
+        {
+          id: 'hr_1',
+          title: 'Campus Hack 2026',
+          organizer: 'ACM Chapter',
+          kind: 'HACKATHON',
+          summary: '48h build sprint',
+          url: 'https://acm.example.edu/hack2026',
+          deadlineIso: '2026-09-01T23:59:00Z',
+          tags: ['systems'],
+          eligibility: {
+            locations: ['Global'],
+            remoteAllowed: true,
+            studentEligible: true,
+            requiredSkills: ['TypeScript'],
+          },
+          provenance: {
+            sourceName: 'HACKATHON RADAR',
+            sourceUrl: 'https://acm.example.edu/hack2026',
+            fetchedAt: now,
+          },
+        },
+      ],
+    }
+
+    const parsed = parseRadarFeedEnvelope(JSON.stringify(v1), 'hr', now)
+    expect(parsed).toHaveLength(1)
+    expect(parsed[0]!.sourceFacts.title).toBe('Campus Hack 2026')
+
+    const exported = exportRadarFeedEnvelope(parsed, now)
+    expect(exported.schemaVersion).toBe('2.0')
+    expect(exported.opportunities).toHaveLength(1)
+    expect(exported.normalizedOpportunities).toHaveLength(1)
+  })
+
+  it('parses Greenhouse, Lever, Ashby, Codeforces, and RSS/Atom feeds', () => {
+    const baseSrc: RadarSourceConfig = {
+      id: 'src_1',
+      name: 'Acme',
+      kind: 'GREENHOUSE_ATS',
+      url: 'https://boards-api.greenhouse.io/v1/boards/acme/jobs',
+      enabled: true,
+      rateLimitMs: 1000,
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    const gh = parseGreenhouseJobsResponse(
+      JSON.stringify({
+        jobs: [
+          {
+            id: 101,
+            title: 'Software Engineering Intern',
+            absolute_url: 'https://boards.greenhouse.io/acme/jobs/101',
+            location: { name: 'Remote - US' },
+            content: '<p>Build distributed systems.</p>',
+            departments: [{ name: 'Platform' }],
+          },
+        ],
+      }),
+      baseSrc,
+      now
+    )
+    expect(gh[0]!.sourceFacts.kind).toBe('INTERNSHIP')
+    expect(gh[0]!.sourceFacts.isRemote).toBe(true)
+
+    const lever = parseLeverPostingsResponse(
+      JSON.stringify([
+        {
+          id: 'lev_1',
+          text: 'New Grad Backend Engineer',
+          hostedUrl: 'https://jobs.lever.co/acme/lev_1',
+          descriptionPlain: 'Go and Postgres.',
+          categories: { location: 'London', team: 'Core' },
+        },
+      ]),
+      { ...baseSrc, kind: 'LEVER_ATS' },
+      now
+    )
+    expect(lever[0]!.sourceFacts.kind).toBe('GRADUATE_JOB')
+
+    const ashby = parseAshbyJobsResponse(
+      JSON.stringify({
+        jobs: [
+          {
+            id: 'ash_1',
+            title: 'ML Research Intern',
+            jobUrl: 'https://jobs.ashbyhq.com/acme/ash_1',
+            isRemote: true,
+            department: 'Research',
+          },
+        ],
+      }),
+      { ...baseSrc, kind: 'ASHBY_ATS' },
+      now
+    )
+    expect(ashby[0]!.sourceFacts.kind).toBe('RESEARCH_INTERNSHIP')
+
+    const cf = parseCodeforcesContestsResponse(
+      JSON.stringify({
+        status: 'OK',
+        result: [
+          {
+            id: 2100,
+            name: 'Codeforces Round 999 (Div. 2)',
+            type: 'CF',
+            phase: 'BEFORE',
+            durationSeconds: 7200,
+            startTimeSeconds: 1790000000,
+          },
+        ],
+      }),
+      { ...baseSrc, name: 'Codeforces', kind: 'CODEFORCES_CONTEST' },
+      now
+    )
+    expect(cf[0]!.sourceFacts.kind).toBe('TECHNICAL_COMPETITION')
+    expect(cf[0]!.sourceFacts.canonicalUrl).toBe('https://codeforces.com/contest/2100')
+
+    const rss = parseRssOrAtomFeed(
+      `<rss><channel><item><title>Summer Hackathon 2026</title><link>https://example.org/h</link><description>Build &amp; ship.</description></item></channel></rss>`,
+      { ...baseSrc, kind: 'RSS_ATOM_FEED' },
+      now
+    )
+    expect(rss[0]!.sourceFacts.title).toBe('Summer Hackathon 2026')
+    expect(rss[0]!.sourceFacts.summary).toBe('Build & ship.')
+  })
+
+  it('supports ETag 304, rate limits, source-level failure isolation, stale cache, disable toggle, and AbortSignal', async () => {
+    const storage = createTempRadarStorage()
+    storage.saveSource({
+      id: 'src_ok',
+      name: 'Good Source',
+      kind: 'CODEFORCES_CONTEST',
+      url: 'https://codeforces.com/api/contest.list',
+      enabled: true,
+      rateLimitMs: 60_000,
+      createdAt: now,
+      updatedAt: now,
+    })
+    storage.saveSource({
+      id: 'src_fail',
+      name: 'Failing Source',
+      kind: 'GREENHOUSE_ATS',
+      url: 'https://boards-api.greenhouse.io/v1/boards/broken/jobs',
+      enabled: true,
+      rateLimitMs: 60_000,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    // Seed a cached opportunity for src_fail so we can verify stale marking on error
+    const cached = buildManualOpportunity({
+      title: 'Cached Internship',
+      organizer: 'Broken Corp',
+      kind: 'INTERNSHIP',
+      url: 'https://broken.example.com/intern',
+      summary: 'Cached',
+    })
+    storage.saveOpportunity({
+      ...cached,
+      provenance: { ...cached.provenance, primarySourceId: 'src_fail' },
+    })
+
+    let callCount = 0
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input)
+      callCount++
+      if (url.includes('codeforces.com')) {
+        const headers = new Headers(init?.headers)
+        if (headers.get('If-None-Match') === '"v1"') {
+          return new Response(null, { status: 304, headers: { etag: '"v1"' } })
+        }
+        return new Response(
+          JSON.stringify({
+            status: 'OK',
+            result: [
+              {
+                id: 3001,
+                name: 'Codeforces Global Round 30',
+                type: 'CF',
+                phase: 'BEFORE',
+                durationSeconds: 7200,
+                startTimeSeconds: 1790000000,
+              },
+            ],
+          }),
+          { status: 200, headers: { etag: '"v1"' } }
+        )
+      }
+      return new Response('Upstream down', { status: 503 })
+    }
+
+    const manager = new RadarIngestionManager({
+      storage,
+      fetchFn: mockFetch,
+      dnsLookup: publicDns,
+    })
+
+    const results = await manager.syncAllEnabledSources({ nowIso: now })
+    const okRes = results.find((r) => r.sourceId === 'src_ok')!
+    const failRes = results.find((r) => r.sourceId === 'src_fail')!
+
+    expect(okRes.status).toBe('SYNCED')
+    expect(okRes.addedCount).toBe(1)
+    expect(failRes.status).toBe('ERROR')
+
+    // Cached opportunity from failing source is preserved and marked stale
+    const staleCached = storage.getOpportunity(cached.id)!
+    expect(staleCached.freshness.isStale).toBe(true)
+
+    // Rate limit blocks immediate re-sync unless forced
+    const rateLimited = await manager.syncSource('src_ok', {
+      nowIso: '2026-06-01T12:00:10.000Z',
+    })
+    expect(rateLimited.status).toBe('RATE_LIMITED')
+
+    // Forced sync sends If-None-Match and receives 304 Not Modified
+    const notModified = await manager.syncSource('src_ok', {
+      forceIgnoreRateLimit: true,
+      nowIso: '2026-06-01T12:02:00.000Z',
+    })
+    expect(notModified.status).toBe('NOT_MODIFIED')
+    expect(callCount).toBeGreaterThan(0)
+
+    // Disable toggle skips sync
+    storage.setSourceEnabled('src_ok', false)
+    const disabled = await manager.syncSource('src_ok', { forceIgnoreRateLimit: true })
+    expect(disabled.status).toBe('SKIPPED_DISABLED')
+
+    // AbortSignal cancellation
+    storage.setSourceEnabled('src_ok', true)
+    const ac = new AbortController()
+    ac.abort()
+    const aborted = await manager.syncSource('src_ok', {
+      signal: ac.signal,
+      forceIgnoreRateLimit: true,
+    })
+    expect(aborted.status).toBe('ERROR')
+    expect(aborted.errorMessage).toContain('ABORTED')
+  })
+})
+
+describe('Phase 5 Radar Desktop — Profile Isolation, Applications, Workspaces & Roadmaps', () => {
+  it('isolates Radar data across separate user profiles', () => {
+    const storeA = createTempRadarStorage()
+    const storeB = createTempRadarStorage()
+
+    const oppA = buildManualOpportunity({
+      title: 'Profile A Secret Opportunity',
+      organizer: 'Org A',
+      kind: 'HACKATHON',
+      url: 'https://a.example.org',
+      summary: 'A',
+    })
+    storeA.saveOpportunity(oppA)
+
+    expect(storeA.listOpportunities()).toHaveLength(1)
+    expect(storeB.listOpportunities()).toHaveLength(0)
+  })
+
+  it('persists application lifecycle, hackathon workspace, and adjustable reverse roadmaps', () => {
+    const store = createTempRadarStorage()
+    const opp = buildManualOpportunity({
+      title: 'Systems Hackathon 2026',
+      organizer: 'SysOrg',
+      kind: 'HACKATHON',
+      url: 'https://sys.example.org',
+      summary: 'Build systems',
+    })
+    store.saveOpportunity(opp)
+
+    store.saveApplication({
+      opportunityId: opp.id,
+      status: 'PREPARING',
+      statusHistory: [{ from: null, to: 'PREPARING', changedAt: '2026-06-01T12:00:00Z', confirmedByUser: true }],
+      checklist: [],
+      confirmedByUser: false,
+      notes: 'Drafting architecture',
+      updatedAt: '2026-06-01T12:00:00Z',
+    })
+    expect(store.getApplication(opp.id)?.status).toBe('PREPARING')
+
+    const ws = createDefaultHackathonWorkspace(opp)
+    store.saveHackathonWorkspace(ws)
+    expect(store.getHackathonWorkspace(opp.id)?.registrationChecklist.length).toBeGreaterThan(0)
+
+    const profile: LearnerOpportunityProfile = {
+      preferredLocations: [],
+      interests: ['systems'],
+      selfReportedSkills: [],
+      weeklyAvailableHours: 6,
+      evidenceSummaries: [],
+      solvedDsaTopics: [],
+      solvedDsaCount: 0,
+      projects: [],
+    }
+    const roadmap = buildReverseRoadmap({
+      opportunity: opp,
+      targetTitle: opp.sourceFacts.title,
+      targetKind: opp.sourceFacts.kind,
+      requiredSkills: ['Rust'],
+      profile,
+    })
+    store.saveRoadmap(roadmap)
+    expect(store.listRoadmaps()).toHaveLength(1)
+  })
+})

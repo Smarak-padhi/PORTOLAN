@@ -11,6 +11,7 @@ export type SurfaceMode =
   | 'ADA_FOLIO'
   | 'DSA'
   | 'PROJECTS'
+  | 'RADAR'
 
 export interface InstrumentSpineProps {
   readonly activeSurface: SurfaceMode
@@ -252,6 +253,25 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             <path d="M17.5 13.5v7" />
           </svg>
           {isExpanded && <span>Projects</span>}
+        </button>
+
+        {/* 2d. Opportunity Radar */}
+        <button
+          id="spine-nav-radar"
+          type="button"
+          onClick={() => onSelectSurface('RADAR')}
+          title="Opportunity Radar — Hackathons, Internships, Readiness & Career Foundations"
+          aria-label="Opportunity Radar"
+          aria-current={activeSurface === 'RADAR' ? 'page' : undefined}
+          style={navBtnStyle(activeSurface === 'RADAR')}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="5" />
+            <path d="M12 12l5-5" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+          </svg>
+          {isExpanded && <span>Radar</span>}
         </button>
 
         {/* 3. Personal Library */}

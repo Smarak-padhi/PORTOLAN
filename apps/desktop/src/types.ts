@@ -1806,6 +1806,60 @@ export interface PortolanDesktopBridge {
   projectsDefenseAssess?(projectId: string, questionId: string, responseText: string): Promise<any>
   projectsPortfolioGet?(projectId: string): Promise<any>
   projectsPortfolioSaveNotes?(projectId: string, notes: string): Promise<{ ok: boolean }>
+
+  // ── Opportunity Radar (Phase 5) ──
+  radarListOpportunities?(filter?: { kind?: string; search?: string; eligibility?: string }): Promise<{ items: any[] }>
+  radarGetOpportunity?(opportunityId: string): Promise<any>
+  radarImportEnvelope?(jsonText: string): Promise<{ addedCount: number; mergedCount: number; totalCount: number }>
+  radarImportManual?(input: {
+    title: string
+    organizer?: string
+    kind?: string
+    url: string
+    summary?: string
+    deadlineIso?: string
+    deadlineTimezone?: string
+    locationText?: string
+    isRemote?: boolean
+    compensationOrPrize?: string
+    requiredSkills?: string[]
+    tags?: string[]
+  }): Promise<any>
+  radarExportEnvelope?(): Promise<any>
+  radarListSources?(): Promise<{ config: any; health: any }[]>
+  radarSaveSource?(input: {
+    id?: string
+    name: string
+    kind: string
+    url: string
+    enabled?: boolean
+    rateLimitMs?: number
+    defaultOpportunityKind?: string
+  }): Promise<{ config: any; health: any }>
+  radarToggleSource?(sourceId: string, enabled: boolean): Promise<{ config: any; health: any }>
+  radarSyncSources?(sourceId?: string): Promise<any[]>
+  radarCancelSync?(): Promise<boolean>
+  radarUpdateApplication?(input: {
+    opportunityId: string
+    status?: string
+    confirmedByUser?: boolean
+    notes?: string
+    nextActionDateIso?: string
+    checklist?: { id: string; label: string; completed: boolean }[]
+  }): Promise<any>
+  radarExportIcs?(opportunityId: string): Promise<string>
+  radarSaveHackathonWorkspace?(workspace: any): Promise<any>
+  radarExportHackathonBrief?(opportunityId: string): Promise<string>
+  radarBuildRoadmap?(input: {
+    opportunityId?: string
+    targetTitle?: string
+    targetKind?: string
+    targetDateIso?: string
+    requiredSkills?: string[]
+  }): Promise<any>
+  radarSaveRoadmap?(roadmap: any): Promise<any>
+  radarListRoadmaps?(): Promise<any[]>
+  radarCareerFoundations?(): Promise<any>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

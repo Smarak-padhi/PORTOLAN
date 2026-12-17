@@ -19,13 +19,15 @@ export type DailyCompassItemKind =
   | 'USER_PRIORITY'
   | 'PROJECT_PREREQUISITE'
   | 'PROJECT_RESCUE'
+  | 'RADAR_DEADLINE'
+  | 'RADAR_PREP'
 
 export interface DailyCompassRecommendation {
   readonly id: string
   readonly kind: DailyCompassItemKind
   readonly title: string
   readonly rationale: string
-  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA' | 'PROJECTS'
+  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA' | 'PROJECTS' | 'RADAR'
   readonly priorityScore: number
   readonly disposition: CompassDisposition
 }
@@ -50,6 +52,18 @@ export interface DailyCompassInput {
     readonly projectTitle: string
     readonly daysInactive: number
     readonly nextAction: string
+  }[]
+  readonly radarDeadlines?: readonly {
+    readonly opportunityId: string
+    readonly title: string
+    readonly kind: string
+    readonly deadlineIso: string
+    readonly daysRemaining: number
+  }[]
+  readonly radarPrepItems?: readonly {
+    readonly opportunityId: string
+    readonly title: string
+    readonly nextStep: string
   }[]
 }
 
@@ -194,6 +208,32 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       rationale: `${stalled.daysInactive}d inactive — ${stalled.nextAction}`,
       targetSurface: 'PROJECTS',
       priorityScore: 83,
+      disposition: input.dispositions[id] ?? 'PENDING',
+    })
+  }
+
+  for (const radar of (input.radarDeadlines ?? []).slice(0, 2)) {
+    const id = `compass_radar_deadline_${radar.opportunityId}`
+    items.push({
+      id,
+      kind: 'RADAR_DEADLINE',
+      title: `Opportunity deadline: ${radar.title}`,
+      rationale: `${radar.kind} closes in ${radar.daysRemaining}d (${radar.deadlineIso.slice(0, 10)}).`,
+      targetSurface: 'RADAR',
+      priorityScore: radar.daysRemaining <= 3 ? 89 : 79,
+      disposition: input.dispositions[id] ?? 'PENDING',
+    })
+  }
+
+  for (const prep of (input.radarPrepItems ?? []).slice(0, 2)) {
+    const id = `compass_radar_prep_${prep.opportunityId}`
+    items.push({
+      id,
+      kind: 'RADAR_PREP',
+      title: `Radar prep: ${prep.title}`,
+      rationale: prep.nextStep,
+      targetSurface: 'RADAR',
+      priorityScore: 76,
       disposition: input.dispositions[id] ?? 'PENDING',
     })
   }

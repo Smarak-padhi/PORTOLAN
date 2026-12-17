@@ -875,6 +875,44 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:projects:portfolio-get', { projectId }),
   projectsPortfolioSaveNotes: async (projectId: string, notes: string) =>
     ipcRenderer.invoke('portolan:projects:portfolio-save-notes', { projectId, notes }),
+
+  // ── Opportunity Radar (Phase 5) ──
+  radarListOpportunities: async (filter?: { kind?: string; search?: string; eligibility?: string }) =>
+    ipcRenderer.invoke('portolan:radar:list-opportunities', filter ?? {}),
+  radarGetOpportunity: async (opportunityId: string) =>
+    ipcRenderer.invoke('portolan:radar:get-opportunity', { opportunityId }),
+  radarImportEnvelope: async (jsonText: string) =>
+    ipcRenderer.invoke('portolan:radar:import-envelope', { jsonText }),
+  radarImportManual: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:radar:import-manual', input),
+  radarExportEnvelope: async () =>
+    ipcRenderer.invoke('portolan:radar:export-envelope'),
+  radarListSources: async () =>
+    ipcRenderer.invoke('portolan:radar:list-sources'),
+  radarSaveSource: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:radar:save-source', input),
+  radarToggleSource: async (sourceId: string, enabled: boolean) =>
+    ipcRenderer.invoke('portolan:radar:toggle-source', { sourceId, enabled }),
+  radarSyncSources: async (sourceId?: string) =>
+    ipcRenderer.invoke('portolan:radar:sync-sources', { sourceId }),
+  radarCancelSync: async () =>
+    ipcRenderer.invoke('portolan:radar:cancel-sync'),
+  radarUpdateApplication: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:radar:update-application', input),
+  radarExportIcs: async (opportunityId: string) =>
+    ipcRenderer.invoke('portolan:radar:export-ics', { opportunityId }),
+  radarSaveHackathonWorkspace: async (workspace: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:radar:save-hackathon-workspace', workspace),
+  radarExportHackathonBrief: async (opportunityId: string) =>
+    ipcRenderer.invoke('portolan:radar:export-hackathon-brief', { opportunityId }),
+  radarBuildRoadmap: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:radar:build-roadmap', input),
+  radarSaveRoadmap: async (roadmap: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:radar:save-roadmap', roadmap),
+  radarListRoadmaps: async () =>
+    ipcRenderer.invoke('portolan:radar:list-roadmaps'),
+  radarCareerFoundations: async () =>
+    ipcRenderer.invoke('portolan:radar:career-foundations'),
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)
