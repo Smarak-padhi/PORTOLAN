@@ -17,17 +17,64 @@ import {
   computeDeterministicHash,
   computeIdentityKey,
   deduplicateAndMergeOpportunities,
+  mapLegacyKindToOpportunityKind,
   normalizeFromLegacyRadarOpportunity,
   toLegacyRadarOpportunity,
   withEvaluatedUncertainty,
   type Opportunity,
   type OpportunityKind,
   type RadarFeedEnvelope,
+  type RadarOpportunityKind,
   type RadarSourceConfig,
   type RadarSourceHealth,
 } from '@portolan/domain'
 import type { SqliteRadarStorage } from './radarStorage.js'
 import { safeFetchPublicUrl, SsrfBlockedError, type DnsLookupFn } from './urlSecurity.js'
+
+function isHttpOrHttpsUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl.trim())
+    return u.protocol === 'http:' || u.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+const VALID_OPPORTUNITY_KINDS = new Set<OpportunityKind>([
+  'HACKATHON',
+  'INTERNSHIP',
+  'GRADUATE_JOB',
+  'RESEARCH_INTERNSHIP',
+  'FELLOWSHIP',
+  'SCHOLARSHIP',
+  'OPEN_SOURCE_PROGRAM',
+  'TECHNICAL_COMPETITION',
+  'WORKSHOP',
+  'CONFERENCE',
+  'MENTORSHIP_PROGRAM',
+])
+
+const LEGACY_KINDS = new Set<RadarOpportunityKind>([
+  'HACKATHON',
+  'CONTEST',
+  'INTERNSHIP',
+  'JOB',
+  'RESEARCH',
+  'OPEN_SOURCE',
+  'SCHOLARSHIP',
+])
+
+function normalizeOpportunityKind(rawKind: unknown, fallback: OpportunityKind): OpportunityKind {
+  if (typeof rawKind !== 'string') return fallback
+  const upper = rawKind.trim().toUpperCase()
+  if (VALID_OPPORTUNITY_KINDS.has(upper as OpportunityKind)) {
+    return upper as OpportunityKind
+  }
+  if (LEGACY_KINDS.has(upper as RadarOpportunityKind)) {
+    return mapLegacyKindToOpportunityKind(upper as RadarOpportunityKind)
+  }
+  return fallback
+}
 
 function stripHtml(html: string): string {
   return html
@@ -415,7 +462,7 @@ export function parseRssOrAtomFeed(
   for (const block of blocks.slice(0, max)) {
     const title = extractXmlTag(block, 'title')
     const link = extractAtomLink(block)
-    if (!title || !link) continue
+    if (!title || !link || !isHttpOrHttpsUrl(link)) continue
     const summary =
       extractXmlTag(block, 'description') ||
       extractXmlTag(block, 'summary') ||
@@ -466,6 +513,9 @@ export function buildManualOpportunity(
   input: ManualOpportunityInput,
   nowIso = new Date().toISOString()
 ): Opportunity {
+  if (!isHttpOrHttpsUrl(input.url)) {
+    throw new Error('INVALID_URL: Manual opportunity URL must be a valid http/https URL')
+  }
   const opp = buildNormalizedOpportunity({
     idSeed: `${input.title}:${input.organizer}:${nowIso}`,
     title: input.title,
@@ -694,9 +744,9 @@ export class RadarIngestionManager {
               idSeed: String(item.id ?? item.url ?? item.title),
               title: String(item.title ?? 'Untitled Opportunity'),
               organizer: String(item.organizer ?? source.name),
-              kind: item.kind ?? source.defaultOpportunityKind ?? 'HACKATHON',
+              kind: normalizeOpportunityKind(item.kind, source.defaultOpportunityKind ?? 'HACKATHON'),
               summary: String(item.summary ?? item.description ?? ''),
-              url: String(item.url ?? source.url),
+              url: isHttpOrHttpsUrl(String(item.url ?? '')) ? String(item.url) : source.url,
               deadlineIso: item.deadlineIso,
               startIso: item.startIso,
               isRemote: Boolean(item.isRemote ?? true),

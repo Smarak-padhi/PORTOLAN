@@ -431,4 +431,47 @@ describe('Phase 5 Radar Desktop — Profile Isolation, Applications, Workspaces 
     store.saveRoadmap(roadmap)
     expect(store.listRoadmaps()).toHaveLength(1)
   })
+
+  it('blocks IPv6 IPv4-mapped, NAT64, documentation IPv6 SSRF bypasses and unsafe URLs', async () => {
+    const publicDns = async () => [{ address: '93.184.216.34', family: 4 }]
+    await expect(validatePublicUrl('http://[::ffff:127.0.0.1]/', publicDns)).rejects.toThrow(SsrfBlockedError)
+    await expect(validatePublicUrl('http://[::ffff:169.254.169.254]/latest/meta-data/', publicDns)).rejects.toThrow(
+      SsrfBlockedError
+    )
+    await expect(validatePublicUrl('http://[::ffff:10.0.0.1]/', publicDns)).rejects.toThrow(SsrfBlockedError)
+    await expect(validatePublicUrl('http://[64:ff9b::127.0.0.1]/', publicDns)).rejects.toThrow(SsrfBlockedError)
+    await expect(validatePublicUrl('http://[2001:db8::1]/', publicDns)).rejects.toThrow(SsrfBlockedError)
+    await expect(
+      validatePublicUrl('https://evil.example.org/feed', async () => [{ address: '::ffff:7f00:1', family: 6 }])
+    ).rejects.toThrow(SsrfBlockedError)
+
+    expect(() =>
+      buildManualOpportunity({
+        title: 'XSS Attempt',
+        organizer: 'Attacker',
+        kind: 'HACKATHON',
+        url: 'javascript:alert(1)',
+        summary: 'Bad URL',
+      })
+    ).toThrow(/INVALID_URL/)
+
+    const rssOpps = parseRssOrAtomFeed(
+      `<rss><channel>
+        <item><title>Bad Item</title><link>javascript:alert(1)</link></item>
+        <item><title>Good Hackathon</title><link>https://example.org/hack</link></item>
+      </channel></rss>`,
+      {
+        id: 'src_rss',
+        name: 'Feed',
+        kind: 'RSS_ATOM_FEED',
+        url: 'https://example.org/feed.xml',
+        enabled: true,
+        rateLimitMs: 1000,
+        createdAt: '2026-06-01T00:00:00Z',
+        updatedAt: '2026-06-01T00:00:00Z',
+      }
+    )
+    expect(rssOpps).toHaveLength(1)
+    expect(rssOpps[0]!.sourceFacts.title).toBe('Good Hackathon')
+  })
 })

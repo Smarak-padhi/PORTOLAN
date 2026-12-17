@@ -62,6 +62,20 @@ export interface RadarIpcDeps {
   evidenceStorageGetter?: () => SqliteEvidenceStorage
 }
 
+const VALID_APPLICATION_STATUSES = new Set<ApplicationStatus>([
+  'DISCOVERED',
+  'SAVED',
+  'CONSIDERING',
+  'PREPARING',
+  'APPLIED',
+  'INTERVIEWING',
+  'ACCEPTED',
+  'REJECTED',
+  'WITHDRAWN',
+  'EXPIRED',
+  'ARCHIVED',
+])
+
 let activeSyncController: AbortController | null = null
 
 export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
@@ -383,6 +397,9 @@ export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
 
     const now = new Date().toISOString()
     const existing = store.getApplication(p.opportunityId)
+    if (p.status !== undefined && (typeof p.status !== 'string' || !VALID_APPLICATION_STATUSES.has(p.status as ApplicationStatus))) {
+      throw new Error(`INVALID_PAYLOAD: invalid ApplicationStatus (${String(p.status)})`)
+    }
     const nextStatus = (typeof p.status === 'string' ? p.status : existing?.status ?? 'SAVED') as ApplicationStatus
     const confirmedByUser = p.confirmedByUser === true
 

@@ -45,15 +45,18 @@ export function matchOpportunity(
   // ── 1. Eligibility Gate (precedes suitability ranking) ──────────────────────
   let eligibilityStatus: EligibilityStatus = 'ELIGIBLE'
 
+  const effectiveDeadline = opportunity.userProvidedInfo.customDeadlineIso || facts.deadlineIso
   if (opportunity.freshness.status === 'REMOVED') {
     eligibilityStatus = 'INELIGIBLE'
     exclusionReasons.push('Opportunity was marked removed at the upstream source.')
   } else if (
-    opportunity.freshness.status === 'EXPIRED' ||
-    (facts.deadlineIso && Date.parse(facts.deadlineIso) < Date.parse(nowIso))
+    (opportunity.freshness.status === 'EXPIRED' && !opportunity.userProvidedInfo.customDeadlineIso) ||
+    (effectiveDeadline &&
+      !Number.isNaN(Date.parse(effectiveDeadline)) &&
+      Date.parse(effectiveDeadline) < Date.parse(nowIso))
   ) {
     eligibilityStatus = 'INELIGIBLE'
-    exclusionReasons.push(`Application deadline (${facts.deadlineIso ?? 'past'}) has passed.`)
+    exclusionReasons.push(`Application deadline (${effectiveDeadline ?? 'past'}) has passed.`)
   }
 
   // Graduation year check

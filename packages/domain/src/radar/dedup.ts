@@ -325,7 +325,8 @@ export function evaluateTrustWarnings(opp: Opportunity, nowIso = new Date().toIS
     missingFields.push('eligibility.locations')
   }
 
-  // Expired or removed listing check
+  // Expired or removed listing check (respect user-provided customDeadlineIso if present)
+  const effectiveDeadline = opp.userProvidedInfo.customDeadlineIso || opp.sourceFacts.deadlineIso
   if (opp.freshness.status === 'REMOVED') {
     trustWarnings.push({
       code: 'REMOVED_LISTING',
@@ -334,12 +335,14 @@ export function evaluateTrustWarnings(opp: Opportunity, nowIso = new Date().toIS
     })
   } else if (
     opp.freshness.status === 'EXPIRED' ||
-    (opp.sourceFacts.deadlineIso && Date.parse(opp.sourceFacts.deadlineIso) < Date.parse(nowIso))
+    (effectiveDeadline &&
+      !Number.isNaN(Date.parse(effectiveDeadline)) &&
+      Date.parse(effectiveDeadline) < Date.parse(nowIso))
   ) {
     trustWarnings.push({
       code: 'EXPIRED_LISTING',
       severity: 'WARNING',
-      message: `Deadline (${opp.sourceFacts.deadlineIso ?? 'past'}) has passed.`,
+      message: `Deadline (${effectiveDeadline ?? 'past'}) has passed.`,
       field: 'deadlineIso',
     })
   }
@@ -433,19 +436,30 @@ export function evaluateTrustWarnings(opp: Opportunity, nowIso = new Date().toIS
 }
 
 export function withEvaluatedUncertainty(opp: Opportunity, nowIso = new Date().toISOString()): Opportunity {
-  const uncertainty = evaluateTrustWarnings(opp, nowIso)
+  const effectiveDeadline = opp.userProvidedInfo.customDeadlineIso || opp.sourceFacts.deadlineIso
   const isPastDeadline =
-    opp.sourceFacts.deadlineIso !== undefined &&
-    !Number.isNaN(Date.parse(opp.sourceFacts.deadlineIso)) &&
-    Date.parse(opp.sourceFacts.deadlineIso) < Date.parse(nowIso)
+    effectiveDeadline !== undefined &&
+    !Number.isNaN(Date.parse(effectiveDeadline)) &&
+    Date.parse(effectiveDeadline) < Date.parse(nowIso)
 
-  return {
+  const updatedOpp: Opportunity = {
     ...opp,
     freshness: {
       ...opp.freshness,
-      status: opp.freshness.status === 'REMOVED' ? 'REMOVED' : isPastDeadline ? 'EXPIRED' : opp.freshness.status,
+      status:
+        opp.freshness.status === 'REMOVED'
+          ? 'REMOVED'
+          : isPastDeadline
+          ? 'EXPIRED'
+          : opp.freshness.status === 'EXPIRED' && opp.userProvidedInfo.customDeadlineIso
+          ? 'ACTIVE'
+          : opp.freshness.status,
     },
-    uncertainty,
+  }
+
+  return {
+    ...updatedOpp,
+    uncertainty: evaluateTrustWarnings(updatedOpp, nowIso),
   }
 }
 

@@ -38,6 +38,45 @@ function isIpv4InCidr(ip: string, baseIp: string, prefixLen: number): boolean {
   return (ipv4ToUint32(ip) & mask) === (ipv4ToUint32(baseIp) & mask)
 }
 
+function parseIpv6Hextets(ip: string): number[] | null {
+  const halves = ip.split('::')
+  if (halves.length > 2) return null
+
+  const parseSide = (side: string): number[] | null => {
+    if (!side) return []
+    const parts = side.split(':')
+    const out: number[] = []
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i]!
+      if (part.includes('.')) {
+        if (i !== parts.length - 1 || net.isIP(part) !== 4) return null
+        const octets = part.split('.').map(Number)
+        out.push(((octets[0]! << 8) | octets[1]!) >>> 0)
+        out.push(((octets[2]! << 8) | octets[3]!) >>> 0)
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(part)) return null
+        out.push(parseInt(part, 16))
+      }
+    }
+    return out
+  }
+
+  const left = parseSide(halves[0]!)
+  if (!left) return null
+  if (halves.length === 1) {
+    return left.length === 8 ? left : null
+  }
+  const right = parseSide(halves[1]!)
+  if (!right) return null
+  const missing = 8 - (left.length + right.length)
+  if (missing < 1) return null
+  return [...left, ...new Array<number>(missing).fill(0), ...right]
+}
+
+function hextetsToIpv4(hi: number, lo: number): string {
+  return `${(hi >>> 8) & 0xff}.${hi & 0xff}.${(lo >>> 8) & 0xff}.${lo & 0xff}`
+}
+
 export function isPublicIpAddress(rawIp: string): boolean {
   // Strip IPv6 zone ID if present
   const ip = rawIp.split('%')[0]!.trim().toLowerCase()
@@ -66,23 +105,44 @@ export function isPublicIpAddress(rawIp: string): boolean {
     return true
   }
 
-  // IPv6 checks
-  if (ip === '::' || ip === '::1') return false
-  if (ip.startsWith('::ffff:')) {
-    const mappedV4 = ip.slice('::ffff:'.length)
-    if (net.isIP(mappedV4) === 4) {
-      return isPublicIpAddress(mappedV4)
-    }
+  // IPv6 checks via full 8-hextet parsing (handles ::ffff:7f00:1, ::ffff:127.0.0.1, etc.)
+  const h = parseIpv6Hextets(ip)
+  if (!h) return false
+
+  // ::/128 (unspecified) and ::1/128 (loopback) and ::/96 (deprecated IPv4-compatible)
+  if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
+    return false
   }
-  if (
-    ip.startsWith('fc') ||
-    ip.startsWith('fd') || // ULA fc00::/7
-    ip.startsWith('fe8') ||
-    ip.startsWith('fe9') ||
-    ip.startsWith('fea') ||
-    ip.startsWith('feb') || // Link-local fe80::/10
-    ip.startsWith('ff') // Multicast ff00::/8
-  ) {
+  // ::ffff:0:0/96 (IPv4-mapped IPv6) -> check embedded IPv4
+  if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0xffff) {
+    return isPublicIpAddress(hextetsToIpv4(h[6]!, h[7]!))
+  }
+  // 64:ff9b::/96 & 64:ff9b:1::/48 (NAT64)
+  if (h[0] === 0x0064 && h[1] === 0xff9b && (h[2] === 0 || h[2] === 1)) {
+    return false
+  }
+  // 100::/64 (Discard-Only)
+  if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) {
+    return false
+  }
+  // 2001:db8::/32 (Documentation)
+  if (h[0] === 0x2001 && h[1] === 0x0db8) {
+    return false
+  }
+  // 2002::/16 (6to4) -> check embedded IPv4
+  if (h[0] === 0x2002) {
+    return isPublicIpAddress(hextetsToIpv4(h[1]!, h[2]!))
+  }
+  // fc00::/7 (ULA)
+  if ((h[0]! & 0xfe00) === 0xfc00) {
+    return false
+  }
+  // fe80::/10 (Link-local)
+  if ((h[0]! & 0xffc0) === 0xfe80) {
+    return false
+  }
+  // ff00::/8 (Multicast)
+  if ((h[0]! & 0xff00) === 0xff00) {
     return false
   }
   return true

@@ -361,4 +361,60 @@ describe('Phase 5 Radar Domain — Readiness, Roadmaps, Hackathon, ICS, Career &
       true
     )
   })
+
+  it('respects userProvidedInfo.customDeadlineIso when source deadline has passed', () => {
+    const opp = normalizeFromLegacyRadarOpportunity(
+      {
+        id: 'custom_dl_1',
+        title: 'Extended Deadline Hackathon',
+        organizer: 'Org',
+        kind: 'HACKATHON',
+        summary: 'Extended',
+        url: 'https://example.org/ext',
+        deadlineIso: '2026-01-01T00:00:00.000Z',
+        tags: [],
+        eligibility: {
+          locations: ['Global'],
+          remoteAllowed: true,
+          studentEligible: true,
+          requiredSkills: [],
+        },
+        provenance: {
+          sourceName: 'Test',
+          sourceUrl: 'https://example.org/ext',
+          fetchedAt: NOW,
+        },
+      },
+      'src_1',
+      NOW
+    )
+    const withCustom = withEvaluatedUncertainty(
+      {
+        ...opp,
+        userProvidedInfo: {
+          ...opp.userProvidedInfo,
+          customDeadlineIso: '2026-08-01T00:00:00.000Z',
+        },
+      },
+      NOW
+    )
+    expect(withCustom.freshness.status).toBe('ACTIVE')
+    expect(withCustom.uncertainty.trustWarnings.some((w) => w.code === 'EXPIRED_LISTING')).toBe(false)
+
+    const match = matchOpportunity(
+      withCustom,
+      {
+        preferredLocations: [],
+        interests: [],
+        selfReportedSkills: [],
+        weeklyAvailableHours: 5,
+        evidenceSummaries: [],
+        solvedDsaTopics: [],
+        solvedDsaCount: 0,
+        projects: [],
+      },
+      NOW
+    )
+    expect(match.eligibilityStatus).toBe('ELIGIBLE')
+  })
 })
