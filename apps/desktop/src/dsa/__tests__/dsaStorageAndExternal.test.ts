@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
-import { buildDailyCompass, mapDsaOutcomeToEvidenceLevel } from '@portolan/domain'
+import { buildDailyCompass, getDsaProblemById, mapDsaOutcomeToEvidenceLevel } from '@portolan/domain'
 import { SqliteDsaStorage } from '../dsaStorage.js'
-import { computeDsaFsrsGrade } from '../../main/ipc/dsaIpc.js'
+import { computeDsaFsrsGrade, registerDsaIpcHandlers } from '../../main/ipc/dsaIpc.js'
 import { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
 import {
   createManualExternalLink,
@@ -231,4 +231,58 @@ describe('Slice 6 & 7: DSA SQLite Storage, FSRS, Evidence, Daily Compass & Exter
 
     db.close()
   })
+
+  it('enforces disclosure capping, Trusted Local Code opt-in, and FSRS/evidence honesty end-to-end through registerDsaIpcHandlers', async () => {
+    const db = new DatabaseSync(':memory:')
+    const dsa = new SqliteDsaStorage(db)
+    const evidence = new SqliteEvidenceStorage(db)
+    const handlers = new Map<string, (event: any, ...args: any[]) => Promise<unknown> | unknown>()
+    const fakeWin = {} as any
+    const fakeEvent = {} as any
+
+    registerDsaIpcHandlers({
+      handle: (channel, listener) => {
+        handlers.set(channel, listener)
+      },
+      validateSender: () => ({ valid: true }),
+      winGetter: () => fakeWin,
+      companionWinGetter: () => null,
+      dsaStorageGetter: () => dsa,
+      evidenceStorageGetter: () => evidence,
+    })
+
+    const twoSum = getDsaProblemById('two-sum')!
+
+    // 1. Without Trusted Local Code opt-in, run-code must reject execution
+    const runBlocked = (await handlers.get('portolan:dsa:run-code')!(fakeEvent, {
+      problemId: twoSum.id,
+      code: twoSum.referenceSolutionPython,
+      trustedLocalCodeOptIn: false,
+    })) as any
+    expect(runBlocked.execution.passed).toBe(false)
+    expect(runBlocked.execution.securityRejected).toBe(true)
+
+    // 2. Record reference disclosure, then submit claiming assistanceLevel: 0 -> must still cap at GUIDED_SOLVED
+    await handlers.get('portolan:dsa:record-disclosure')!(fakeEvent, {
+      problemId: twoSum.id,
+      assistanceLevel: 3,
+      solutionRevealed: true,
+    })
+    const submitRes = (await handlers.get('portolan:dsa:submit-attempt')!(fakeEvent, {
+      problemId: twoSum.id,
+      code: twoSum.referenceSolutionPython,
+      assistanceLevel: 0,
+      trustedLocalCodeOptIn: true,
+    })) as any
+
+    expect(submitRes.execution.passed).toBe(true)
+    expect(submitRes.attempt.assistanceLevel).toBe(3)
+    expect(submitRes.evidenceLevel).toBe('GUIDED_SOLVED')
+    expect(submitRes.evidenceRecorded).toBe(true)
+
+    const summaries = await evidence.listSkillEvidenceSummaries()
+    expect(summaries[0]?.verifiedLevel).toBe('GUIDED_SOLVED')
+
+    db.close()
+  }, 20000)
 })

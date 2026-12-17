@@ -59,6 +59,10 @@ def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
 builtins.__import__ = _safe_import
 
 def _audit_hook(event, args):
+    if event == "import" and args:
+        mod_root = str(args[0]).split(".")[0]
+        if mod_root in _BLOCKED_MODULES or mod_root == "os":
+            raise PermissionError(f"SECURITY_BLOCKED: import '{args[0]}' is prohibited")
     if event.startswith(("socket.", "subprocess.", "os.system", "os.popen", "os.spawn", "os.exec", "ctypes.", "_ctypes.", "_winapi.", "importlib.", "winreg.")):
         raise PermissionError(f"SECURITY_BLOCKED: audit event '{event}' is prohibited")
     if event == "open":

@@ -146,7 +146,7 @@ const PROBLEM_INPUT_GENERATORS: Record<string, string> = {
   'trie-prefix-match': '[f"word_{i}" for i in range(n)], [f"word_{i % 10}" for i in range(max(1, n // 4))]',
   'climbing-stairs': 'n,',
   'coin-change-min': '[1, 2, 5], n',
-  'recursive-power': '2.0, n',
+  'recursive-power': '1.0001, n',
   'count-set-bits': 'n,',
   'flatten-nested-list': '[[i, [i + 1]] for i in range(n)],',
   'subsets-all': 'list(range(min(n, 10))),',
@@ -196,7 +196,16 @@ export async function runEmpiricalScaling(params: {
   if (timings.length >= 2) {
     const prev = timings[timings.length - 2]!.durationMs
     const last = timings[timings.length - 1]!.durationMs
-    const ratio = prev >= 0.2 ? Number((last / prev).toFixed(2)) : null
+    let ratio = prev >= 0.2 ? Number((last / prev).toFixed(2)) : null
+    if (timings.length >= 3) {
+      const prev2 = timings[timings.length - 3]!.durationMs
+      if (prev2 >= 0.2 && last >= 3.0) {
+        const fourXRatio = last / prev2
+        if (fourXRatio >= 11.0 && (ratio === null || ratio < 3.2)) {
+          ratio = Number(Math.sqrt(fourXRatio).toFixed(2))
+        }
+      }
+    }
     return { timings, ratio }
   }
   return { timings, ratio: null }

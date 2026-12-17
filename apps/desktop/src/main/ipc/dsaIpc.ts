@@ -18,6 +18,9 @@ import {
   fetchCodeforcesSubmissions,
 } from '../../dsa/externalPlatforms.js'
 
+import type { SqliteDsaStorage } from '../../dsa/dsaStorage.js'
+import type { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
+
 export interface DsaIpcDeps {
   handle: (channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<unknown> | unknown) => void
   validateSender: (
@@ -27,6 +30,8 @@ export interface DsaIpcDeps {
   ) => { valid: true } | { valid: false; code: string; message: string }
   winGetter: () => BrowserWindow | null
   companionWinGetter: () => BrowserWindow | null
+  dsaStorageGetter?: () => SqliteDsaStorage
+  evidenceStorageGetter?: () => SqliteEvidenceStorage
 }
 
 const pythonRunner = new SandboxedPythonRunner()
@@ -55,6 +60,8 @@ export function computeDsaFsrsGrade(params: {
 
 export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
   const { handle, validateSender, winGetter, companionWinGetter } = deps
+  const dsaStorage = () => (deps.dsaStorageGetter ? deps.dsaStorageGetter() : getDsaStorage())
+  const evidenceStorage = () => (deps.evidenceStorageGetter ? deps.evidenceStorageGetter() : getEvidenceStorage())
 
   const assertSender = (event: IpcMainInvokeEvent) => {
     const win = winGetter()
@@ -83,7 +90,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     if (!p || typeof p.problemId !== 'string' || !p.problemId) {
       throw new Error('INVALID_PAYLOAD: problemId is required')
     }
-    return { code: getDsaStorage().getDraft(p.problemId) }
+    return { code: dsaStorage().getDraft(p.problemId) }
   })
 
   handle('portolan:dsa:save-draft', async (event, payload: unknown) => {
@@ -92,7 +99,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     if (!p || typeof p.problemId !== 'string' || typeof p.code !== 'string') {
       throw new Error('INVALID_PAYLOAD: problemId and code are required')
     }
-    getDsaStorage().saveDraft(p.problemId, p.code)
+    dsaStorage().saveDraft(p.problemId, p.code)
     return { ok: true }
   })
 
@@ -102,7 +109,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     if (!p || typeof p.problemId !== 'string' || !p.problemId) {
       throw new Error('INVALID_PAYLOAD: problemId is required')
     }
-    return getDsaStorage().getDisclosure(p.problemId)
+    return dsaStorage().getDisclosure(p.problemId)
   })
 
   handle('portolan:dsa:record-disclosure', async (event, payload: unknown) => {
@@ -116,7 +123,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     if (!p || typeof p.problemId !== 'string' || !p.problemId) {
       throw new Error('INVALID_PAYLOAD: problemId is required')
     }
-    return getDsaStorage().recordDisclosure({
+    return dsaStorage().recordDisclosure({
       problemId: p.problemId,
       assistanceLevel: clampAssistanceLevel(p.assistanceLevel),
       hintsRevealed: typeof p.hintsRevealed === 'number' ? p.hintsRevealed : undefined,
@@ -186,7 +193,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     if (!problem) {
       throw new Error(`NOT_FOUND: Unknown DSA problem ${p.problemId}`)
     }
-    const dsaStore = getDsaStorage()
+    const dsaStore = dsaStorage()
     const priorDisclosure = dsaStore.getDisclosure(problem.id)
     const requestedAssistance = clampAssistanceLevel(p.assistanceLevel)
     const effectiveAssistanceLevel = Math.max(
@@ -264,7 +271,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       delayDays,
     })
 
-    const evidenceStore = getEvidenceStorage()
+    const evidenceStore = evidenceStorage()
     const evidenceRes = await evidenceStore.recordAbility({
       id: `ev_dsa_${attempt.id}`,
       skillId: `dsa_${problem.topicId}`,
@@ -295,17 +302,17 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     assertSender(event)
     const p = payload as { problemId?: unknown } | undefined
     const problemId = typeof p?.problemId === 'string' ? p.problemId : undefined
-    return getDsaStorage().listAttempts(problemId)
+    return dsaStorage().listAttempts(problemId)
   })
 
   handle('portolan:dsa:list-mistakes', async (event) => {
     assertSender(event)
-    return getDsaStorage().listMistakes()
+    return dsaStorage().listMistakes()
   })
 
   handle('portolan:dsa:list-reviews', async (event) => {
     assertSender(event)
-    const store = getDsaStorage()
+    const store = dsaStorage()
     return {
       due: store.getDueReviews(),
       all: store.listAllReviews(),
@@ -323,12 +330,12 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     ) {
       throw new Error('INVALID_PAYLOAD: problemId, title, and grade (1..4) are required')
     }
-    return getDsaStorage().scheduleFsrsReview(p.problemId, p.title, p.grade)
+    return dsaStorage().scheduleFsrsReview(p.problemId, p.title, p.grade)
   })
 
   handle('portolan:dsa:list-external', async (event) => {
     assertSender(event)
-    return getDsaStorage().listExternalLinks()
+    return dsaStorage().listExternalLinks()
   })
 
   handle('portolan:dsa:save-external', async (event, payload: unknown) => {
@@ -346,7 +353,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       userSolutionCode?: string
     }
     const link = createManualExternalLink(p)
-    getDsaStorage().saveExternalLink(link)
+    dsaStorage().saveExternalLink(link)
     return link
   })
 
@@ -356,7 +363,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
     if (!p || typeof p.id !== 'string') {
       throw new Error('INVALID_PAYLOAD: id is required')
     }
-    getDsaStorage().deleteExternalLink(p.id)
+    dsaStorage().deleteExternalLink(p.id)
     return { ok: true }
   })
 

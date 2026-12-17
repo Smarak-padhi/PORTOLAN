@@ -5,6 +5,7 @@ import {
   getDsaProblemById,
 } from '@portolan/domain'
 import { SandboxedPythonRunner } from '../sandboxedPythonRunner.js'
+import { PyodideWorkerAdapter } from '../pyodideWorkerAdapter.js'
 import { analyzeSolutionAndCoach, runEmpiricalScaling } from '../optimizationMentor.js'
 
 describe('Slice 2-4: DSA Curriculum (37 Problems), Runner Security & Optimization Mentor', () => {
@@ -217,4 +218,19 @@ describe('Slice 2-4: DSA Curriculum (37 Problems), Runner Security & Optimizatio
       }
     }
   }, 90000)
+
+  it('refuses Pyodide execution when userOptedIn is false and labels Trusted Local Code honestly', async () => {
+    const adapter = new PyodideWorkerAdapter({ userOptedIn: false })
+    expect(await adapter.isAvailable()).toBe(false)
+    const twoSum = getDsaProblemById('two-sum')!
+    const res = await adapter.executeTests({
+      code: twoSum.referenceSolutionPython,
+      functionName: twoSum.functionName,
+      testCases: twoSum.testCases,
+      timeoutMs: 2000,
+    })
+    expect(res.passed).toBe(false)
+    expect(res.stderr).toContain('Trusted Local Code')
+    expect(res.stderr).not.toContain('local Python sandbox')
+  })
 })

@@ -43,7 +43,7 @@ export class PyodideWorkerAdapter implements DsaRuntimeAdapter {
         totalCount: params.testCases.length,
         durationMs: 0,
         stdout: '',
-        stderr: `Pyodide WebAssembly runtime is disabled (optional ~${PYODIDE_DISK_ESTIMATE_MB} MB download). Enable it in DSA Runtime Settings or use the local Python sandbox.`,
+        stderr: `Pyodide WebAssembly runtime is disabled (optional ~${PYODIDE_DISK_ESTIMATE_MB} MB download). Enable it in DSA Runtime Settings or use Trusted Local Code mode.`,
         timedOut: false,
         results: [],
       }
