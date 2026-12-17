@@ -16,3 +16,9 @@ Thumbs.db
 .env*
 .portolan-test-*
 .gravitas-test-*
+eng.traineddata
+audit/*.zip
+audit/architecture-004/
+audit/architecture-005/
+audit/architecture-validation-003/
+audit/technology-experience-002/
