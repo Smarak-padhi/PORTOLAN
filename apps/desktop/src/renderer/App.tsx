@@ -52,6 +52,11 @@ const RadarWorkspace = lazy(() =>
     default: m.RadarWorkspace,
   }))
 )
+const CareerWorkspace = lazy(() =>
+  import('./components/career/CareerWorkspace.js').then((m) => ({
+    default: m.CareerWorkspace,
+  }))
+)
 import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
@@ -1280,6 +1285,28 @@ export const App: React.FC = () => {
                 }
               >
                 <RadarWorkspace
+                  tokens={currentTokens}
+                  onNavigateSurface={(surface) => setActiveSurface(surface)}
+                />
+              </Suspense>
+            )}
+
+            {activeSurface === 'CAREER' && (
+              <Suspense
+                fallback={
+                  <div
+                    style={{
+                      padding: '32px',
+                      color: currentTokens.textSecondary,
+                      fontFamily: currentTokens.fontMono,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Loading Portolan Career...
+                  </div>
+                }
+              >
+                <CareerWorkspace
                   tokens={currentTokens}
                   onNavigateSurface={(surface) => setActiveSurface(surface)}
                 />

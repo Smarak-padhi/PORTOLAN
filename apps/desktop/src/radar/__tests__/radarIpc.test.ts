@@ -44,6 +44,12 @@ function setupRadarIpc(senderValid = true) {
     companionWinGetter: () => null,
     radarStorageGetter: () => radarStore,
     evidenceStorageGetter: () => evidenceStore,
+    dnsLookup: async (hostname: string) => {
+      if (hostname === 'example.org' || hostname.endsWith('.example.org')) {
+        return [{ address: '93.184.216.34', family: 4 }]
+      }
+      return [{ address: '93.184.216.34', family: 4 }]
+    },
   })
 
   const invoke = async (channel: string, ...args: any[]) => {

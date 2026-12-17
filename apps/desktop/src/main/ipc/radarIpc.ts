@@ -44,7 +44,7 @@ import {
   RadarIngestionManager,
   type ManualOpportunityInput,
 } from '../../radar/sourceAdapters.js'
-import { validatePublicUrl } from '../../radar/urlSecurity.js'
+import { validatePublicUrl, type DnsLookupFn } from '../../radar/urlSecurity.js'
 
 export interface RadarIpcDeps {
   handle: (
@@ -60,6 +60,7 @@ export interface RadarIpcDeps {
   companionWinGetter: () => BrowserWindow | null
   radarStorageGetter?: () => SqliteRadarStorage
   evidenceStorageGetter?: () => SqliteEvidenceStorage
+  dnsLookup?: DnsLookupFn
 }
 
 const VALID_APPLICATION_STATUSES = new Set<ApplicationStatus>([
@@ -351,7 +352,7 @@ export function registerRadarIpcHandlers(deps: RadarIpcDeps): void {
       throw new Error(`INVALID_PAYLOAD: invalid OpportunityKind (${String(p.defaultOpportunityKind)})`)
     }
     // Validate public URL upfront to prevent SSRF configuration
-    await validatePublicUrl(p.url.trim())
+    await validatePublicUrl(p.url.trim(), deps.dnsLookup)
     const now = new Date().toISOString()
     const id = typeof p.id === 'string' && p.id.trim() ? p.id.trim() : `src_${randomUUID().slice(0, 8)}`
     const store = radarStorage()

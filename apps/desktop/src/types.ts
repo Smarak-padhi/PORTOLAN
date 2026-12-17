@@ -1860,6 +1860,80 @@ export interface PortolanDesktopBridge {
   radarSaveRoadmap?(roadmap: any): Promise<any>
   radarListRoadmaps?(): Promise<any[]>
   radarCareerFoundations?(): Promise<any>
+
+  // ── Phase 6: Portolan Career ──────────────────────────────────────────────
+  careerOverview?(): Promise<any>
+  careerRecommendRoles?(input?: {
+    interests?: string[]
+    academicYear?: string
+    discipline?: string
+    weeklyHours?: number
+  }): Promise<any[]>
+  careerBuildRoadmap?(input: {
+    roleId: string
+    goalKind?: string
+    targetTimeline?: string
+    weeklyHours?: number
+    notes?: string
+  }): Promise<any>
+  careerSaveRoadmap?(input: { goal?: any; roadmap: any }): Promise<any>
+  careerPauseResumeRoadmap?(roadmapId: string, action?: 'PAUSE' | 'RESUME'): Promise<any>
+  careerUpdateMilestoneStatus?(roadmapId: string, milestoneId: string, status: string): Promise<any>
+  careerSaveClaim?(input: {
+    id?: string
+    section?: string
+    statement: string
+    provenance?: string
+    sourceRef?: string
+    verifiedByStudent?: boolean
+    reason?: string
+  }): Promise<any>
+  careerConfirmClaim?(claimId: string): Promise<any>
+  careerDeleteClaim?(claimId: string): Promise<{ deleted: boolean }>
+  careerImportVerifiedClaims?(): Promise<{ importedCount: number; skippedCount: number; claims: any[] }>
+  careerUntrustedPreviewImport?(rawContent: string, format: string): Promise<any>
+  careerCommitImportedClaims?(claims: any[], confirmedByStudent: boolean): Promise<any[]>
+  careerSaveResumeVersion?(input?: {
+    label?: string
+    templateId?: string
+    targetRoleTitle?: string
+    opportunityId?: string
+    claimIds?: string[]
+    notes?: string
+  }): Promise<any>
+  careerExportJsonResume?(versionId?: string): Promise<any>
+  careerExportPdfResume?(input?: {
+    versionId?: string
+    templateId?: string
+    fileName?: string
+    includeUnverified?: boolean
+  }): Promise<any>
+  careerAnalyzeJobAlignment?(input: {
+    opportunityId?: string
+    roleTitle?: string
+    companyName?: string
+    jobDescriptionText?: string
+  }): Promise<any>
+  careerApproveTailoringDiff?(input: {
+    label?: string
+    roleTitle?: string
+    opportunityId?: string
+    approvedEntries: { claimId: string; proposedStatement: string; approved: boolean }[]
+  }): Promise<any>
+  careerInterviewCatalog?(): Promise<any>
+  careerInterviewStart?(input: {
+    roleId?: string
+    mode: string
+    practiceMode: string
+    questionCount?: number
+  }): Promise<any>
+  careerInterviewSubmitAnswer?(input: {
+    sessionId: string
+    questionId: string
+    responseText: string
+    assistanceLevel?: number
+  }): Promise<any>
+  careerRunSqlExercise?(exerciseId: string, studentSql: string): Promise<any>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

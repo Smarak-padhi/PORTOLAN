@@ -21,13 +21,14 @@ export type DailyCompassItemKind =
   | 'PROJECT_RESCUE'
   | 'RADAR_DEADLINE'
   | 'RADAR_PREP'
+  | 'CAREER_MILESTONE'
 
 export interface DailyCompassRecommendation {
   readonly id: string
   readonly kind: DailyCompassItemKind
   readonly title: string
   readonly rationale: string
-  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA' | 'PROJECTS' | 'RADAR'
+  readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA' | 'PROJECTS' | 'RADAR' | 'CAREER'
   readonly priorityScore: number
   readonly disposition: CompassDisposition
 }
@@ -64,6 +65,14 @@ export interface DailyCompassInput {
     readonly opportunityId: string
     readonly title: string
     readonly nextStep: string
+  }[]
+  readonly activeCareerMilestones?: readonly {
+    readonly milestoneId: string
+    readonly roadmapId: string
+    readonly roleTitle: string
+    readonly title: string
+    readonly rationale: string
+    readonly priority: 'HIGH' | 'MEDIUM' | 'LOW'
   }[]
 }
 
@@ -234,6 +243,19 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       rationale: prep.nextStep,
       targetSurface: 'RADAR',
       priorityScore: 76,
+      disposition: input.dispositions[id] ?? 'PENDING',
+    })
+  }
+
+  for (const milestone of (input.activeCareerMilestones ?? []).slice(0, 2)) {
+    const id = `compass_career_milestone_${milestone.milestoneId}`
+    items.push({
+      id,
+      kind: 'CAREER_MILESTONE',
+      title: `Career milestone (${milestone.roleTitle}): ${milestone.title}`,
+      rationale: milestone.rationale,
+      targetSurface: 'CAREER',
+      priorityScore: milestone.priority === 'HIGH' ? 81 : milestone.priority === 'MEDIUM' ? 75 : 68,
       disposition: input.dispositions[id] ?? 'PENDING',
     })
   }

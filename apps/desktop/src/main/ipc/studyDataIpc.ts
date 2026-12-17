@@ -10,6 +10,7 @@ import type { SavePersonalCompassInput, CompassResetSection } from '../../compas
 import {
   getActiveProfileDataRoot,
   getBaseDataRoot,
+  getCareerStorage,
   getDocumentIngestionService,
   getDsaStorage,
   getEvidenceStorage,
@@ -442,6 +443,33 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       radarDeadlines.sort((a, b) => a.daysRemaining - b.daysRemaining)
     } catch {}
 
+    let activeCareerMilestones: {
+      milestoneId: string
+      roadmapId: string
+      roleTitle: string
+      title: string
+      rationale: string
+      priority: 'HIGH' | 'MEDIUM' | 'LOW'
+    }[] = []
+    try {
+      const careerStore = getCareerStorage()
+      for (const roadmap of careerStore.listRoadmaps()) {
+        if (roadmap.status !== 'ACTIVE') continue
+        for (const ms of roadmap.milestones) {
+          if (ms.status === 'IN_PROGRESS' || ms.status === 'PENDING') {
+            activeCareerMilestones.push({
+              milestoneId: ms.id,
+              roadmapId: roadmap.id,
+              roleTitle: roadmap.roleTitle,
+              title: ms.title,
+              rationale: ms.rationale,
+              priority: ms.priority,
+            })
+          }
+        }
+      }
+    } catch {}
+
     return buildDailyCompass({
       dueFlashcardsCount: dueCards.length,
       dueSubjects,
@@ -456,6 +484,7 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       stalledProjects,
       radarDeadlines,
       radarPrepItems,
+      activeCareerMilestones,
     })
   })
 

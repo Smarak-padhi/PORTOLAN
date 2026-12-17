@@ -913,6 +913,50 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:radar:list-roadmaps'),
   radarCareerFoundations: async () =>
     ipcRenderer.invoke('portolan:radar:career-foundations'),
+
+  // ── Phase 6: Portolan Career ──────────────────────────────────────────────
+  careerOverview: async () =>
+    ipcRenderer.invoke('portolan:career:overview'),
+  careerRecommendRoles: async (input?: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:recommend-roles', input ?? {}),
+  careerBuildRoadmap: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:build-roadmap', input),
+  careerSaveRoadmap: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:save-roadmap', input),
+  careerPauseResumeRoadmap: async (roadmapId: string, action?: 'PAUSE' | 'RESUME') =>
+    ipcRenderer.invoke('portolan:career:pause-resume-roadmap', { roadmapId, action }),
+  careerUpdateMilestoneStatus: async (roadmapId: string, milestoneId: string, status: string) =>
+    ipcRenderer.invoke('portolan:career:update-milestone-status', { roadmapId, milestoneId, status }),
+  careerSaveClaim: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:save-claim', input),
+  careerConfirmClaim: async (claimId: string) =>
+    ipcRenderer.invoke('portolan:career:confirm-claim', { claimId }),
+  careerDeleteClaim: async (claimId: string) =>
+    ipcRenderer.invoke('portolan:career:delete-claim', { claimId }),
+  careerImportVerifiedClaims: async () =>
+    ipcRenderer.invoke('portolan:career:import-verified-claims'),
+  careerUntrustedPreviewImport: async (rawContent: string, format: string) =>
+    ipcRenderer.invoke('portolan:career:untrusted-preview-import', { rawContent, format }),
+  careerCommitImportedClaims: async (claims: unknown[], confirmedByStudent: boolean) =>
+    ipcRenderer.invoke('portolan:career:commit-imported-claims', { claims, confirmedByStudent }),
+  careerSaveResumeVersion: async (input?: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:save-resume-version', input ?? {}),
+  careerExportJsonResume: async (versionId?: string) =>
+    ipcRenderer.invoke('portolan:career:export-json-resume', { versionId }),
+  careerExportPdfResume: async (input?: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:export-pdf-resume', input ?? {}),
+  careerAnalyzeJobAlignment: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:analyze-job-alignment', input),
+  careerApproveTailoringDiff: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:approve-tailoring-diff', input),
+  careerInterviewCatalog: async () =>
+    ipcRenderer.invoke('portolan:career:interview-catalog'),
+  careerInterviewStart: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:interview-start', input),
+  careerInterviewSubmitAnswer: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:career:interview-submit-answer', input),
+  careerRunSqlExercise: async (exerciseId: string, studentSql: string) =>
+    ipcRenderer.invoke('portolan:career:run-sql-exercise', { exerciseId, studentSql }),
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)
