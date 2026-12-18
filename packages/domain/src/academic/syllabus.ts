@@ -187,6 +187,7 @@ export function parseSyllabusDocument(
     topics: SyllabusTopic[]
   } | null = null
   let inAssessmentSection = false
+  let hasExplicitUnitHeader = false
 
   const flushUnit = () => {
     if (!currentUnit) return
@@ -222,7 +223,14 @@ export function parseSyllabusDocument(
       continue
     }
 
-    const unitMatch = line.match(UNIT_HEADER_REGEX) ?? line.match(NUMBERED_HEADING_REGEX)
+    const explicitUnitMatch = line.match(UNIT_HEADER_REGEX)
+    if (explicitUnitMatch) {
+      hasExplicitUnitHeader = true
+      inAssessmentSection = false
+    }
+    const unitMatch =
+      explicitUnitMatch ??
+      (!hasExplicitUnitHeader && !inAssessmentSection ? line.match(NUMBERED_HEADING_REGEX) : null)
     if (unitMatch && !inAssessmentSection) {
       flushUnit()
       const unitNumber = Number(unitMatch[1])
