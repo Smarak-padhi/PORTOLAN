@@ -16,6 +16,8 @@ export interface TraceStep {
   values: Array<string | number>
   activeIndices: number[]
   secondaryIndices?: number[]
+  pointers?: Record<number, string>
+  variables?: Record<string, string | number>
   auxLabel?: string
   auxValues?: Array<string | number>
   explanation: string
@@ -337,6 +339,9 @@ export function pickVisualizerForTopic(topicId: string): VisualizerKind {
 
 interface AlgorithmVisualizerProps {
   initialKind?: VisualizerKind
+  traceSource?: 'reference' | 'student'
+  customSteps?: TraceStep[]
+  customTitle?: string
 }
 
 const btnStyle: React.CSSProperties = {
@@ -351,6 +356,9 @@ const btnStyle: React.CSSProperties = {
 
 export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
   initialKind = 'array',
+  traceSource = 'reference',
+  customSteps,
+  customTitle,
 }) => {
   const [kind, setKind] = useState<VisualizerKind>(initialKind)
   const [stepIdx, setStepIdx] = useState(0)
@@ -363,8 +371,36 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
     setPlaying(false)
   }, [initialKind])
 
-  const viz = useMemo(() => CURATED_VISUALIZATIONS[kind], [kind])
+  const viz = useMemo(() => {
+    const base = CURATED_VISUALIZATIONS[kind]
+    if (customSteps && customSteps.length > 0) {
+      return {
+        ...base,
+        title: customTitle ?? base.title,
+        subtitle:
+          traceSource === 'student'
+            ? 'Student-submitted execution trace'
+            : 'Curated reference demonstration (not student code execution)',
+        steps: customSteps,
+      }
+    }
+    return base
+  }, [kind, customSteps, customTitle, traceSource])
   const current = viz.steps[Math.min(stepIdx, viz.steps.length - 1)]
+
+  const derivedVariables = useMemo(() => {
+    const vars: Record<string, string | number> = {
+      step: `${stepIdx + 1}/${viz.steps.length}`,
+      ...(current.variables ?? {}),
+    }
+    if (current.activeIndices.length > 0 && vars.active === undefined) {
+      vars.activeIdx = current.activeIndices.join(', ')
+    }
+    if (current.auxLabel && current.auxValues && vars[current.auxLabel] === undefined) {
+      vars[current.auxLabel] = `[${current.auxValues.map(String).join(', ')}]`
+    }
+    return vars
+  }, [current, stepIdx, viz.steps.length])
 
   useEffect(() => {
     if (!playing) return
@@ -394,8 +430,24 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--portolan-text-primary)' }}>{viz.title}</div>
-          <div style={{ fontSize: '11px', color: 'var(--portolan-text-muted)' }}>{viz.subtitle}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 600, fontSize: '14px', color: 'var(--portolan-text-primary)' }}>{viz.title}</span>
+            <span
+              data-testid="visualizer-trace-source-badge"
+              style={{
+                fontSize: '10.5px',
+                fontFamily: 'var(--portolan-font-mono)',
+                padding: '2px 7px',
+                borderRadius: '999px',
+                border: `1px solid ${traceSource === 'student' ? 'var(--portolan-accent-success)' : 'var(--portolan-accent-brass)'}`,
+                color: traceSource === 'student' ? 'var(--portolan-accent-success)' : 'var(--portolan-accent-brass)',
+                backgroundColor: traceSource === 'student' ? 'var(--portolan-accent-telemetry-bg)' : 'var(--portolan-accent-brass-light)',
+              }}
+            >
+              {traceSource === 'student' ? 'Student Execution Trace' : 'Curated Reference Demo'}
+            </span>
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--portolan-text-muted)', marginTop: '2px' }}>{viz.subtitle}</div>
         </div>
         <select
           aria-label="Select algorithm visualization"
@@ -426,38 +478,97 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
         </select>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', margin: '10px 0' }} role="list" aria-label="Algorithm state cells">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', margin: '12px 0 8px' }} role="list" aria-label="Algorithm state cells">
         {current.values.map((val, idx) => {
           const isActive = current.activeIndices.includes(idx)
           const isSecondary = current.secondaryIndices?.includes(idx) ?? false
+          const pointerLabel =
+            current.pointers?.[idx] ??
+            (isActive ? 'ptr' : isSecondary ? 'cmp' : null)
           return (
             <div
               key={`${idx}-${String(val)}`}
               role="listitem"
               style={{
-                padding: '6px 10px',
-                borderRadius: '6px',
-                border: `1px solid ${isActive ? 'var(--portolan-accent-telemetry)' : isSecondary ? 'var(--portolan-accent-warning)' : 'var(--portolan-border-muted)'}`,
-                backgroundColor: isActive
-                  ? 'var(--portolan-accent-telemetry-bg)'
-                  : isSecondary
-                  ? 'var(--portolan-accent-brass-light)'
-                  : 'var(--portolan-bg-elevated)',
-                fontFamily: 'var(--portolan-font-mono)',
-                color: 'var(--portolan-text-primary)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '4px',
+                minWidth: '42px',
               }}
             >
-              {String(val)}
+              <span
+                style={{
+                  minHeight: '15px',
+                  fontSize: '10px',
+                  fontFamily: 'var(--portolan-font-mono)',
+                  fontWeight: 600,
+                  color: isActive ? 'var(--portolan-accent-telemetry)' : 'var(--portolan-accent-warning)',
+                  opacity: pointerLabel ? 1 : 0,
+                  transform: pointerLabel ? 'translateY(0px)' : 'translateY(-3px)',
+                  transition: 'opacity 180ms ease, transform 180ms ease',
+                }}
+              >
+                {pointerLabel ?? '·'}
+              </span>
+              <div
+                style={{
+                  width: '100%',
+                  textAlign: 'center',
+                  padding: '6px 10px',
+                  borderRadius: '6px',
+                  border: `1.5px solid ${isActive ? 'var(--portolan-accent-telemetry)' : isSecondary ? 'var(--portolan-accent-warning)' : 'var(--portolan-border-muted)'}`,
+                  backgroundColor: isActive
+                    ? 'var(--portolan-accent-telemetry-bg)'
+                    : isSecondary
+                    ? 'var(--portolan-accent-brass-light)'
+                    : 'var(--portolan-bg-elevated)',
+                  fontFamily: 'var(--portolan-font-mono)',
+                  fontWeight: isActive ? 700 : 500,
+                  color: 'var(--portolan-text-primary)',
+                  transition: 'background-color 180ms ease, border-color 180ms ease, transform 180ms ease',
+                  transform: isActive ? 'translateY(-2px)' : 'translateY(0px)',
+                }}
+              >
+                {String(val)}
+              </div>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontFamily: 'var(--portolan-font-mono)',
+                  color: 'var(--portolan-text-muted)',
+                }}
+              >
+                [{idx}]
+              </span>
             </div>
           )
         })}
       </div>
 
-      {current.auxLabel && (
-        <div style={{ marginBottom: '8px', fontSize: '11px', fontFamily: 'var(--portolan-font-mono)', color: 'var(--portolan-text-secondary)' }}>
-          {current.auxLabel}: [{(current.auxValues ?? []).map(String).join(', ')}]
-        </div>
-      )}
+      <div
+        data-testid="visualizer-variable-inspector"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '8px',
+          marginBottom: '8px',
+          padding: '6px 8px',
+          borderRadius: '6px',
+          backgroundColor: 'var(--portolan-bg-main)',
+          border: '1px solid var(--portolan-border-hairline)',
+          fontFamily: 'var(--portolan-font-mono)',
+          fontSize: '11px',
+          color: 'var(--portolan-text-secondary)',
+        }}
+      >
+        <strong style={{ color: 'var(--portolan-text-primary)' }}>Variables:</strong>
+        {Object.entries(derivedVariables).map(([k, v]) => (
+          <span key={k}>
+            {k}=<span style={{ color: 'var(--portolan-accent-telemetry)' }}>{String(v)}</span>
+          </span>
+        ))}
+      </div>
 
       <p
         aria-live="polite"
@@ -511,12 +622,22 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
         <button
           type="button"
           onClick={() => {
+            setStepIdx(0)
+            setPlaying(true)
+          }}
+          style={btnStyle}
+        >
+          Replay
+        </button>
+        <button
+          type="button"
+          onClick={() => {
             setPlaying(false)
             setStepIdx(0)
           }}
           style={btnStyle}
         >
-          Restart
+          Reset
         </button>
         <label style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px' }}>
           Speed

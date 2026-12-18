@@ -1,10 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { FolioThemeTokens, CODEX_LAYOUT } from './telemetryCodexTokens.js'
+import { Copy, Check, RotateCcw, Square, ChevronDown, ChevronRight, X } from 'lucide-react'
+import { FolioThemeTokens, CODEX_LAYOUT, type MeridianModePref } from './telemetryCodexTokens.js'
 import { renderMarkdownWithMath } from '../../utils/markdown.js'
+import { getDesktopBridge } from '../../bridge.js'
 import type { ChatMessage } from './panelTypes.js'
 import { MascotId } from './MascotFamily.js'
 import { MeridianAvatar, type MeridianState } from '../brand/MeridianAvatar.js'
 import { SPECIALIST_CONFIGS, RichContentPayload } from './SpecialistEngine.js'
+import type { CompanionPipelineEvent } from '../companion/UniversalCompanionView.js'
 
 export interface WorkspaceContextInfo {
   readonly nodeId?: string
@@ -23,10 +26,17 @@ export interface CompanionDialogueFlapProps {
   readonly messages: readonly ChatMessage[]
   readonly onSelectCompanion?: (companion: MascotId) => void
   readonly onSendMessage: (text: string) => void
+  readonly onStopGeneration?: () => void
+  readonly onRetryLast?: () => void
+  readonly isGenerating?: boolean
   readonly onCloseFlap: () => void
   readonly onOpenAdaFolio?: () => void
   readonly onOpenRichContent?: (content: RichContentPayload) => void
+  readonly onOpenDocumentAtPage?: (documentIdOrName: string, pageNumber: number, excerpt?: string) => void
   readonly activeWorkspaceContext?: WorkspaceContextInfo | null
+  readonly pipelineEvents?: readonly CompanionPipelineEvent[]
+  readonly reducedMotion?: boolean
+  readonly meridianMode?: MeridianModePref
 }
 
 const MERIDIAN_META = {
@@ -45,14 +55,25 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
   activeCompanion,
   messages,
   onSendMessage,
+  onStopGeneration,
+  onRetryLast,
+  isGenerating = false,
   onCloseFlap,
   onOpenAdaFolio,
   onOpenRichContent,
+  onOpenDocumentAtPage,
   activeWorkspaceContext,
+  pipelineEvents = [],
+  reducedMotion = false,
+  meridianMode = 'animated',
 }) => {
   const [inputText, setInputText] = useState('')
   const [meridianQuiet, setMeridianQuiet] = useState(false)
-  const [isAiConnected, setIsAiConnected] = useState(false)
+  const [providerStatus, setProviderStatus] = useState<'Mode 0 Offline' | 'Ollama' | 'BYOK'>('Mode 0 Offline')
+  const [contextChipDismissed, setContextChipDismissed] = useState(false)
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null)
+  const [activityDrawerOpen, setActivityDrawerOpen] = useState(false)
+  const isAiConnected = providerStatus !== 'Mode 0 Offline'
   const [windowWidth, setWindowWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
   )
@@ -72,7 +93,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
   })
   const [isResizing, setIsResizing] = useState(false)
   const streamEndRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   // Track window width for dynamic bounds and compact fallback at <= 1120px (e.g. 1024x640)
   useEffect(() => {
@@ -87,6 +108,46 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
       streamEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
   }, [messages, isOpen])
+
+  // Detect active AI provider status (Mode 0 Offline / Ollama / BYOK)
+  useEffect(() => {
+    if (!isOpen) return
+    const bridge = getDesktopBridge() as any
+    if (!bridge) return
+    const detect = async () => {
+      try {
+        if (bridge.getLocalAiStatus) {
+          const local = await bridge.getLocalAiStatus()
+          if (local?.daemonAvailable && Array.isArray(local.models) && local.models.length > 0) {
+            setProviderStatus('Ollama')
+            return
+          }
+        }
+        if (bridge.aiListProviders) {
+          const providers = await bridge.aiListProviders()
+          if (Array.isArray(providers) && providers.some((p: any) => p.enabled && p.consented)) {
+            setProviderStatus('BYOK')
+            return
+          }
+        }
+      } catch {}
+      setProviderStatus('Mode 0 Offline')
+    }
+    void detect()
+  }, [isOpen])
+
+  // Reset dismissed context chip when workspace context changes
+  useEffect(() => {
+    setContextChipDismissed(false)
+  }, [activeWorkspaceContext?.collectionName, activeWorkspaceContext?.documentTitle])
+
+  // Auto-expand multiline composer
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(130, Math.max(34, el.scrollHeight))}px`
+  }, [inputText])
 
   // Focus input and handle Escape key to close flap
   useEffect(() => {
@@ -154,7 +215,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
     setInputText('')
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       handleSend()
@@ -328,7 +389,14 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
           </button>
           <div
             id="flap-model-status-pill"
-            title={isAiConnected ? 'AI Provider Connected' : 'Offline Mode 0 (Deterministic Local)'}
+            data-testid="flap-provider-badge"
+            title={
+              providerStatus === 'Mode 0 Offline'
+                ? 'Mode 0 Offline (Deterministic Local)'
+                : providerStatus === 'Ollama'
+                ? 'Local Ollama Connected'
+                : 'BYOK Cloud Provider Consented'
+            }
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -338,7 +406,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
               backgroundColor: tokens.bgMain,
               border: `1px solid ${tokens.borderHairline}`,
               fontSize: '10px',
-              fontFamily: tokens.fontSans,
+              fontFamily: tokens.fontMono,
               color: tokens.textSecondary,
               whiteSpace: 'nowrap',
             }}
@@ -348,10 +416,10 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                 width: '6px',
                 height: '6px',
                 borderRadius: '50%',
-                backgroundColor: isAiConnected ? tokens.accentSuccess : tokens.accentDanger,
+                backgroundColor: isAiConnected ? tokens.accentSuccess : tokens.accentBrass,
               }}
             />
-            <span>{isAiConnected ? 'Connected' : 'Offline'}</span>
+            <span>{providerStatus}</span>
           </div>
           <button
             id="flap-close-btn"
@@ -791,6 +859,74 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                   </button>
                 </div>
               )}
+
+              {!isUser && (
+                <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (navigator?.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(msg.text)
+                        setCopiedMsgId(msg.id)
+                        setTimeout(() => setCopiedMsgId(null), 1600)
+                      }
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '2px 7px',
+                      borderRadius: '4px',
+                      border: `1px solid ${tokens.borderHairline}`,
+                      backgroundColor: 'transparent',
+                      color: tokens.textMuted,
+                      fontSize: '10px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {copiedMsgId === msg.id ? <Check size={10} /> : <Copy size={10} />}
+                    <span>{copiedMsgId === msg.id ? 'Copied' : 'Copy'}</span>
+                  </button>
+                  {onRetryLast && (
+                    <button
+                      type="button"
+                      onClick={onRetryLast}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '2px 7px',
+                        borderRadius: '4px',
+                        border: `1px solid ${tokens.borderHairline}`,
+                        backgroundColor: 'transparent',
+                        color: tokens.textMuted,
+                        fontSize: '10px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <RotateCcw size={10} />
+                      <span>Retry</span>
+                    </button>
+                  )}
+                  {activeWorkspaceContext?.documentTitle && onOpenDocumentAtPage && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDocumentAtPage(activeWorkspaceContext.documentTitle!, 1)}
+                      style={{
+                        padding: '2px 7px',
+                        borderRadius: '4px',
+                        border: `1px solid ${tokens.borderHairline}`,
+                        backgroundColor: 'transparent',
+                        color: tokens.accentTelemetry,
+                        fontSize: '10px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Open {activeWorkspaceContext.documentTitle}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )
         })}
@@ -844,58 +980,162 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
         </div>
       )}
 
-      {/* ── 6. INPUT PROMPT BAR (AUTOFOCUS & ENTER TO SEND) ── */}
+      {/* ── 6. INPUT PROMPT BAR (MULTILINE AUTO-EXPAND & ENTER TO SEND) ── */}
       <footer
         style={{
           padding: isCompact ? '8px 10px' : '10px 12px',
           borderTop: `1px solid ${tokens.borderHairline}`,
           backgroundColor: tokens.bgElevated,
           display: 'flex',
+          flexDirection: 'column',
           gap: '6px',
           flexShrink: 0,
         }}
       >
-        <input
-          ref={inputRef}
-          id="flap-input-field"
-          type="text"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={`Message ${MERIDIAN_META.name}...`}
-          style={{
-            flex: 1,
-            backgroundColor: tokens.bgSurface,
-            color: tokens.textPrimary,
-            border: `1px solid ${tokens.borderHairline}`,
-            borderRadius: '6px',
-            padding: isCompact ? '6px 8px' : '7px 10px',
-            fontSize: isCompact ? '11.5px' : '12px',
-            fontFamily: tokens.fontSans,
-            outline: 'none',
-          }}
-        />
-        <button
-          id="flap-send-btn"
-          onClick={handleSend}
-          aria-label={`Send to ${MERIDIAN_META.name}`}
-          style={{
-            backgroundColor: tokens.accentBrass,
-            color: tokens.textOnAccent,
-            border: 'none',
-            borderRadius: '6px',
-            padding: isCompact ? '0 10px' : '0 12px',
-            fontSize: '11.5px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            fontFamily: tokens.fontMono,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          Send
-        </button>
+        {((activeWorkspaceContext?.collectionName || activeWorkspaceContext?.documentTitle) && !contextChipDismissed) || pipelineEvents.length > 0 ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+            {!contextChipDismissed && (activeWorkspaceContext?.documentTitle || activeWorkspaceContext?.collectionName) ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '2px 7px',
+                  borderRadius: '999px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgSurface,
+                  color: tokens.textSecondary,
+                  fontSize: '10px',
+                  maxWidth: '210px',
+                }}
+              >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {activeWorkspaceContext?.documentTitle || activeWorkspaceContext?.collectionName}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Remove context chip"
+                  onClick={() => setContextChipDismissed(true)}
+                  style={{ background: 'transparent', border: 'none', color: tokens.textMuted, cursor: 'pointer', display: 'inline-flex', padding: 0 }}
+                >
+                  <X size={10} />
+                </button>
+              </span>
+            ) : <span />}
+            {pipelineEvents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActivityDrawerOpen((o) => !o)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  background: 'transparent',
+                  border: 'none',
+                  color: tokens.textMuted,
+                  fontSize: '10px',
+                  cursor: 'pointer',
+                }}
+              >
+                {activityDrawerOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                <span>View activity ({pipelineEvents.length})</span>
+              </button>
+            )}
+          </div>
+        ) : null}
+
+        {activityDrawerOpen && pipelineEvents.length > 0 && (
+          <div
+            style={{
+              padding: '6px 8px',
+              borderRadius: '6px',
+              border: `1px solid ${tokens.borderHairline}`,
+              backgroundColor: tokens.bgSurface,
+              fontSize: '10.5px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '3px',
+            }}
+          >
+            {pipelineEvents.map((ev, idx) => (
+              <div key={`${ev.stage}-${idx}`} style={{ color: tokens.textSecondary }}>
+                <strong style={{ color: tokens.accentTelemetry }}>{ev.stage}:</strong> {ev.detail}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'flex-end' }}>
+          <textarea
+            ref={inputRef}
+            id="flap-input-field"
+            rows={1}
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={`Message ${MERIDIAN_META.name}... (Shift+Enter newline)`}
+            style={{
+              flex: 1,
+              minHeight: '34px',
+              maxHeight: '130px',
+              resize: 'none',
+              backgroundColor: tokens.bgSurface,
+              color: tokens.textPrimary,
+              border: `1px solid ${tokens.borderHairline}`,
+              borderRadius: '6px',
+              padding: isCompact ? '6px 8px' : '7px 10px',
+              fontSize: isCompact ? '11.5px' : '12px',
+              fontFamily: tokens.fontSans,
+              lineHeight: 1.4,
+              outline: 'none',
+            }}
+          />
+          {isGenerating && onStopGeneration ? (
+            <button
+              type="button"
+              onClick={onStopGeneration}
+              aria-label="Stop generation"
+              style={{
+                backgroundColor: 'transparent',
+                color: tokens.accentDanger,
+                border: `1px solid ${tokens.accentDanger}`,
+                borderRadius: '6px',
+                padding: '7px 10px',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <Square size={11} />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <button
+              id="flap-send-btn"
+              onClick={handleSend}
+              aria-label={`Send to ${MERIDIAN_META.name}`}
+              style={{
+                backgroundColor: tokens.accentBrass,
+                color: tokens.textOnAccent,
+                border: 'none',
+                borderRadius: '6px',
+                padding: isCompact ? '7px 10px' : '7px 12px',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                fontFamily: tokens.fontMono,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              Send
+            </button>
+          )}
+        </div>
       </footer>
     </aside>
   )

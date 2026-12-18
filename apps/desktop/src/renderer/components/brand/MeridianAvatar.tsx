@@ -19,13 +19,15 @@ export interface MeridianAvatarProps {
   readonly variant?: 'hero' | 'avatar' | 'icon'
   readonly size?: number
   readonly reducedMotion?: boolean
+  readonly staticMode?: boolean
+  readonly minimized?: boolean
   readonly showPennant?: boolean
   readonly label?: string
 }
 
 const STATE_STATUS_TEXT: Record<MeridianState, string> = {
   IDLE: 'Ready',
-  THINKING: 'Thinking...',
+  THINKING: 'Processing...',
   GUIDING: 'Guiding',
   STUDYING: 'Studying',
   EXPLAINING: 'Explaining',
@@ -36,6 +38,40 @@ const STATE_STATUS_TEXT: Record<MeridianState, string> = {
   HIDDEN: 'Quiet mode',
 }
 
+function getRingTransform(state: MeridianState): string {
+  switch (state) {
+    case 'THINKING':
+      return 'rotate(14deg)'
+    case 'GUIDING':
+      return 'rotate(-8deg)'
+    case 'STUDYING':
+      return 'rotate(6deg)'
+    case 'EXPLAINING':
+      return 'rotate(-4deg)'
+    case 'CELEBRATING':
+      return 'rotate(0deg) scale(1.03)'
+    case 'UNCERTAIN':
+      return 'rotate(-11deg)'
+    default:
+      return 'rotate(0deg)'
+  }
+}
+
+function getGazeOffset(state: MeridianState): { dx: number; dy: number } {
+  switch (state) {
+    case 'GUIDING':
+      return { dx: 1.8, dy: -1.2 }
+    case 'STUDYING':
+      return { dx: 1.2, dy: 1.8 }
+    case 'EXPLAINING':
+      return { dx: -1.0, dy: -0.5 }
+    case 'THINKING':
+      return { dx: -1.4, dy: -1.4 }
+    default:
+      return { dx: 0, dy: 0 }
+  }
+}
+
 /**
  * Meridian — Living Antique Brass Armillary Sphere Companion
  *
@@ -44,6 +80,11 @@ const STATE_STATUS_TEXT: Record<MeridianState, string> = {
  * - Compact tripod base
  * - Dark circular face with two cream expressive eyes
  * - Optional small midnight-blue celestial pennant
+ *
+ * Motion discipline:
+ * - Subtle ring realignment, gaze shift, reading posture, and occasional natural blink.
+ * - Never continuously spins or bounces.
+ * - Pauses cleanly when hidden, minimized, static, or reduced-motion.
  */
 export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
   state,
@@ -51,6 +92,8 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
   variant = 'avatar',
   size,
   reducedMotion = false,
+  staticMode = false,
+  minimized = false,
   showPennant = true,
   label,
 }) => {
@@ -64,7 +107,22 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
   const faceFill = variant === 'icon' ? 'currentColor' : '#101521'
   const eyeColor = variant === 'icon' ? '#0B101B' : '#F4F1EA'
   const pennantFill = '#1D3B72'
-  const animateThinking = state === 'THINKING' && !reducedMotion
+
+  const motionPaused = reducedMotion || staticMode || minimized || state === 'OFFLINE' || state === 'RESTING'
+  const shouldBlink =
+    !motionPaused &&
+    variant !== 'icon' &&
+    state !== 'CELEBRATING' &&
+    state !== 'UNCERTAIN'
+
+  const gaze = motionPaused ? { dx: 0, dy: 0 } : getGazeOffset(state)
+  const ringTransform = motionPaused ? 'rotate(0deg)' : getRingTransform(state)
+  const faceTransform =
+    !motionPaused && state === 'STUDYING'
+      ? 'translate(0px, 1.2px)'
+      : !motionPaused && state === 'GUIDING'
+      ? 'translate(0.8px, -0.8px)'
+      : 'translate(0px, 0px)'
 
   const renderEyes = () => {
     if (state === 'RESTING') {
@@ -100,10 +158,17 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
       )
     }
     return (
-      <>
+      <g
+        style={{
+          transformOrigin: '64px 58px',
+          transform: `translate(${gaze.dx}px, ${gaze.dy}px)`,
+          transition: motionPaused ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          animation: shouldBlink ? 'meridianNaturalBlink 5.8s ease-in-out infinite' : undefined,
+        }}
+      >
         <rect x="55" y="53" width="4.8" height="11" rx="2.4" fill={eyeColor} />
         <rect x="69" y="53" width="4.8" height="11" rx="2.4" fill={eyeColor} />
-      </>
+      </g>
     )
   }
 
@@ -112,6 +177,7 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
       role="img"
       aria-label={label ?? `Meridian (${STATE_STATUS_TEXT[state]})`}
       data-meridian-state={state}
+      data-meridian-motion={motionPaused ? 'paused' : 'active'}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -138,14 +204,15 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
         {/* Outer celestial meridian ring */}
         <circle cx="64" cy="57" r="35" stroke={brass} strokeWidth="4" />
         <g
-          style={
-            animateThinking
-              ? {
-                  transformOrigin: '64px 57px',
-                  animation: 'meridianRingSlow 3.6s linear infinite',
-                }
-              : undefined
-          }
+          style={{
+            transformOrigin: '64px 57px',
+            transform: ringTransform,
+            transition: motionPaused ? 'none' : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
+            animation:
+              state === 'THINKING' && !motionPaused
+                ? 'meridianRingSlow 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards'
+                : undefined,
+          }}
         >
           {/* Tilted ecliptic & equatorial rings */}
           <ellipse cx="64" cy="57" rx="34" ry="13" transform="rotate(-22 64 57)" stroke={brassHighlight} strokeWidth="3.2" />
@@ -153,8 +220,15 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
         </g>
 
         {/* Dark circular face */}
-        <circle cx="64" cy="58" r="20" fill={faceFill} stroke={brassHighlight} strokeWidth="2" />
-        {variant !== 'icon' && renderEyes()}
+        <g
+          style={{
+            transform: faceTransform,
+            transition: motionPaused ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+        >
+          <circle cx="64" cy="58" r="20" fill={faceFill} stroke={brassHighlight} strokeWidth="2" />
+          {variant !== 'icon' && renderEyes()}
+        </g>
 
         {/* Subtle guiding star cue */}
         {state === 'GUIDING' && variant !== 'icon' && (
@@ -164,8 +238,8 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
         {state === 'STUDYING' && variant !== 'icon' && (
           <path d="M84 96 Q95 91 105 96 V109 Q95 104 84 109 Z" fill={pennantFill} stroke={brassHighlight} strokeWidth="1.4" />
         )}
-        {animateThinking && (
-          <style>{`@keyframes meridianRingSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+        {shouldBlink && (
+          <style>{`@keyframes meridianNaturalBlink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.12); } } @keyframes meridianRingSlow { from { transform: rotate(0deg); } to { transform: rotate(14deg); } }`}</style>
         )}
       </svg>
     </span>

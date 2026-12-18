@@ -41,7 +41,13 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
   onOpenCourses,
   onOpenCompass,
 }) => {
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(() => {
+    try {
+      const saved = Number(localStorage.getItem('portolan_onboarding_step'))
+      if (saved >= 1 && saved <= 6) return saved as 1 | 2 | 3 | 4 | 5 | 6
+    } catch {}
+    return 1
+  })
   const [preferredName, setPreferredName] = useState('')
   const [domain, setDomain] = useState('')
   const [university, setUniversity] = useState('')
@@ -54,6 +60,12 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
   const [showSpotlightTour, setShowSpotlightTour] = useState(false)
 
   useEffect(() => {
+    try {
+      localStorage.setItem('portolan_onboarding_step', String(step))
+    } catch {}
+  }, [step])
+
+  useEffect(() => {
     if (!isOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !showSpotlightTour) {
@@ -63,6 +75,12 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOpen, showSpotlightTour])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('portolan_onboarding_step', String(step))
+    } catch {}
+  }, [step])
 
   useEffect(() => {
     if (!isOpen || step !== 5) return
@@ -94,6 +112,7 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
     }
     try {
       localStorage.setItem('portolan_onboarding_done', '1')
+      localStorage.removeItem('portolan_onboarding_step')
     } catch {}
     onClose()
   }

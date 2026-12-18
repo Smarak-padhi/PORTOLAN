@@ -15,15 +15,18 @@ import {
 import { InstrumentSpine, SurfaceMode } from './components/studio/InstrumentSpine.js'
 import {
   applyThemeCssVariables,
+  DEFAULT_APPEARANCE_PREFERENCES,
   loadAppearancePreferences,
   normalizeThemeId,
   PORTOLAN_THEMES,
   resolveThemeTokens,
   saveAppearancePreferences,
+  switchThemeWithTransition,
   type AppearancePreferences,
   type FolioTheme,
   type PortolanThemeId,
 } from './components/studio/telemetryCodexTokens.js'
+import { MeridianActivityBar } from './components/studio/MeridianActivityBar.js'
 import { AdaStudyFolio } from './components/studio/AdaStudyFolio.js'
 import { CompanionDialogueFlap } from './components/studio/CompanionDialogueFlap.js'
 import type { WorkspaceContextInfo } from './components/studio/CompanionDialogueFlap.js'
@@ -189,13 +192,15 @@ export const App: React.FC = () => {
         ? appearancePrefs.darkPairId
         : appearancePrefs.lightPairId
       : appearancePrefs.themeId
+  const effectiveReducedMotion = isReducedMotion || appearancePrefs.reducedMotion || appearancePrefs.animationMode !== 'full'
   const setFolioTheme = useCallback(
     (next: FolioTheme) => {
-      updateAppearancePrefs({ themeId: normalizeThemeId(next), themeMode: 'manual' })
+      switchThemeWithTransition(() => {
+        updateAppearancePrefs({ themeId: normalizeThemeId(next), themeMode: 'manual' })
+      }, effectiveReducedMotion)
     },
-    [updateAppearancePrefs]
+    [updateAppearancePrefs, effectiveReducedMotion]
   )
-  const effectiveReducedMotion = isReducedMotion || appearancePrefs.reducedMotion
   const currentTokens = resolveThemeTokens(folioTheme)
   const themeOrder = Object.keys(PORTOLAN_THEMES) as PortolanThemeId[]
   const cycleTheme = () => {
@@ -214,8 +219,19 @@ export const App: React.FC = () => {
       fontSizeScale: appearancePrefs.fontSizeScale,
       readingLineHeight: appearancePrefs.readingLineHeight,
       reducedMotion: effectiveReducedMotion,
+      uiDensity: appearancePrefs.uiDensity,
+      decorationIntensity: appearancePrefs.decorationIntensity,
+      animationMode: appearancePrefs.animationMode,
     })
-  }, [currentTokens, appearancePrefs.fontSizeScale, appearancePrefs.readingLineHeight, effectiveReducedMotion])
+  }, [
+    currentTokens,
+    appearancePrefs.fontSizeScale,
+    appearancePrefs.readingLineHeight,
+    appearancePrefs.uiDensity,
+    appearancePrefs.decorationIntensity,
+    appearancePrefs.animationMode,
+    effectiveReducedMotion,
+  ])
 
   // Mascot states and activity bubbles
   const [agentStates, setAgentStates] = useState<Record<MascotId, MascotState>>({
@@ -1071,7 +1087,10 @@ export const App: React.FC = () => {
   }
 
   return (
-    <PortolanMotionProvider reducedMotion={effectiveReducedMotion}>
+    <PortolanMotionProvider
+      reducedMotion={effectiveReducedMotion}
+      animationMode={appearancePrefs.animationMode}
+    >
       <div
         id="telemetry-codex-chassis"
         data-surface={activeSurface}
@@ -1182,6 +1201,12 @@ export const App: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              <MeridianActivityBar
+                tokens={currentTokens}
+                reducedMotion={effectiveReducedMotion}
+                meridianMode={appearancePrefs.meridianMode}
+                isFocusMode={isFocusMode}
+              />
               {resumeContext && !isResumeBannerDismissed && resumeContext.lastSession && (
                 <button
                   onClick={() => {
@@ -1647,6 +1672,8 @@ export const App: React.FC = () => {
                 <UniversalCompanionView
                   tokens={currentTokens}
                   onNavigateSurface={(surface) => setActiveSurface(surface)}
+                  activeContextLabel={activeWorkspaceContext?.documentTitle || activeWorkspaceContext?.collectionName || null}
+                  onOpenDocumentAtPage={handleOpenPdfEvidence}
                 />
               </Suspense>
             )}
@@ -1711,6 +1738,23 @@ export const App: React.FC = () => {
           }}
           appearancePrefs={appearancePrefs}
           onUpdateAppearancePrefs={updateAppearancePrefs}
+          onResetAppearanceDefaults={() => {
+            switchThemeWithTransition(() => {
+              updateAppearancePrefs({ ...DEFAULT_APPEARANCE_PREFERENCES })
+            }, effectiveReducedMotion)
+          }}
+          onResetWorkspaceLayouts={() => {
+            try {
+              const keysToDelete: string[] = []
+              for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i)
+                if (k && (k.startsWith('portolan_split_') || k.startsWith('portolan_spine_expanded_'))) {
+                  keysToDelete.push(k)
+                }
+              }
+              keysToDelete.forEach((k) => localStorage.removeItem(k))
+            } catch {}
+          }}
           onClose={() => setIsCompassModalOpen(false)}
           onProfileSwitched={() => {
             window.location.reload()
@@ -1744,7 +1788,10 @@ export const App: React.FC = () => {
         onSendMessage={handleSendMessage}
         onCloseFlap={() => setIsDialogueFlapOpen(false)}
         onOpenAdaFolio={() => setActiveSurface('ADA_FOLIO')}
+        onOpenDocumentAtPage={handleOpenPdfEvidence}
         activeWorkspaceContext={activeWorkspaceContext}
+        reducedMotion={effectiveReducedMotion}
+        meridianMode={appearancePrefs.meridianMode}
       />
 
       {/* ── UNIFIED OFFLINE SEARCH MODAL (Phase 4 & 12.5 Command Palette) ── */}

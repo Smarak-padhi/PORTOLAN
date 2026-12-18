@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   PERSONAL_MEMORY_CATEGORIES,
   type KnowledgeCollision,
@@ -6,15 +6,34 @@ import {
   type PersonalMemoryRecord,
   type PersonalMemoryScope,
 } from '@portolan/domain'
+import { Copy, Check, RotateCcw, Square, ChevronDown, ChevronRight, FileText, X } from 'lucide-react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { SurfaceMode } from '../studio/InstrumentSpine.js'
 import { getDesktopBridge } from '../../bridge.js'
 import { AiProviderSettingsPanel } from '../ai/AiProviderSettingsPanel.js'
 import { PortolanCheckbox } from '../ui/index.js'
+import {
+  completeMeridianActivity,
+  failMeridianActivity,
+  startMeridianActivity,
+} from '../studio/meridianActivityStore.js'
+
+export interface CompanionPipelineEvent {
+  readonly stage:
+    | 'Documents retrieved'
+    | 'Approved sources selected'
+    | 'Inference requested'
+    | 'Response received'
+    | 'Citations verified'
+  readonly detail: string
+  readonly timestamp: string
+}
 
 export interface UniversalCompanionViewProps {
   readonly tokens: FolioThemeTokens
   readonly onNavigateSurface: (surface: SurfaceMode) => void
+  readonly activeContextLabel?: string | null
+  readonly onOpenDocumentAtPage?: (documentIdOrName: string, pageNumber: number, excerpt?: string) => void
 }
 
 type CompanionTab = 'ASK' | 'KNOWLEDGE' | 'MEMORY' | 'WORKFLOWS' | 'AI_PROVIDERS'
@@ -29,12 +48,23 @@ type WorkflowKind =
 export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
   tokens,
   onNavigateSurface,
+  activeContextLabel = null,
+  onOpenDocumentAtPage,
 }) => {
   const [activeTab, setActiveTab] = useState<CompanionTab>('ASK')
   const [queryInput, setQueryInput] = useState('')
   const [queryLoading, setQueryLoading] = useState(false)
   const [queryResponse, setQueryResponse] = useState<any | null>(null)
   const [queryError, setQueryError] = useState<string | null>(null)
+  const [lastSubmittedQuery, setLastSubmittedQuery] = useState<string>('')
+  const [conversationHistory, setConversationHistory] = useState<Array<{ query: string; response: any; timestamp: string }>>([])
+  const [includeWorkspaceContext, setIncludeWorkspaceContext] = useState<boolean>(Boolean(activeContextLabel))
+  const [providerModeBadge, setProviderModeBadge] = useState<'Mode 0 Offline' | 'Ollama' | 'BYOK'>('Mode 0 Offline')
+  const [copiedAnswer, setCopiedAnswer] = useState(false)
+  const [activityDrawerOpen, setActivityDrawerOpen] = useState(false)
+  const [pipelineEvents, setPipelineEvents] = useState<CompanionPipelineEvent[]>([])
+  const composerRef = useRef<HTMLTextAreaElement | null>(null)
+  const activeQueryTokenRef = useRef<number>(0)
   const [attachedImage, setAttachedImage] = useState<{
     mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
     dataBase64: string
@@ -85,6 +115,44 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
     void loadState()
   }, [loadState])
 
+  useEffect(() => {
+    if (activeContextLabel) {
+      setIncludeWorkspaceContext(true)
+    }
+  }, [activeContextLabel])
+
+  useEffect(() => {
+    const bridge = getDesktopBridge() as any
+    if (!bridge) return
+    const detectProvider = async () => {
+      try {
+        if (bridge.getLocalAiStatus) {
+          const local = await bridge.getLocalAiStatus()
+          if (local?.daemonAvailable && Array.isArray(local.models) && local.models.length > 0) {
+            setProviderModeBadge('Ollama')
+            return
+          }
+        }
+        if (bridge.aiListProviders) {
+          const providers = await bridge.aiListProviders()
+          if (Array.isArray(providers) && providers.some((p: any) => p.enabled && p.consented)) {
+            setProviderModeBadge('BYOK')
+            return
+          }
+        }
+      } catch {}
+      setProviderModeBadge('Mode 0 Offline')
+    }
+    void detectProvider()
+  }, [activeTab])
+
+  useEffect(() => {
+    const el = composerRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(160, Math.max(40, el.scrollHeight))}px`
+  }, [queryInput])
+
   const handleAttachImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -109,22 +177,48 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
     reader.readAsDataURL(file)
   }
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const q = queryInput.trim()
+  const runAsk = async (rawQuery: string) => {
+    const q = rawQuery.trim()
     if (!q) return
     const bridge = getDesktopBridge()
+    const token = ++activeQueryTokenRef.current
+    setLastSubmittedQuery(q)
+    setCopiedAnswer(false)
+    const nowTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    const events: CompanionPipelineEvent[] = []
+    const pushEvent = (stage: CompanionPipelineEvent['stage'], detail: string) => {
+      events.push({ stage, detail, timestamp: nowTime() })
+      setPipelineEvents([...events])
+    }
+
+    const actId = startMeridianActivity({
+      kind: 'AI request processing',
+      label: attachedImage ? 'Multimodal diagram query' : 'Companion local retrieval & query',
+      progressPct: null,
+      onCancel: () => {
+        if (activeQueryTokenRef.current === token) {
+          activeQueryTokenRef.current += 1
+          setQueryLoading(false)
+          setQueryError('Generation stopped by user.')
+        }
+      },
+    })
+
     if (attachedImage) {
       if (!bridge?.aiAnalyzeMultimodal) return
       try {
         setQueryLoading(true)
         setQueryError(null)
+        pushEvent('Approved sources selected', `Image attachment: ${attachedImage.label}`)
+        pushEvent('Inference requested', `Vision analysis (${providerModeBadge})`)
         const res = await bridge.aiAnalyzeMultimodal({
           prompt: q,
           images: [attachedImage],
           multimodalConsent: multimodalConsentChecked,
         })
-        setQueryResponse({
+        if (activeQueryTokenRef.current !== token) return
+        pushEvent('Response received', 'Multimodal response received')
+        const payload = {
           query: q,
           intent: { intent: 'MULTIMODAL_VISION', targetSurface: 'COMPANION', confidence: 'HIGH', matchedSignals: [] },
           answer: res.text,
@@ -132,11 +226,18 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
           citations: [],
           groundedCitations: [],
           missingContext: [],
-        })
+        }
+        setQueryResponse(payload)
+        setConversationHistory((prev) => [{ query: q, response: payload, timestamp: nowTime() }, ...prev].slice(0, 12))
+        completeMeridianActivity(actId, 'Multimodal response received')
       } catch (err) {
+        if (activeQueryTokenRef.current !== token) return
+        failMeridianActivity(actId, 'Multimodal analysis failed')
         setQueryError(err instanceof Error ? err.message : 'Multimodal analysis failed.')
       } finally {
-        setQueryLoading(false)
+        if (activeQueryTokenRef.current === token) {
+          setQueryLoading(false)
+        }
       }
       return
     }
@@ -144,13 +245,46 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
     try {
       setQueryLoading(true)
       setQueryError(null)
+      pushEvent('Documents retrieved', 'Queried local SQLite FTS5 & knowledge records')
+      pushEvent(
+        'Approved sources selected',
+        includeWorkspaceContext && activeContextLabel
+          ? `Local records + workspace context (${activeContextLabel})`
+          : 'Local SQLite records'
+      )
+      pushEvent('Inference requested', `Destination: LOCAL (${providerModeBadge})`)
       const res = await bridge.companionQuery({ query: q, destination: 'LOCAL' })
+      if (activeQueryTokenRef.current !== token) return
+      pushEvent('Response received', `Synthesis mode: ${res?.synthesisMode ?? 'DETERMINISTIC'}`)
+      const citationCount = Array.isArray(res?.groundedCitations)
+        ? res.groundedCitations.length
+        : Array.isArray(res?.citations)
+        ? res.citations.length
+        : 0
+      pushEvent('Citations verified', `${citationCount} citation(s) attached`)
       setQueryResponse(res)
+      setConversationHistory((prev) => [{ query: q, response: res, timestamp: nowTime() }, ...prev].slice(0, 12))
+      completeMeridianActivity(actId, `${citationCount} citation(s) verified`)
     } catch (err) {
+      if (activeQueryTokenRef.current !== token) return
+      failMeridianActivity(actId, 'Companion query failed')
       setQueryError(err instanceof Error ? err.message : 'Companion query failed.')
     } finally {
-      setQueryLoading(false)
+      if (activeQueryTokenRef.current === token) {
+        setQueryLoading(false)
+      }
     }
+  }
+
+  const handleStopQuery = () => {
+    activeQueryTokenRef.current += 1
+    setQueryLoading(false)
+    setQueryError('Generation stopped by user.')
+  }
+
+  const handleAsk = async (e: React.FormEvent) => {
+    e.preventDefault()
+    await runAsk(queryInput)
   }
 
   const handleSaveMemory = async (e: React.FormEvent) => {
@@ -354,21 +488,127 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
         {/* TAB 1: ASK COMPANION */}
         {activeTab === 'ASK' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <form onSubmit={handleAsk} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <input
-                type="text"
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span
+                  data-testid="companion-provider-badge"
+                  style={{
+                    fontSize: '11px',
+                    fontFamily: tokens.fontMono,
+                    padding: '3px 8px',
+                    borderRadius: '999px',
+                    border: `1px solid ${providerModeBadge === 'Mode 0 Offline' ? tokens.accentBrass : tokens.accentTelemetry}`,
+                    backgroundColor: providerModeBadge === 'Mode 0 Offline' ? tokens.accentBrassLight : tokens.accentTelemetryBg,
+                    color: providerModeBadge === 'Mode 0 Offline' ? tokens.accentBrass : tokens.accentTelemetry,
+                  }}
+                >
+                  {providerModeBadge}
+                </span>
+                {includeWorkspaceContext && activeContextLabel && (
+                  <span
+                    data-testid="companion-context-chip"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '11px',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      border: `1px solid ${tokens.borderMuted}`,
+                      backgroundColor: tokens.bgSurface,
+                      color: tokens.textSecondary,
+                    }}
+                  >
+                    <span>Context: {activeContextLabel}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove workspace context chip"
+                      onClick={() => setIncludeWorkspaceContext(false)}
+                      style={{ background: 'transparent', border: 'none', color: tokens.textMuted, cursor: 'pointer', display: 'inline-flex', padding: 0 }}
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                )}
+              </div>
+              {pipelineEvents.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActivityDrawerOpen((o) => !o)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '3px 8px',
+                    borderRadius: '5px',
+                    border: `1px solid ${tokens.borderMuted}`,
+                    backgroundColor: tokens.bgSurface,
+                    color: tokens.textSecondary,
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {activityDrawerOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  <span>View activity ({pipelineEvents.length})</span>
+                </button>
+              )}
+            </div>
+
+            {activityDrawerOpen && pipelineEvents.length > 0 && (
+              <div
+                data-testid="companion-activity-drawer"
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgSurface,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  fontSize: '11.5px',
+                }}
+              >
+                <div style={{ fontWeight: 600, color: tokens.textPrimary }}>Observable Pipeline Activity</div>
+                {pipelineEvents.map((ev, idx) => (
+                  <div key={`${ev.stage}-${idx}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', color: tokens.textSecondary }}>
+                    <span>
+                      <strong style={{ color: tokens.accentTelemetry }}>{ev.stage}</strong>: {ev.detail}
+                    </span>
+                    <span style={{ fontFamily: tokens.fontMono, fontSize: '10.5px', color: tokens.textMuted, flexShrink: 0 }}>
+                      {ev.timestamp}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form onSubmit={handleAsk} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <textarea
+                ref={composerRef}
+                rows={1}
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
-                placeholder="Ask across courses, DSA mistakes, project ADRs, radar opportunities, career, or memories..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    void runAsk(queryInput)
+                  }
+                }}
+                placeholder="Ask across courses, DSA mistakes, project ADRs, radar opportunities, career, or memories... (Enter to send, Shift+Enter for newline)"
                 style={{
                   flex: 1,
                   minWidth: '240px',
+                  minHeight: '40px',
+                  maxHeight: '160px',
                   padding: '10px 12px',
                   borderRadius: '6px',
                   border: `1px solid ${tokens.borderMuted}`,
                   backgroundColor: tokens.bgSurface,
                   color: tokens.textPrimary,
                   fontSize: '13px',
+                  fontFamily: tokens.fontSans,
+                  resize: 'none',
+                  lineHeight: 1.45,
                 }}
               />
               <label
@@ -392,22 +632,44 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                   style={{ display: 'none' }}
                 />
               </label>
-              <button
-                type="submit"
-                disabled={queryLoading}
-                style={{
-                  padding: '10px 16px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  backgroundColor: tokens.accentBrass,
-                  color: '#101214',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
-                {queryLoading ? 'Retrieving...' : attachedImage ? 'Analyze Image' : 'Ask'}
-              </button>
+              {queryLoading ? (
+                <button
+                  type="button"
+                  onClick={handleStopQuery}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '10px 14px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.accentDanger}`,
+                    backgroundColor: 'transparent',
+                    color: tokens.accentDanger,
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Square size={12} />
+                  <span>Stop</span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: '6px',
+                    border: 'none',
+                    backgroundColor: tokens.accentBrass,
+                    color: tokens.textOnAccent,
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {attachedImage ? 'Analyze Image' : 'Ask'}
+                </button>
+              )}
             </form>
 
             {attachedImage && (
@@ -483,23 +745,72 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                       Mode: {queryResponse.synthesisMode}
                     </span>
                   </div>
-                  {queryResponse.intent?.targetSurface && queryResponse.intent.targetSurface !== 'COMPANION' && (
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                     <button
                       type="button"
-                      onClick={() => onNavigateSurface(queryResponse.intent.targetSurface)}
+                      onClick={() => {
+                        if (navigator?.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(String(queryResponse.answer ?? ''))
+                          setCopiedAnswer(true)
+                          setTimeout(() => setCopiedAnswer(false), 1800)
+                        }
+                      }}
                       style={{
-                        padding: '4px 10px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '4px 9px',
                         borderRadius: '5px',
                         border: `1px solid ${tokens.borderMuted}`,
                         backgroundColor: tokens.bgMain,
-                        color: tokens.textPrimary,
+                        color: tokens.textSecondary,
                         fontSize: '11px',
                         cursor: 'pointer',
                       }}
                     >
-                      Open {queryResponse.intent.targetSurface}
+                      {copiedAnswer ? <Check size={11} /> : <Copy size={11} />}
+                      <span>{copiedAnswer ? 'Copied' : 'Copy'}</span>
                     </button>
-                  )}
+                    {lastSubmittedQuery && (
+                      <button
+                        type="button"
+                        disabled={queryLoading}
+                        onClick={() => void runAsk(lastSubmittedQuery)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '4px 9px',
+                          borderRadius: '5px',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          backgroundColor: tokens.bgMain,
+                          color: tokens.textSecondary,
+                          fontSize: '11px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <RotateCcw size={11} />
+                        <span>Retry</span>
+                      </button>
+                    )}
+                    {queryResponse.intent?.targetSurface && queryResponse.intent.targetSurface !== 'COMPANION' && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateSurface(queryResponse.intent.targetSurface)}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: '5px',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          backgroundColor: tokens.bgMain,
+                          color: tokens.textPrimary,
+                          fontSize: '11px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Open {queryResponse.intent.targetSurface}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <pre
@@ -515,9 +826,82 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                   {queryResponse.answer}
                 </pre>
 
-                {Array.isArray(queryResponse.citations) && queryResponse.citations.length > 0 && (
+                {Array.isArray(queryResponse.groundedCitations) && queryResponse.groundedCitations.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: 600, color: tokens.textSecondary }}>
+                      Verified Source Citations
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {queryResponse.groundedCitations.map((cit: any, idx: number) => {
+                        const docId = cit.documentId ?? cit.fileName ?? cit.title
+                        const page = typeof cit.pageNumber === 'number' && cit.pageNumber > 0 ? cit.pageNumber : 1
+                        return (
+                          <button
+                            key={`${docId ?? 'cit'}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              if (docId && onOpenDocumentAtPage) {
+                                onOpenDocumentAtPage(String(docId), page, cit.excerpt)
+                              }
+                            }}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              padding: '5px 9px',
+                              borderRadius: '6px',
+                              border: `1px solid ${tokens.borderMuted}`,
+                              backgroundColor: tokens.bgMain,
+                              color: tokens.accentTelemetry,
+                              fontSize: '11px',
+                              cursor: docId && onOpenDocumentAtPage ? 'pointer' : 'default',
+                              textAlign: 'left',
+                            }}
+                          >
+                            <FileText size={12} />
+                            <span>
+                              {cit.title || cit.fileName || 'Document'} · p.{page}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : Array.isArray(queryResponse.citations) && queryResponse.citations.length > 0 ? (
                   <div style={{ fontSize: '11.5px', color: tokens.textMuted }}>
                     <strong>Citations:</strong> {queryResponse.citations.join(' • ')}
+                  </div>
+                ) : null}
+
+                {conversationHistory.length > 1 && (
+                  <div style={{ borderTop: `1px solid ${tokens.borderHairline}`, paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 600, color: tokens.textMuted }}>
+                      Recent History ({conversationHistory.length})
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {conversationHistory.slice(0, 6).map((item, idx) => (
+                        <button
+                          key={`${item.timestamp}-${idx}`}
+                          type="button"
+                          onClick={() => setQueryResponse(item.response)}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: '5px',
+                            border: `1px solid ${tokens.borderHairline}`,
+                            backgroundColor: tokens.bgMain,
+                            color: tokens.textSecondary,
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                            maxWidth: '220px',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {item.query}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

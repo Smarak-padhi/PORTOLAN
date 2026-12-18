@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AssistanceLevel,
   DsaAttemptRecord,
@@ -13,6 +13,11 @@ import type { AppearancePreferences, FolioThemeTokens } from '../studio/telemetr
 import { AlgorithmVisualizer, pickVisualizerForTopic } from './AlgorithmVisualizer.js'
 import { PrimmParsonsPanel } from './PrimmParsonsPanel.js'
 import { PortolanCheckbox, ResizableSplitPane } from '../ui/index.js'
+import {
+  completeMeridianActivity,
+  failMeridianActivity,
+  startMeridianActivity,
+} from '../studio/meridianActivityStore.js'
 
 function renderInlineCode(text: string, tokens: FolioThemeTokens): React.ReactNode {
   const parts = text.split(/(`[^`]+`)/g)
@@ -129,6 +134,10 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
   const [cfHandle, setCfHandle] = useState('')
   const [cfResults, setCfResults] = useState<Array<{ id: number; name: string; verdict?: string; url: string }>>([])
   const [trustedLocalCodeOptIn, setTrustedLocalCodeOptIn] = useState(false)
+  const [editorLanguage, setEditorLanguage] = useState<'python' | 'javascript' | 'cpp'>('python')
+  const [draftSaveState, setDraftSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const activeRunTokenRef = useRef<number>(0)
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const api = (window as any).portolanDesktop
 
@@ -205,33 +214,92 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
     }
   }, [selectedProblem?.id])
 
-  const handleSaveDraft = async (nextCode: string) => {
-    setCode(nextCode)
-    if (selectedProblem && api?.dsaSaveDraft) {
+  const persistDraft = async (problemId: string, nextCode: string) => {
+    try {
+      localStorage.setItem(`portolan_dsa_draft_${profileId ?? 'default'}_${problemId}_${editorLanguage}`, nextCode)
+    } catch {}
+    if (api?.dsaSaveDraft && editorLanguage === 'python') {
       try {
-        await api.dsaSaveDraft(selectedProblem.id, nextCode)
+        await api.dsaSaveDraft(problemId, nextCode)
       } catch {}
     }
+    setDraftSaveState('saved')
+  }
+
+  const handleSaveDraft = async (nextCode: string, immediate = false) => {
+    setCode(nextCode)
+    if (!selectedProblem) return
+    setDraftSaveState('saving')
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current)
+      autosaveTimerRef.current = null
+    }
+    if (immediate) {
+      await persistDraft(selectedProblem.id, nextCode)
+      return
+    }
+    const targetProblemId = selectedProblem.id
+    autosaveTimerRef.current = setTimeout(() => {
+      void persistDraft(targetProblemId, nextCode)
+    }, 450)
+  }
+
+  const handleCancelRun = () => {
+    activeRunTokenRef.current += 1
+    setRunning(false)
+    setLastSubmitInfo('Test run cancelled by user.')
   }
 
   const handleRun = async () => {
-    if (!selectedProblem || !api?.dsaRunCode || running) return
+    if (!selectedProblem || !api?.dsaRunCode || running || editorLanguage !== 'python') return
+    const runToken = ++activeRunTokenRef.current
     setRunning(true)
     setLastSubmitInfo('')
+    const actId = startMeridianActivity({
+      kind: 'Test execution',
+      label: `Running tests: ${selectedProblem.title}`,
+      progressPct: null,
+      onCancel: () => {
+        if (activeRunTokenRef.current === runToken) {
+          activeRunTokenRef.current += 1
+          setRunning(false)
+          setLastSubmitInfo('Test run cancelled by user.')
+        }
+      },
+    })
     try {
       const res = await api.dsaRunCode(selectedProblem.id, code, 3000, trustedLocalCodeOptIn)
+      if (activeRunTokenRef.current !== runToken) return
       setExecution(res.execution)
       setCoaching(res.coaching)
+      completeMeridianActivity(actId, `${res.execution.passedCount}/${res.execution.totalCount} tests passed`)
     } catch (err) {
+      if (activeRunTokenRef.current !== runToken) return
+      failMeridianActivity(actId, 'Test execution failed')
       setLastSubmitInfo(`Run failed: ${String(err)}`)
     } finally {
-      setRunning(false)
+      if (activeRunTokenRef.current === runToken) {
+        setRunning(false)
+      }
     }
   }
 
   const handleSubmit = async () => {
-    if (!selectedProblem || !api?.dsaSubmitAttempt || running) return
+    if (!selectedProblem || !api?.dsaSubmitAttempt || running || editorLanguage !== 'python') return
+    const runToken = ++activeRunTokenRef.current
     setRunning(true)
+    const actId = startMeridianActivity({
+      kind: 'Test execution',
+      label: `Submitting solution: ${selectedProblem.title}`,
+      progressPct: null,
+      onCancel: () => {
+        if (activeRunTokenRef.current === runToken) {
+          activeRunTokenRef.current += 1
+          setRunning(false)
+          setLastSubmitInfo('Submission cancelled by user.')
+        }
+      },
+    })
     try {
       const res = await api.dsaSubmitAttempt({
         problemId: selectedProblem.id,
@@ -239,6 +307,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
         assistanceLevel,
         trustedLocalCodeOptIn,
       })
+      if (activeRunTokenRef.current !== runToken) return
       setExecution(res.execution)
       setCoaching(res.coaching)
       setLastSubmitInfo(
@@ -246,11 +315,16 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
           res.fsrsReview ? ` | Next FSRS review: ${res.fsrsReview.due.slice(0, 10)}` : ''
         }`
       )
+      completeMeridianActivity(actId, `Submitted: ${res.evidenceLevel}`)
       await refreshSidebarData(selectedProblem.id)
     } catch (err) {
+      if (activeRunTokenRef.current !== runToken) return
+      failMeridianActivity(actId, 'Submission failed')
       setLastSubmitInfo(`Submit failed: ${String(err)}`)
     } finally {
-      setRunning(false)
+      if (activeRunTokenRef.current === runToken) {
+        setRunning(false)
+      }
     }
   }
 
@@ -621,21 +695,64 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                       />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <select
+                        aria-label="Editor language"
+                        value={editorLanguage}
+                        onChange={(e) => setEditorLanguage(e.target.value as 'python' | 'javascript' | 'cpp')}
+                        style={{ ...btnStyle, padding: '3px 6px' }}
+                      >
+                        <option value="python">Python 3 (Executable)</option>
+                        <option value="javascript">JavaScript (Syntax Only)</option>
+                        <option value="cpp">C++ (Syntax Only)</option>
+                      </select>
+                      <span
+                        data-testid="dsa-execution-mode-indicator"
+                        style={{
+                          fontSize: '10.5px',
+                          fontFamily: tokens.fontMono,
+                          padding: '2px 7px',
+                          borderRadius: '999px',
+                          border: `1px solid ${editorLanguage === 'python' ? tokens.accentTelemetry : tokens.borderMuted}`,
+                          color: editorLanguage === 'python' ? tokens.accentTelemetry : tokens.textMuted,
+                          backgroundColor: editorLanguage === 'python' ? tokens.accentTelemetryBg : 'transparent',
+                        }}
+                      >
+                        {editorLanguage === 'python'
+                          ? 'Trusted Local Code · Python 3'
+                          : 'Syntax-Highlighting Only · No Execution'}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => void handleSaveDraft(selectedProblem.starterCodePython)}
+                        onClick={() => void handleSaveDraft(selectedProblem.starterCodePython, true)}
                         style={btnStyle}
                       >
                         Reset
                       </button>
                       <button
                         type="button"
-                        disabled={running}
+                        disabled={running || editorLanguage !== 'python'}
                         onClick={() => void handleRun()}
-                        style={{ ...btnStyle, borderColor: tokens.accentTelemetry, color: tokens.accentTelemetry, fontWeight: 600, whiteSpace: 'nowrap' }}
+                        title={editorLanguage === 'python' ? 'Run Python tests (Ctrl+Enter)' : 'Execution requires Python 3'}
+                        style={{
+                          ...btnStyle,
+                          borderColor: tokens.accentTelemetry,
+                          color: tokens.accentTelemetry,
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          opacity: editorLanguage !== 'python' ? 0.5 : 1,
+                        }}
                       >
                         {running ? 'Running...' : 'Run Tests'}
                       </button>
+                      {running && (
+                        <button
+                          type="button"
+                          onClick={handleCancelRun}
+                          style={{ ...btnStyle, borderColor: tokens.accentDanger, color: tokens.accentDanger, fontWeight: 600 }}
+                        >
+                          Cancel Run
+                        </button>
+                      )}
                       <select
                         aria-label="Editor theme"
                         value={editorTheme}
@@ -667,12 +784,27 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                       </select>
                       <button
                         type="button"
-                        disabled={running}
+                        disabled={running || editorLanguage !== 'python'}
                         onClick={() => void handleSubmit()}
-                        style={{ ...btnStyle, borderColor: tokens.accentSuccess, color: tokens.accentSuccess, fontWeight: 600, whiteSpace: 'nowrap' }}
+                        title={editorLanguage === 'python' ? 'Submit & record evidence (Ctrl+Shift+Enter)' : 'Execution requires Python 3'}
+                        style={{
+                          ...btnStyle,
+                          borderColor: tokens.accentSuccess,
+                          color: tokens.accentSuccess,
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          opacity: editorLanguage !== 'python' ? 0.5 : 1,
+                        }}
                       >
                         Submit & Record Evidence
                       </button>
+                      <span style={{ fontSize: '10.5px', fontFamily: tokens.fontMono, color: tokens.textMuted }}>
+                        {draftSaveState === 'saving'
+                          ? 'Saving draft...'
+                          : draftSaveState === 'saved'
+                          ? 'Draft autosaved'
+                          : 'Ctrl+Enter Run · Ctrl+F Find'}
+                      </span>
                     </div>
                   </div>
 
@@ -689,7 +821,10 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                       primary={
                         <div
                           onKeyDown={(e) => {
-                            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter') {
+                              e.preventDefault()
+                              void handleSubmit()
+                            } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                               e.preventDefault()
                               void handleRun()
                             }
@@ -706,11 +841,11 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                             <DsaCodeEditor
                               value={code}
                               onChange={(next) => void handleSaveDraft(next)}
-                              language="python"
+                              language={editorLanguage}
                               tokens={tokens}
                               editorTheme={editorTheme}
                               fontSize={editorFontSize}
-                              ariaLabel="Python solution editor"
+                              ariaLabel={`${editorLanguage} solution editor`}
                             />
                           </Suspense>
                         </div>

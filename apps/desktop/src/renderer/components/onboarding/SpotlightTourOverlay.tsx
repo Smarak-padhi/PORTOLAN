@@ -129,30 +129,49 @@ export const SpotlightTourOverlay: React.FC<SpotlightTourOverlayProps> = ({
       setTargetRect(null)
       return
     }
+    let rafId = 0
     const measure = () => {
-      const el = document.querySelector(currentStep.selector)
-      if (!el) {
-        setTargetRect(null)
-        return
-      }
-      const r = el.getBoundingClientRect()
-      if (r.width === 0 && r.height === 0) {
-        setTargetRect(null)
-        return
-      }
-      setTargetRect({
-        top: Math.max(4, r.top - 4),
-        left: Math.max(4, r.left - 4),
-        width: r.width + 8,
-        height: r.height + 8,
+      if (rafId) cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(() => {
+        const el = document.querySelector(currentStep.selector)
+        if (!el) {
+          setTargetRect(null)
+          return
+        }
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 && r.height === 0) {
+          setTargetRect(null)
+          return
+        }
+        const vw = window.innerWidth || 1280
+        const vh = window.innerHeight || 720
+        const top = Math.max(4, Math.min(vh - 12, r.top - 4))
+        const left = Math.max(4, Math.min(vw - 12, r.left - 4))
+        setTargetRect({
+          top,
+          left,
+          width: Math.min(vw - left - 4, r.width + 8),
+          height: Math.min(vh - top - 4, r.height + 8),
+        })
       })
     }
     measure()
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, true)
+
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(() => measure())
+      const targetEl = document.querySelector(currentStep.selector)
+      if (targetEl) ro.observe(targetEl)
+      if (document.body) ro.observe(document.body)
+    }
+
     return () => {
+      if (rafId) cancelAnimationFrame(rafId)
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure, true)
+      ro?.disconnect()
     }
   }, [isOpen, currentStep])
 

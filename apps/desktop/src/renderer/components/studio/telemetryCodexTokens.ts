@@ -19,15 +19,25 @@ export type FolioTheme = PortolanThemeId | 'slate' | 'vellum'
 
 export type ThemeFollowMode = 'manual' | 'system'
 
+export type UiDensity = 'compact' | 'comfortable' | 'spacious'
+export type DecorationIntensity = 'minimal' | 'balanced' | 'rich'
+export type AnimationModePref = 'full' | 'reduced' | 'disabled'
+export type MeridianModePref = 'animated' | 'static' | 'hidden'
+
 export interface AppearancePreferences {
   readonly themeId: PortolanThemeId
   readonly themeMode: ThemeFollowMode
   readonly lightPairId: 'archival-portolan' | 'paper-white'
   readonly darkPairId: 'celestial-astrolabe' | 'obsidian-black'
   readonly editorTheme: 'match' | 'dark' | 'light'
+  readonly uiDensity: UiDensity
   readonly fontSizeScale: number
   readonly editorFontSize: number
   readonly readingLineHeight: number
+  readonly decorationIntensity: DecorationIntensity
+  readonly animationMode: AnimationModePref
+  readonly meridianMode: MeridianModePref
+  readonly sidebarCollapsedDefault: boolean
   readonly reducedMotion: boolean
   readonly decorativeIllustrations: boolean
   readonly lowMemoryMode: boolean
@@ -39,9 +49,14 @@ export const DEFAULT_APPEARANCE_PREFERENCES: AppearancePreferences = {
   lightPairId: 'archival-portolan',
   darkPairId: 'celestial-astrolabe',
   editorTheme: 'match',
+  uiDensity: 'comfortable',
   fontSizeScale: 1,
   editorFontSize: 13.5,
   readingLineHeight: 1.7,
+  decorationIntensity: 'balanced',
+  animationMode: 'full',
+  meridianMode: 'animated',
+  sidebarCollapsedDefault: false,
   reducedMotion: false,
   decorativeIllustrations: true,
   lowMemoryMode: false,
@@ -274,10 +289,18 @@ export function loadAppearancePreferences(profileId?: string | null): Appearance
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppearancePreferences>
       const themeId = normalizeThemeId(parsed.themeId ?? DEFAULT_APPEARANCE_PREFERENCES.themeId)
+      const animationMode: AnimationModePref =
+        parsed.animationMode === 'full' || parsed.animationMode === 'reduced' || parsed.animationMode === 'disabled'
+          ? parsed.animationMode
+          : parsed.reducedMotion
+          ? 'reduced'
+          : DEFAULT_APPEARANCE_PREFERENCES.animationMode
       return {
         ...DEFAULT_APPEARANCE_PREFERENCES,
         ...parsed,
         themeId,
+        animationMode,
+        reducedMotion: parsed.reducedMotion ?? animationMode !== 'full',
         fontSizeScale:
           typeof parsed.fontSizeScale === 'number' && Number.isFinite(parsed.fontSizeScale)
             ? Math.min(1.4, Math.max(0.8, parsed.fontSizeScale))
@@ -317,7 +340,7 @@ export function applyThemeCssVariables(
   tokens: FolioThemeTokens,
   prefsOrReducedMotion:
     | boolean
-    | Partial<Pick<AppearancePreferences, 'fontSizeScale' | 'readingLineHeight' | 'reducedMotion'>> = DEFAULT_APPEARANCE_PREFERENCES
+    | Partial<Pick<AppearancePreferences, 'fontSizeScale' | 'readingLineHeight' | 'reducedMotion' | 'uiDensity' | 'decorationIntensity' | 'animationMode'>> = DEFAULT_APPEARANCE_PREFERENCES
 ): void {
   if (typeof document === 'undefined') return
   const prefs =
@@ -327,7 +350,12 @@ export function applyThemeCssVariables(
   const root = document.documentElement
   root.dataset.portolanTheme = tokens.themeId
   root.dataset.reducedMotion = prefs.reducedMotion ? 'true' : 'false'
+  root.dataset.uiDensity = prefs.uiDensity
+  root.dataset.decorationIntensity = prefs.decorationIntensity
+  root.dataset.animationMode = prefs.animationMode
   const s = root.style
+  s.setProperty('--portolan-density-gap', prefs.uiDensity === 'compact' ? '6px' : prefs.uiDensity === 'spacious' ? '14px' : '10px')
+  s.setProperty('--portolan-density-pad', prefs.uiDensity === 'compact' ? '6px 10px' : prefs.uiDensity === 'spacious' ? '12px 18px' : '8px 14px')
   s.setProperty('--portolan-bg-main', tokens.bgMain)
   s.setProperty('--portolan-bg-surface', tokens.bgSurface)
   s.setProperty('--portolan-bg-elevated', tokens.bgElevated)
@@ -364,6 +392,22 @@ export function applyThemeCssVariables(
   s.setProperty('--portolan-font-sans', tokens.fontSans)
   s.setProperty('--portolan-font-scale', String(prefs.fontSizeScale))
   s.setProperty('--portolan-reading-lh', String(prefs.readingLineHeight))
+}
+
+export function switchThemeWithTransition(applyFn: () => void, reducedMotion = false): void {
+  if (
+    !reducedMotion &&
+    typeof document !== 'undefined' &&
+    typeof (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition === 'function'
+  ) {
+    try {
+      ;(document as Document & { startViewTransition: (cb: () => void) => unknown }).startViewTransition(applyFn)
+      return
+    } catch {
+      // Fall through to synchronous update
+    }
+  }
+  applyFn()
 }
 
 export const CODEX_LAYOUT = {

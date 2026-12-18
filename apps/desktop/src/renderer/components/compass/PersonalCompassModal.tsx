@@ -36,6 +36,8 @@ export interface PersonalCompassModalProps {
   readonly onToggleReducedMotion?: (next: boolean) => void
   readonly appearancePrefs?: AppearancePreferences
   readonly onUpdateAppearancePrefs?: (patch: Partial<AppearancePreferences>) => void
+  readonly onResetAppearanceDefaults?: () => void
+  readonly onResetWorkspaceLayouts?: () => void
   readonly onClose: () => void
   readonly onProfileSwitched?: () => void
 }
@@ -55,6 +57,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   onToggleReducedMotion,
   appearancePrefs = DEFAULT_APPEARANCE_PREFERENCES,
   onUpdateAppearancePrefs,
+  onResetAppearanceDefaults,
+  onResetWorkspaceLayouts,
   onClose,
   onProfileSwitched,
 }) => {
@@ -453,6 +457,63 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
                   onChange={(e) => onUpdateAppearancePrefs?.({ editorFontSize: Number(e.target.value) })}
                 />
               </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>UI Density</span>
+                <select
+                  aria-label="UI density"
+                  value={appearancePrefs.uiDensity}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ uiDensity: e.target.value as AppearancePreferences['uiDensity'] })}
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}
+                >
+                  <option value="compact">Compact</option>
+                  <option value="comfortable">Comfortable</option>
+                  <option value="spacious">Spacious</option>
+                </select>
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Decoration Intensity</span>
+                <select
+                  aria-label="Decoration intensity"
+                  value={appearancePrefs.decorationIntensity}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ decorationIntensity: e.target.value as AppearancePreferences['decorationIntensity'] })}
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}
+                >
+                  <option value="minimal">Minimal</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="rich">Rich</option>
+                </select>
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Animation Mode</span>
+                <select
+                  aria-label="Animation mode"
+                  value={appearancePrefs.animationMode}
+                  onChange={(e) => {
+                    const nextMode = e.target.value as AppearancePreferences['animationMode']
+                    const nextReduced = nextMode !== 'full'
+                    onToggleReducedMotion?.(nextReduced)
+                    onUpdateAppearancePrefs?.({ animationMode: nextMode, reducedMotion: nextReduced })
+                  }}
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}
+                >
+                  <option value="full">Full (Calibrated)</option>
+                  <option value="reduced">Reduced</option>
+                  <option value="disabled">Disabled</option>
+                </select>
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Meridian Companion Mode</span>
+                <select
+                  aria-label="Meridian mode"
+                  value={appearancePrefs.meridianMode}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ meridianMode: e.target.value as AppearancePreferences['meridianMode'] })}
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}
+                >
+                  <option value="animated">Animated (Contextual)</option>
+                  <option value="static">Static</option>
+                  <option value="hidden">Hidden / Quiet</option>
+                </select>
+              </label>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <PortolanCheckbox
@@ -461,9 +522,19 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
                 checked={reducedMotion}
                 onChange={(checked) => {
                   onToggleReducedMotion?.(checked)
-                  onUpdateAppearancePrefs?.({ reducedMotion: checked })
+                  onUpdateAppearancePrefs?.({
+                    reducedMotion: checked,
+                    animationMode: checked ? 'reduced' : 'full',
+                  })
                 }}
                 label={<span style={{ fontSize: '12.5px', color: tokens.textPrimary }}>Reduce animations &amp; character motion</span>}
+              />
+              <PortolanCheckbox
+                size="sm"
+                accent="brass"
+                checked={appearancePrefs.sidebarCollapsedDefault}
+                onChange={(checked) => onUpdateAppearancePrefs?.({ sidebarCollapsedDefault: checked })}
+                label={<span style={{ fontSize: '12.5px', color: tokens.textPrimary }}>Collapse navigation rail by default</span>}
               />
               <PortolanCheckbox
                 size="sm"
@@ -479,6 +550,57 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
                 onChange={(checked) => onUpdateAppearancePrefs?.({ lowMemoryMode: checked })}
                 label={<span style={{ fontSize: '12.5px', color: tokens.textPrimary }}>Low-memory mode (defer heavy background caches)</span>}
               />
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '8px', borderTop: `1px solid ${tokens.borderHairline}` }}>
+              <button
+                type="button"
+                onClick={() => {
+                  onResetWorkspaceLayouts?.()
+                  setStatusMessage('Workspace split layouts reset to defaults.')
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: 'transparent',
+                  color: tokens.textSecondary,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>Reset workspace layouts</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onResetAppearanceDefaults) {
+                    onResetAppearanceDefaults()
+                  } else {
+                    onUpdateAppearancePrefs?.({ ...DEFAULT_APPEARANCE_PREFERENCES })
+                  }
+                  onToggleReducedMotion?.(DEFAULT_APPEARANCE_PREFERENCES.reducedMotion)
+                  setStatusMessage('Appearance preferences restored to defaults.')
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: 'transparent',
+                  color: tokens.textSecondary,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                <RotateCcw size={13} />
+                <span>Restore appearance defaults</span>
+              </button>
             </div>
           </div>
         ) : (
