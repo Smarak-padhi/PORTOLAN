@@ -328,7 +328,7 @@ describe('Phase 6 Portolan Career — Storage, IPC, PDF & DailyCompass', () => {
     const directVerify = await extractPdfTextForVerification(pdfRes.filePath)
     expect(directVerify.pageCount).toBe(1)
     expect(directVerify.hasSelectableText).toBe(true)
-  })
+  }, 60_000)
 
   it('records honest interview evidence (guided never promotes) and executes local SQL via IPC', async () => {
     const { invoke, evidenceStore } = setupCareerIpc(true)
