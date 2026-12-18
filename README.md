@@ -26,4 +26,4 @@ npm run test:kernel
 ```
 
 ## GitHub Workflow
-Portolan uses a single canonical **`main`** branch with preserved commit history and annotated milestone tags (`phase-0` through `phase-10`). See [docs/GITHUB_WORKFLOW_POLICY.md](docs/GITHUB_WORKFLOW_POLICY.md).
+Portolan uses a single canonical **`main`** branch with preserved commit history and annotated milestone tags (`phase-0` through `phase-11`). See [docs/GITHUB_WORKFLOW_POLICY.md](docs/GITHUB_WORKFLOW_POLICY.md).

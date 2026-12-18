@@ -981,9 +981,8 @@ export const App: React.FC = () => {
         }}
       >
         {/* ── GLOBAL UTILITY & RESUME HEADER BAR ── */}
-        {resumeContext && !isResumeBannerDismissed && (
-          <div
-            id="portolan-resume-learning-banner"
+        <div
+          id="portolan-resume-learning-banner"
             style={{
               padding: '8px 20px',
               backgroundColor: currentTokens.bgSurface,
@@ -1140,7 +1139,6 @@ export const App: React.FC = () => {
               )}
             </div>
           </div>
-        )}
 
             {activeSurface === 'COMPASS' && (
               <DailyCompassView
