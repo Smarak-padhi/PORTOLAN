@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import type {
   AssistanceLevel,
   DsaAttemptRecord,
@@ -12,6 +12,8 @@ import type {
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { AlgorithmVisualizer, pickVisualizerForTopic } from './AlgorithmVisualizer.js'
 import { PrimmParsonsPanel } from './PrimmParsonsPanel.js'
+
+const DsaCodeEditor = lazy(() => import('./DsaCodeEditor.js'))
 
 interface DsaWorkspaceProps {
   tokens: FolioThemeTokens
@@ -54,6 +56,8 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
   const [selectedProblemId, setSelectedProblemId] = useState<string>('')
 
   const [code, setCode] = useState<string>('')
+  const [editorTheme, setEditorTheme] = useState<'match' | 'dark' | 'light'>('match')
+  const [editorFontSize, setEditorFontSize] = useState<number>(13.5)
   const [revealedHints, setRevealedHints] = useState<number>(0)
   const [showReference, setShowReference] = useState<boolean>(false)
   const [assistanceLevel, setAssistanceLevel] = useState<AssistanceLevel>(0)
@@ -570,6 +574,27 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                   >
                     {running ? 'Running...' : 'Run Tests'}
                   </button>
+                  <select
+                    aria-label="Editor theme"
+                    value={editorTheme}
+                    onChange={(e) => setEditorTheme(e.target.value as 'match' | 'dark' | 'light')}
+                    style={{ ...btnStyle, padding: '3px 6px' }}
+                  >
+                    <option value="match">Theme: Match App</option>
+                    <option value="dark">Theme: Dark</option>
+                    <option value="light">Theme: Light</option>
+                  </select>
+                  <select
+                    aria-label="Editor font size"
+                    value={editorFontSize}
+                    onChange={(e) => setEditorFontSize(Number(e.target.value))}
+                    style={{ ...btnStyle, padding: '3px 6px' }}
+                  >
+                    <option value={12}>12px</option>
+                    <option value={13.5}>13.5px</option>
+                    <option value={15}>15px</option>
+                    <option value={17}>17px</option>
+                  </select>
                   <button
                     type="button"
                     disabled={running}
@@ -581,42 +606,33 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                 </div>
               </div>
 
-              <textarea
-                aria-label="Python solution editor"
-                value={code}
-                onChange={(e) => void handleSaveDraft(e.target.value)}
+              <div
                 onKeyDown={(e) => {
                   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                     e.preventDefault()
                     void handleRun()
                   }
-                  if (e.key === 'Tab') {
-                    e.preventDefault()
-                    const el = e.currentTarget
-                    const start = el.selectionStart
-                    const end = el.selectionEnd
-                    const next = code.slice(0, start) + '    ' + code.slice(end)
-                    void handleSaveDraft(next)
-                    requestAnimationFrame(() => {
-                      el.selectionStart = el.selectionEnd = start + 4
-                    })
+                }}
+                style={{ width: '100%', height: '280px' }}
+              >
+                <Suspense
+                  fallback={
+                    <div style={{ padding: '16px', fontFamily: tokens.fontMono, fontSize: '12px', color: tokens.textMuted }}>
+                      Loading code editor...
+                    </div>
                   }
-                }}
-                spellCheck={false}
-                style={{
-                  width: '100%',
-                  minHeight: '220px',
-                  borderRadius: '6px',
-                  border: `1px solid ${tokens.borderHairline}`,
-                  padding: '10px 12px',
-                  fontFamily: 'monospace',
-                  fontSize: '12px',
-                  lineHeight: 1.5,
-                  resize: 'vertical',
-                  backgroundColor: 'rgba(15, 23, 42, 0.45)',
-                  color: tokens.textPrimary,
-                }}
-              />
+                >
+                  <DsaCodeEditor
+                    value={code}
+                    onChange={(next) => void handleSaveDraft(next)}
+                    language="python"
+                    tokens={tokens}
+                    editorTheme={editorTheme}
+                    fontSize={editorFontSize}
+                    ariaLabel="Python solution editor"
+                  />
+                </Suspense>
+              </div>
 
               {lastSubmitInfo && (
                 <div style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #22c55e', color: '#4ade80', fontSize: '11px' }}>

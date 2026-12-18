@@ -14,9 +14,12 @@ import {
 } from './events/agentEventBus.js'
 import { InstrumentSpine, SurfaceMode } from './components/studio/InstrumentSpine.js'
 import {
+  applyThemeCssVariables,
   FolioTheme,
-  SLATE_TOKENS,
-  VELLUM_TOKENS,
+  normalizeThemeId,
+  PORTOLAN_THEMES,
+  resolveThemeTokens,
+  type PortolanThemeId,
 } from './components/studio/telemetryCodexTokens.js'
 import { AdaStudyFolio } from './components/studio/AdaStudyFolio.js'
 import { CompanionDialogueFlap } from './components/studio/CompanionDialogueFlap.js'
@@ -82,10 +85,17 @@ export const App: React.FC = () => {
   const [activeAgent, setActiveAgent] = useState<MascotId | null>(null)
   const [activeSpecialist, setActiveSpecialist] = useState<MascotId>('grav')
 
-  // Telemetry Codex Surface & Theme State — Defaults to COURSES (G3-REBASE-IMPLEMENTATION-004: DEF-001)
-  const [activeSurface, setActiveSurface] = useState<SurfaceMode>('COURSES')
+  // Telemetry Codex Surface & Theme State — Defaults to COMPASS (Daily Compass first-run home)
+  const [activeSurface, setActiveSurface] = useState<SurfaceMode>('COMPASS')
   const [focusedMapPlaceId, setFocusedMapPlaceId] = useState<string | undefined>(undefined)
-  const [folioTheme, setFolioTheme] = useState<FolioTheme>('slate')
+  const [folioTheme, setFolioTheme] = useState<FolioTheme>(() => {
+    try {
+      const saved = localStorage.getItem('portolan_theme_id') as FolioTheme | null
+      return saved ?? 'celestial-astrolabe'
+    } catch {
+      return 'celestial-astrolabe'
+    }
+  })
   const [isDialogueFlapOpen, setIsDialogueFlapOpen] = useState<boolean>(false)
   const [activeFolioNoteId, setActiveFolioNoteId] = useState<string | undefined>('note_algorithms_core')
   const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<WorkspaceContextInfo | null>(null)
@@ -111,7 +121,20 @@ export const App: React.FC = () => {
       return false
     }
   })
-  const currentTokens = folioTheme === 'slate' ? SLATE_TOKENS : VELLUM_TOKENS
+  const currentTokens = resolveThemeTokens(folioTheme)
+  const themeOrder = Object.keys(PORTOLAN_THEMES) as PortolanThemeId[]
+  const cycleTheme = () => {
+    const cur = normalizeThemeId(folioTheme)
+    const next = themeOrder[(themeOrder.indexOf(cur) + 1) % themeOrder.length]
+    setFolioTheme(next)
+  }
+
+  useEffect(() => {
+    applyThemeCssVariables(currentTokens)
+    try {
+      localStorage.setItem('portolan_theme_id', currentTokens.themeId)
+    } catch {}
+  }, [currentTokens])
 
   // Mascot states and activity bubbles
   const [agentStates, setAgentStates] = useState<Record<MascotId, MascotState>>({
@@ -952,19 +975,22 @@ export const App: React.FC = () => {
         fontFamily: currentTokens.fontSans,
       }}
     >
-      {/* ── 44PX INSTRUMENT SPINE & TELEMETRY BEZEL ── */}
+      {/* ── PRIMARY NAVIGATION SIDEBAR ── */}
       <InstrumentSpine
         activeSurface={activeSurface}
         folioTheme={folioTheme}
+        tokens={currentTokens}
         isDialogueFlapOpen={isDialogueFlapOpen}
         isWalActive={isWalActive}
         isIpcConnected={isIpcConnected}
+        reducedMotion={isReducedMotion}
         onSelectSurface={(surface) => {
           setPdfOverlayTarget(null)
           setActiveSurface(surface)
         }}
-        onToggleFolioTheme={() => setFolioTheme((t) => (t === 'slate' ? 'vellum' : 'slate'))}
+        onToggleFolioTheme={cycleTheme}
         onToggleDialogueFlap={() => setIsDialogueFlapOpen((open) => !open)}
+        onOpenSettings={() => setIsCompassModalOpen(true)}
       />
 
       {/* ── MAIN WORKSPACE SURFACE (FLEX 1) ── */}
@@ -1089,6 +1115,24 @@ export const App: React.FC = () => {
                 Discovery Inbox
               </button>
               <button
+                type="button"
+                onClick={() => setIsOnboardingOpen(true)}
+                title="Replay Onboarding & Tour"
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  backgroundColor: currentTokens.bgElevated,
+                  color: currentTokens.textSecondary,
+                  border: `1px solid ${currentTokens.borderMuted}`,
+                  fontSize: '11.5px',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}
+              >
+                Tour
+              </button>
+              <button
+                type="button"
                 onClick={() => setIsSearchModalOpen(true)}
                 style={{
                   padding: '4px 10px',
@@ -1139,6 +1183,132 @@ export const App: React.FC = () => {
               )}
             </div>
           </div>
+
+        {/* ── CONTEXTUAL SUB-WORKSPACE BAR FOR CONSOLIDATED 6-WORKSPACE IA ── */}
+        {(['COURSES', 'ADA_FOLIO', 'LIBRARY', 'DISCOVERY', 'SESSIONS'] as SurfaceMode[]).includes(activeSurface) && (
+          <div
+            style={{
+              padding: '6px 20px',
+              backgroundColor: currentTokens.bgMain,
+              borderBottom: `1px solid ${currentTokens.borderHairline}`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              flexShrink: 0,
+              flexWrap: 'wrap',
+            }}
+          >
+            {[
+              { id: 'COURSES' as SurfaceMode, label: 'Courses & Syllabus' },
+              { id: 'ADA_FOLIO' as SurfaceMode, label: 'Study Folio & Flashcards' },
+              { id: 'LIBRARY' as SurfaceMode, label: 'Personal Library' },
+              { id: 'DISCOVERY' as SurfaceMode, label: 'Discovery Inbox' },
+              { id: 'SESSIONS' as SurfaceMode, label: 'Learning Sessions' },
+            ].map((tab) => {
+              const active = activeSurface === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveSurface(tab.id)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${active ? currentTokens.accentBrass : 'transparent'}`,
+                    backgroundColor: active ? currentTokens.accentBrassLight : 'transparent',
+                    color: active ? currentTokens.accentBrass : currentTokens.textSecondary,
+                    fontSize: '12px',
+                    fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {(['CAREER', 'RADAR'] as SurfaceMode[]).includes(activeSurface) && (
+          <div
+            style={{
+              padding: '6px 20px',
+              backgroundColor: currentTokens.bgMain,
+              borderBottom: `1px solid ${currentTokens.borderHairline}`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              flexShrink: 0,
+            }}
+          >
+            {[
+              { id: 'CAREER' as SurfaceMode, label: 'Career OS, Resume & Interviews' },
+              { id: 'RADAR' as SurfaceMode, label: 'Opportunity & Hackathon Radar' },
+            ].map((tab) => {
+              const active = activeSurface === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  id={tab.id === 'RADAR' ? 'spine-nav-radar' : undefined}
+                  type="button"
+                  onClick={() => setActiveSurface(tab.id)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${active ? currentTokens.accentBrass : 'transparent'}`,
+                    backgroundColor: active ? currentTokens.accentBrassLight : 'transparent',
+                    color: active ? currentTokens.accentBrass : currentTokens.textSecondary,
+                    fontSize: '12px',
+                    fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {(['COMPANION', 'MAP'] as SurfaceMode[]).includes(activeSurface) && (
+          <div
+            style={{
+              padding: '6px 20px',
+              backgroundColor: currentTokens.bgMain,
+              borderBottom: `1px solid ${currentTokens.borderHairline}`,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              flexShrink: 0,
+            }}
+          >
+            {[
+              { id: 'COMPANION' as SurfaceMode, label: 'Meridian & Memory' },
+              { id: 'MAP' as SurfaceMode, label: 'Knowledge Map' },
+            ].map((tab) => {
+              const active = activeSurface === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveSurface(tab.id)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${active ? currentTokens.accentBrass : 'transparent'}`,
+                    backgroundColor: active ? currentTokens.accentBrassLight : 'transparent',
+                    color: active ? currentTokens.accentBrass : currentTokens.textSecondary,
+                    fontSize: '12px',
+                    fontWeight: active ? 600 : 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
             {activeSurface === 'COMPASS' && (
               <DailyCompassView
@@ -1404,6 +1574,9 @@ export const App: React.FC = () => {
         <PersonalCompassModal
           isOpen={isCompassModalOpen}
           tokens={currentTokens}
+          onSelectTheme={(id) => setFolioTheme(id)}
+          reducedMotion={isReducedMotion}
+          onToggleReducedMotion={(next) => setIsReducedMotion(next)}
           onClose={() => setIsCompassModalOpen(false)}
           onProfileSwitched={() => {
             window.location.reload()
@@ -1413,10 +1586,12 @@ export const App: React.FC = () => {
         <PortolanOnboardingModal
           isOpen={isOnboardingOpen}
           tokens={currentTokens}
+          currentThemeId={normalizeThemeId(folioTheme)}
+          onSelectTheme={(id) => setFolioTheme(id)}
           onClose={() => setIsOnboardingOpen(false)}
           onOpenCourses={() => setActiveSurface('COURSES')}
           onOpenLibrary={() => setActiveSurface('LIBRARY')}
-          onOpenCompass={() => setIsCompassModalOpen(true)}
+          onOpenCompass={() => setActiveSurface('COMPASS')}
         />
       </div>
 

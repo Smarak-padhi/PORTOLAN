@@ -1,30 +1,63 @@
 import React, { useEffect, useState } from 'react'
-import { Compass, FolderOpen, Cpu, CheckCircle2, X } from 'lucide-react'
-import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
+import { Compass, Cpu, CheckCircle2, X, Palette, Sparkles } from 'lucide-react'
+import {
+  PORTOLAN_THEMES,
+  type FolioThemeTokens,
+  type PortolanThemeId,
+} from '../studio/telemetryCodexTokens.js'
+import { PortolanLogo } from '../brand/PortolanLogo.js'
+import { MeridianAvatar } from '../brand/MeridianAvatar.js'
 import { getDesktopBridge } from '../../bridge.js'
 
 export interface PortolanOnboardingModalProps {
   readonly tokens: FolioThemeTokens
   readonly isOpen: boolean
+  readonly currentThemeId?: PortolanThemeId
+  readonly onSelectTheme?: (themeId: PortolanThemeId) => void
   readonly onClose: () => void
   readonly onOpenCourses: () => void
   readonly onOpenLibrary: () => void
   readonly onOpenCompass: () => void
 }
 
+const THEME_LABELS: Record<PortolanThemeId, { name: string; subtitle: string }> = {
+  'celestial-astrolabe': { name: 'Celestial Astrolabe', subtitle: 'Signature Dark' },
+  'archival-portolan': { name: 'Archival Portolan', subtitle: 'Signature Light' },
+  'obsidian-black': { name: 'Obsidian Black', subtitle: 'Professional Dark' },
+  'paper-white': { name: 'Paper White', subtitle: 'Professional Light' },
+}
+
 export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = ({
   tokens,
   isOpen,
+  currentThemeId,
+  onSelectTheme,
   onClose,
   onOpenCourses,
-  onOpenLibrary,
   onOpenCompass,
 }) => {
-  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
+  const [preferredName, setPreferredName] = useState('')
+  const [domain, setDomain] = useState('')
+  const [university, setUniversity] = useState('')
+  const [semester, setSemester] = useState('')
+  const [selectedGoals, setSelectedGoals] = useState<string[]>(['Study', 'DSA'])
   const [aiStatus, setAiStatus] = useState<{ daemonAvailable: boolean; models: readonly string[] } | null>(null)
+  const [showSpotlightTour, setShowSpotlightTour] = useState(false)
 
   useEffect(() => {
-    if (!isOpen || step !== 2) return
+    if (!isOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        finish()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen || step !== 4) return
     const bridge = getDesktopBridge()
     if (bridge?.getLocalAiStatus) {
       bridge
@@ -36,13 +69,29 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
 
   if (!isOpen) return null
 
-  const finish = () => {
+  const finish = async (saveProfile = false) => {
+    if (saveProfile && (preferredName.trim() || domain.trim() || university.trim() || semester.trim())) {
+      try {
+        const bridge = getDesktopBridge()
+        if (bridge?.savePersonalCompass) {
+          await bridge.savePersonalCompass({
+            preferredName: preferredName.trim() || null,
+            engineeringDomain: domain.trim() || null,
+            university: university.trim() || null,
+            semester: semester.trim() || null,
+            learningInterests: selectedGoals,
+          })
+        }
+      } catch {}
+    }
     try {
       localStorage.setItem('portolan_onboarding_done', '1')
-    } catch {
-      // Ignore storage errors
-    }
+    } catch {}
     onClose()
+  }
+
+  const toggleGoal = (goal: string) => {
+    setSelectedGoals((prev) => (prev.includes(goal) ? prev.filter((g) => g !== goal) : [...prev, goal]))
   }
 
   return (
@@ -54,7 +103,7 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
         position: 'fixed',
         inset: 0,
         zIndex: 90,
-        backgroundColor: 'rgba(10, 12, 16, 0.72)',
+        backgroundColor: 'rgba(8, 12, 21, 0.78)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -64,22 +113,23 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
       <div
         style={{
           width: '100%',
-          maxWidth: '520px',
+          maxWidth: '580px',
           backgroundColor: tokens.bgSurface,
           border: `1px solid ${tokens.borderMuted}`,
-          borderRadius: '10px',
-          padding: '24px',
+          borderRadius: '12px',
+          padding: '26px',
           color: tokens.textPrimary,
           fontFamily: tokens.fontSans,
+          boxShadow: tokens.shadowFlap,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
-            WELCOME TO PORTOLAN · STEP {step} OF 3
+            CHART YOUR OWN COURSE · STEP {step} OF 5
           </span>
           <button
             type="button"
-            onClick={finish}
+            onClick={() => void finish(false)}
             aria-label="Skip onboarding"
             style={{
               background: 'transparent',
@@ -92,186 +142,239 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
               fontSize: '12px',
             }}
           >
-            <span>Skip</span>
-            <X size={14} />
+            Skip <X size={14} />
           </button>
         </div>
 
         {step === 1 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-              <FolderOpen size={20} color={tokens.accentBrass} />
-              <h2 style={{ margin: 0, fontSize: '18px', fontFamily: tokens.fontFolio }}>
-                Index Your Coursework In-Place
-              </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+              <PortolanLogo tokens={tokens} size={42} showWordmark showTagline />
+              <MeridianAvatar state="GUIDING" variant="avatar" size={64} tokens={tokens} />
             </div>
-            <p style={{ fontSize: '13px', color: tokens.textSecondary, lineHeight: 1.55, marginBottom: '18px' }}>
-              Portolan keeps your PDFs, lecture notes, and code in your own local folders. Nothing is uploaded to the
-              cloud. Start by adding a course PDF or scanning a study folder.
+            <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '22px', fontWeight: 600 }}>
+              Your engineering journey, guided by Meridian.
+            </h2>
+            <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.65, color: tokens.textSecondary }}>
+              Portolan brings your academic courses, coding practice, engineering projects, opportunities, and placement prep into one local-first workspace. Everything stays on your device unless you opt in.
             </p>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
               <button
                 type="button"
-                onClick={() => {
-                  finish()
-                  onOpenCourses()
-                }}
+                onClick={() => void finish(false)}
                 style={{
                   padding: '8px 14px',
-                  borderRadius: '6px',
-                  border: `1px solid ${tokens.accentBrass}`,
+                  borderRadius: '7px',
+                  border: `1px solid ${tokens.borderMuted}`,
                   backgroundColor: 'transparent',
-                  color: tokens.accentBrass,
-                  fontSize: '12px',
-                  fontWeight: 600,
+                  color: tokens.textSecondary,
                   cursor: 'pointer',
+                  fontSize: '12.5px',
                 }}
               >
-                Open Courses
+                Skip setup
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  finish()
-                  onOpenLibrary()
-                }}
+                onClick={() => setStep(2)}
                 style={{
-                  padding: '8px 14px',
-                  borderRadius: '6px',
-                  border: `1px solid ${tokens.borderMuted}`,
-                  backgroundColor: 'transparent',
-                  color: tokens.textPrimary,
-                  fontSize: '12px',
+                  padding: '8px 18px',
+                  borderRadius: '7px',
+                  border: 'none',
+                  backgroundColor: tokens.accentBrass,
+                  color: tokens.textOnAccent,
+                  fontWeight: 600,
                   cursor: 'pointer',
+                  fontSize: '12.5px',
                 }}
               >
-                Open Personal Library
+                Continue
               </button>
             </div>
           </div>
         )}
 
         {step === 2 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-              <Cpu size={20} color={tokens.accentBrass} />
-              <h2 style={{ margin: 0, fontSize: '18px', fontFamily: tokens.fontFolio }}>
-                Local AI Socratic Tutor (Ollama)
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Compass size={18} style={{ color: tokens.accentBrass }} />
+              <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '19px' }}>
+                Academic Passport (Optional)
               </h2>
             </div>
-            <p style={{ fontSize: '13px', color: tokens.textSecondary, lineHeight: 1.55, marginBottom: '14px' }}>
-              Portolan connects exclusively to loopback Ollama (<code>127.0.0.1:11434</code>). If Ollama is offline,
-              PDF reading, FTS5 search, Knowledge Map, and FSRS flashcards remain 100% usable.
+            <p style={{ margin: 0, fontSize: '12.5px', color: tokens.textSecondary }}>
+              All fields are optional and editable later from your profile badge.
             </p>
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '6px',
-                backgroundColor: tokens.bgMain,
-                border: `1px solid ${tokens.borderHairline}`,
-                fontSize: '12px',
-                marginBottom: '16px',
-              }}
-            >
-              {aiStatus === null
-                ? 'Checking local Ollama status…'
-                : aiStatus.daemonAvailable
-                ? `Ollama Ready (${aiStatus.models.length} model(s) installed)`
-                : 'Ollama Offline — start Ollama anytime to enable local Socratic tutoring.'}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <input
+                value={preferredName}
+                onChange={(e) => setPreferredName(e.target.value)}
+                placeholder="Preferred name (optional)"
+                aria-label="Preferred name"
+                style={{ padding: '8px 10px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12.5px' }}
+              />
+              <input
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+                placeholder="Engineering discipline (e.g. CSE, ECE)"
+                aria-label="Engineering discipline"
+                style={{ padding: '8px 10px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12.5px' }}
+              />
+              <input
+                value={university}
+                onChange={(e) => setUniversity(e.target.value)}
+                placeholder="University / College (optional)"
+                aria-label="University"
+                style={{ padding: '8px 10px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12.5px' }}
+              />
+              <input
+                value={semester}
+                onChange={(e) => setSemester(e.target.value)}
+                placeholder="Year / Semester (e.g. Sem 4)"
+                aria-label="Semester"
+                style={{ padding: '8px 10px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12.5px' }}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+              {['Study', 'DSA', 'Projects', 'Career & Placements', 'Exploration'].map((goal) => {
+                const active = selectedGoals.includes(goal)
+                return (
+                  <button
+                    key={goal}
+                    type="button"
+                    onClick={() => toggleGoal(goal)}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: '999px',
+                      border: `1px solid ${active ? tokens.accentBrass : tokens.borderMuted}`,
+                      backgroundColor: active ? tokens.accentBrassLight : 'transparent',
+                      color: active ? tokens.accentBrass : tokens.textSecondary,
+                      fontSize: '11.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {goal}
+                  </button>
+                )
+              })}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+              <button type="button" onClick={() => setStep(1)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textSecondary, cursor: 'pointer' }}>Back</button>
+              <button type="button" onClick={() => setStep(3)} style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, cursor: 'pointer' }}>Next</button>
             </div>
           </div>
         )}
 
         {step === 3 && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-              <Compass size={20} color={tokens.accentBrass} />
-              <h2 style={{ margin: 0, fontSize: '18px', fontFamily: tokens.fontFolio }}>
-                Optional Personal Compass
-              </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Palette size={18} style={{ color: tokens.accentBrass }} />
+              <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '19px' }}>Choose your reading theme</h2>
             </div>
-            <p style={{ fontSize: '13px', color: tokens.textSecondary, lineHeight: 1.55, marginBottom: '18px' }}>
-              Personalization is opt-in and stored locally in SQLite. You can configure your degree, goals, and
-              learning style anytime from the top header.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                finish()
-                onOpenCompass()
-              }}
-              style={{
-                padding: '8px 14px',
-                borderRadius: '6px',
-                border: `1px solid ${tokens.borderMuted}`,
-                backgroundColor: 'transparent',
-                color: tokens.textPrimary,
-                fontSize: '12px',
-                cursor: 'pointer',
-              }}
-            >
-              Open Personal Compass
-            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              {(Object.keys(PORTOLAN_THEMES) as PortolanThemeId[]).map((id) => {
+                const t = PORTOLAN_THEMES[id]
+                const selected = (currentThemeId ?? tokens.themeId) === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onSelectTheme?.(id)}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '8px',
+                      border: `2px solid ${selected ? t.accentBrass : t.borderMuted}`,
+                      backgroundColor: t.bgMain,
+                      color: t.textPrimary,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                    }}
+                  >
+                    <span style={{ fontWeight: 700, fontSize: '13px' }}>{THEME_LABELS[id].name}</span>
+                    <span style={{ fontSize: '11px', color: t.textSecondary }}>{THEME_LABELS[id].subtitle}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+              <button type="button" onClick={() => setStep(2)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textSecondary, cursor: 'pointer' }}>Back</button>
+              <button type="button" onClick={() => setStep(4)} style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, cursor: 'pointer' }}>Next</button>
+            </div>
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '22px' }}>
-          <button
-            type="button"
-            disabled={step === 1}
-            onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s))}
-            style={{
-              padding: '7px 12px',
-              borderRadius: '6px',
-              border: `1px solid ${tokens.borderHairline}`,
-              backgroundColor: 'transparent',
-              color: step === 1 ? tokens.textMuted : tokens.textPrimary,
-              fontSize: '12px',
-              cursor: step === 1 ? 'default' : 'pointer',
-            }}
-          >
-            Back
-          </button>
-          {step < 3 ? (
-            <button
-              type="button"
-              onClick={() => setStep((s) => ((s + 1) as 1 | 2 | 3))}
-              style={{
-                padding: '7px 16px',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: tokens.accentBrass,
-                color: '#0D0F11',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Next
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={finish}
-              style={{
-                padding: '7px 16px',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: tokens.accentBrass,
-                color: '#0D0F11',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}
-            >
-              <CheckCircle2 size={14} />
-              <span>Start Studying</span>
-            </button>
-          )}
-        </div>
+        {step === 4 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Cpu size={18} style={{ color: tokens.accentTelemetry }} />
+              <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '19px' }}>Offline & AI Mode</h2>
+            </div>
+            <p style={{ margin: 0, fontSize: '12.5px', color: tokens.textSecondary, lineHeight: 1.6 }}>
+              Portolan works 100% offline in Deterministic Mode 0 by default. You can optionally enable Local Ollama, Sign in with ChatGPT, or your own API keys anytime in Settings.
+            </p>
+            <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, fontSize: '12.5px' }}>
+              <strong>Local Ollama:</strong>{' '}
+              {aiStatus?.daemonAvailable
+                ? `Detected (${aiStatus.models.length} model(s))`
+                : 'Not running (Mode 0 offline active)'}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+              <button type="button" onClick={() => setStep(3)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textSecondary, cursor: 'pointer' }}>Back</button>
+              <button type="button" onClick={() => setStep(5)} style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, cursor: 'pointer' }}>Next</button>
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <CheckCircle2 size={18} style={{ color: tokens.accentSuccess }} />
+              <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '19px' }}>Ready to chart your course</h2>
+            </div>
+            <p style={{ margin: 0, fontSize: '12.5px', color: tokens.textSecondary, lineHeight: 1.6 }}>
+              Start in <strong>Daily Compass</strong> to see today&apos;s focused plan, or jump straight into importing a course syllabus.
+            </p>
+            {showSpotlightTour && (
+              <div style={{ padding: '10px 12px', borderRadius: '8px', border: `1px solid ${tokens.accentTelemetry}`, backgroundColor: tokens.accentTelemetryBg, fontSize: '12px', lineHeight: 1.55 }}>
+                <strong>Quick Tour:</strong> Left rail switches your 6 workspaces (Compass, Courses, Practice, Projects, Career &amp; Radar, Companion). Press <code>Ctrl+K</code> anytime to search everything offline.
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setShowSpotlightTour((v) => !v)}
+                style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.accentTelemetry, cursor: 'pointer', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              >
+                <Sparkles size={13} /> {showSpotlightTour ? 'Hide Tour' : 'Preview Tour'}
+              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void finish(true)
+                    onOpenCourses()
+                  }}
+                  style={{ padding: '8px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textPrimary, cursor: 'pointer', fontSize: '12.5px' }}
+                >
+                  Open Courses
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void finish(true)
+                    onOpenCompass()
+                  }}
+                  style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, cursor: 'pointer', fontSize: '12.5px' }}
+                >
+                  Go to Daily Compass
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

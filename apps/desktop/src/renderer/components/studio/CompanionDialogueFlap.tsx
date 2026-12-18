@@ -3,6 +3,7 @@ import { FolioThemeTokens, CODEX_LAYOUT } from './telemetryCodexTokens.js'
 import { renderMarkdownWithMath } from '../../utils/markdown.js'
 import type { ChatMessage } from './panelTypes.js'
 import { MascotId, CompanionEmblem } from './MascotFamily.js'
+import { MeridianAvatar, type MeridianState } from '../brand/MeridianAvatar.js'
 import { SPECIALIST_CONFIGS, RichContentPayload } from './SpecialistEngine.js'
 
 export interface WorkspaceContextInfo {
@@ -91,6 +92,8 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
   activeWorkspaceContext,
 }) => {
   const [inputText, setInputText] = useState('')
+  const [meridianQuiet, setMeridianQuiet] = useState(false)
+  const [isAiConnected, setIsAiConnected] = useState(false)
   const [windowWidth, setWindowWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1280
   )
@@ -383,10 +386,10 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
         </button>
       </nav>
 
-      {/* ── 2. ACTIVE COMPANION IDENTITY & HONEST MODEL STATUS ── */}
+      {/* ── 2. MERIDIAN IDENTITY & HONEST CONNECTION STATUS ── */}
       <header
         style={{
-          padding: isCompact ? '8px 12px' : '10px 14px',
+          padding: isCompact ? '8px 12px' : '12px 14px',
           borderBottom: `1px solid ${tokens.borderHairline}`,
           display: 'flex',
           alignItems: 'center',
@@ -396,95 +399,86 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <div
-            style={{
-              width: isCompact ? '28px' : '32px',
-              height: isCompact ? '28px' : '32px',
-              borderRadius: '6px',
-              border: `1px solid ${currentMeta.accentColor}55`,
-              backgroundColor: tokens.name === 'slate' ? '#12161A' : '#EFE9DC',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <CompanionEmblem
-              id={currentMeta.id}
-              size={isCompact ? 22 : 24}
-              color={currentMeta.accentColor}
-              isSelected
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          {!meridianQuiet && (
+            <MeridianAvatar
+              state={isAiConnected ? 'IDLE' : 'OFFLINE'}
+              tokens={tokens}
+              variant="avatar"
+              size={isCompact ? 34 : 44}
             />
-          </div>
+          )}
           <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
             <div
               style={{
-                fontSize: isCompact ? '12px' : '13px',
+                fontSize: isCompact ? '13px' : '14px',
                 fontWeight: 700,
                 color: tokens.textPrimary,
-                fontFamily: tokens.fontSans,
+                fontFamily: tokens.fontFolio,
                 lineHeight: 1.2,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
               }}
             >
-              {currentMeta.name}{' '}
-              <span
-                style={{
-                  fontSize: '10px',
-                  fontWeight: 500,
-                  color: tokens.textMuted,
-                  fontFamily: tokens.fontMono,
-                }}
-              >
-                ({currentMeta.title})
-              </span>
+              Meridian
             </div>
             <div
               style={{
-                fontSize: isCompact ? '9px' : '10px',
+                fontSize: '11px',
                 color: tokens.textSecondary,
-                fontFamily: tokens.fontMono,
+                fontFamily: tokens.fontSans,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               }}
             >
-              {currentMeta.roleTagline}
+              Your learning and career companion
             </div>
           </div>
         </div>
 
-        {/* Honest Model Inference Status (Never fabricate live inference) */}
-        <div
-          id="flap-model-status-pill"
-          title="Inference Engine: Deterministic Local Assistant (Offline)"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '2px 6px',
-            borderRadius: '10px',
-            backgroundColor: tokens.name === 'slate' ? '#101418' : '#E4DDD0',
-            border: `1px solid ${tokens.borderHairline}`,
-            fontSize: '9px',
-            fontFamily: tokens.fontMono,
-            color: tokens.textMuted,
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-          }}
-        >
-          <span
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={() => setMeridianQuiet((q) => !q)}
+            title={meridianQuiet ? 'Show Meridian' : 'Quiet Mode (Hide Meridian)'}
             style={{
-              width: '5px',
-              height: '5px',
-              borderRadius: '50%',
-              backgroundColor: '#81B29A',
+              background: 'none',
+              border: `1px solid ${tokens.borderHairline}`,
+              borderRadius: '6px',
+              padding: '2px 6px',
+              fontSize: '10px',
+              color: tokens.textMuted,
+              cursor: 'pointer',
             }}
-          />
-          <span>Offline • Local</span>
+          >
+            {meridianQuiet ? 'Show' : 'Quiet'}
+          </button>
+          <div
+            id="flap-model-status-pill"
+            title={isAiConnected ? 'AI Provider Connected' : 'Offline Mode 0 (Deterministic Local)'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '3px 8px',
+              borderRadius: '999px',
+              backgroundColor: tokens.bgMain,
+              border: `1px solid ${tokens.borderHairline}`,
+              fontSize: '10px',
+              fontFamily: tokens.fontSans,
+              color: tokens.textSecondary,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span
+              style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '50%',
+                backgroundColor: isAiConnected ? tokens.accentSuccess : tokens.accentDanger,
+              }}
+            />
+            <span>{isAiConnected ? 'Connected' : 'Offline'}</span>
+          </div>
         </div>
       </header>
 

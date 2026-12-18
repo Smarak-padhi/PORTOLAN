@@ -3,7 +3,8 @@ import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { SurfaceMode } from '../studio/InstrumentSpine.js'
 import { getDesktopBridge } from '../../bridge.js'
 import type { CompassDisposition, DailyCompassSummary } from '@portolan/domain'
-import { Compass, ArrowRight, Clock, X, ArrowUp, CheckCircle2, User, AlertTriangle, Check, RotateCcw } from 'lucide-react'
+import { Compass, ArrowRight, Clock, X, ArrowUp, CheckCircle2, User, AlertTriangle, Check, RotateCcw, BookOpen } from 'lucide-react'
+import { MeridianAvatar } from '../brand/MeridianAvatar.js'
 
 export interface DailyCompassViewProps {
   readonly tokens: FolioThemeTokens
@@ -86,19 +87,35 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
         boxSizing: 'border-box',
       }}
     >
-      <div style={{ maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <Compass size={20} color="#D4A373" />
-              <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>Daily Compass</h1>
+      <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        {/* Approved Hero Banner ("Your course today") */}
+        <div
+          style={{
+            padding: '22px 24px',
+            borderRadius: '12px',
+            border: `1px solid ${tokens.borderMuted}`,
+            backgroundColor: tokens.bgSurface,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '18px',
+            flexWrap: 'wrap',
+            position: 'relative',
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '260px', flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: tokens.accentBrass, letterSpacing: '0.02em' }}>
+                Daily Compass
+              </span>
               {domainLabel && (
                 <span
                   style={{
                     fontSize: '11px',
                     fontFamily: tokens.fontMono,
                     padding: '2px 8px',
-                    borderRadius: '4px',
+                    borderRadius: '999px',
                     border: `1px solid ${tokens.borderMuted}`,
                     color: tokens.textSecondary,
                   }}
@@ -107,29 +124,63 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
                 </span>
               )}
             </div>
-            <p style={{ margin: 0, fontSize: '13px', color: tokens.textMuted }}>
-              Deterministic offline briefing from your flashcards, courses, sessions, and verified evidence.
+            <h1 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '28px', fontWeight: 600, lineHeight: 1.15 }}>
+              Your course today
+            </h1>
+            <p style={{ margin: 0, fontSize: '13px', color: tokens.textSecondary }}>
+              A focused plan for steady progress, from study to next step.
             </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                id="compass-primary-cta"
+                onClick={() => {
+                  const top = summary?.recommendations.find((r) => r.disposition !== 'COMPLETED' && r.disposition !== 'DISMISSED')
+                  onNavigateSurface(top ? top.targetSurface : 'COURSES')
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 18px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: tokens.accentBrass,
+                  color: tokens.textOnAccent,
+                  fontSize: '13.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <BookOpen size={16} />
+                <span>Start study session</span>
+                <ArrowRight size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenPassportModal}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '9px 14px',
+                  borderRadius: '8px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgMain,
+                  color: tokens.textPrimary,
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <User size={14} /> Engineering Passport
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenPassportModal}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 12px',
-              borderRadius: '6px',
-              border: `1px solid ${tokens.borderMuted}`,
-              backgroundColor: tokens.bgSurface,
-              color: tokens.textPrimary,
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            <User size={14} /> Engineering Passport &amp; Evidence
-          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <MeridianAvatar state="GUIDING" variant="avatar" size={64} tokens={tokens} />
+          </div>
         </div>
 
         {/* Genuine Progress Summary (Zero streaks, zero fabricated scores) */}

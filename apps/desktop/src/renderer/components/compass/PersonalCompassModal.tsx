@@ -9,7 +9,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react'
-import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
+import { PORTOLAN_THEMES, type FolioThemeTokens, type PortolanThemeId } from '../studio/telemetryCodexTokens.js'
 import { getDesktopBridge } from '../../bridge.js'
 import type { LocalProfileRecord } from '@gravitas/core'
 import type {
@@ -24,6 +24,9 @@ import { AiProviderSettingsPanel } from '../ai/AiProviderSettingsPanel.js'
 export interface PersonalCompassModalProps {
   readonly isOpen: boolean
   readonly tokens: FolioThemeTokens
+  readonly onSelectTheme?: (themeId: PortolanThemeId) => void
+  readonly reducedMotion?: boolean
+  readonly onToggleReducedMotion?: (next: boolean) => void
   readonly onClose: () => void
   readonly onProfileSwitched?: () => void
 }
@@ -38,6 +41,9 @@ function splitCsv(raw: string): string[] {
 export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   isOpen,
   tokens,
+  onSelectTheme,
+  reducedMotion = false,
+  onToggleReducedMotion,
   onClose,
   onProfileSwitched,
 }) => {
@@ -68,7 +74,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   const [certainty, setCertainty] = useState<CompassCertainty>('EXPLORING')
   const [personalizationEnabled, setPersonalizationEnabled] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'COMPASS' | 'EVIDENCE' | 'AI_GATEWAY'>('COMPASS')
+  const [activeTab, setActiveTab] = useState<'COMPASS' | 'EVIDENCE' | 'AI_GATEWAY' | 'APPEARANCE'>('COMPASS')
 
   const loadData = useCallback(async () => {
     const bridge = getDesktopBridge()
@@ -314,12 +320,78 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
           >
             AI Providers
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('APPEARANCE')}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '6px',
+              border: activeTab === 'APPEARANCE' ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderMuted}`,
+              backgroundColor: activeTab === 'APPEARANCE' ? tokens.accentBrassLight : 'transparent',
+              color: activeTab === 'APPEARANCE' ? tokens.accentBrass : tokens.textSecondary,
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Appearance
+          </button>
         </div>
 
         {activeTab === 'EVIDENCE' ? (
           <LearningEvidencePanel tokens={tokens} />
         ) : activeTab === 'AI_GATEWAY' ? (
           <AiProviderSettingsPanel tokens={tokens} />
+        ) : activeTab === 'APPEARANCE' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ fontSize: '12.5px', color: tokens.textSecondary }}>
+              Choose one of Portolan&apos;s four themes and configure motion &amp; reading comfort.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              {(
+                [
+                  { id: 'celestial-astrolabe', name: 'Celestial Astrolabe', desc: 'Signature Dark (#0B101B)' },
+                  { id: 'archival-portolan', name: 'Archival Portolan', desc: 'Signature Light (#FAF6EC)' },
+                  { id: 'obsidian-black', name: 'Obsidian Black', desc: 'Professional Dark (#000000)' },
+                  { id: 'paper-white', name: 'Paper White', desc: 'Professional Light (#FFFFFF)' },
+                ] as const
+              ).map((item) => {
+                const t = PORTOLAN_THEMES[item.id]
+                const selected = tokens.themeId === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-theme-option={item.id}
+                    onClick={() => onSelectTheme?.(item.id)}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '8px',
+                      border: `2px solid ${selected ? t.accentBrass : t.borderMuted}`,
+                      backgroundColor: t.bgMain,
+                      color: t.textPrimary,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                    }}
+                  >
+                    <span style={{ fontWeight: 700, fontSize: '13px' }}>{item.name}</span>
+                    <span style={{ fontSize: '11px', color: t.textSecondary }}>{item.desc}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={reducedMotion}
+                onChange={(e) => onToggleReducedMotion?.(e.target.checked)}
+              />
+              <span>Reduce animations &amp; character motion</span>
+            </label>
+          </div>
         ) : (
           <>
 
