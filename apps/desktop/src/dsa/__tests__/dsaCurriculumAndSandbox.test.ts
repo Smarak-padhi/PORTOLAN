@@ -8,7 +8,7 @@ import { SandboxedPythonRunner } from '../sandboxedPythonRunner.js'
 import { PyodideWorkerAdapter } from '../pyodideWorkerAdapter.js'
 import { analyzeSolutionAndCoach, runEmpiricalScaling } from '../optimizationMentor.js'
 
-describe('Slice 2-4: DSA Curriculum (37 Problems), Runner Security & Optimization Mentor', () => {
+describe('Slice 2-4: DSA Curriculum (48 Problems), Runner Security & Optimization Mentor', () => {
   const runner = new SandboxedPythonRunner({ trustedLocalCodeOptIn: true })
 
   it('requires explicit Trusted Local Code opt-in and blocks untrusted/imported code', async () => {
@@ -46,16 +46,16 @@ describe('Slice 2-4: DSA Curriculum (37 Problems), Runner Security & Optimizatio
     expect(untrustedBench.ratio).toBeNull()
   }, 15000)
 
-  it('covers all 19 curriculum topics with >= 30 verified problems', () => {
+  it('covers all 19 curriculum topics with 48 verified problems', () => {
     expect(DSA_CURRICULUM_TOPICS.length).toBe(19)
-    expect(DSA_PROBLEMS.length).toBe(37)
+    expect(DSA_PROBLEMS.length).toBe(48)
     for (const topic of DSA_CURRICULUM_TOPICS) {
       const count = DSA_PROBLEMS.filter((p) => p.topicId === topic.id).length
       expect(count).toBeGreaterThanOrEqual(1)
     }
   })
 
-  it('executes and verifies ALL 37 reference solutions against their test cases in the Python sandbox', async () => {
+  it('executes and verifies ALL 48 reference solutions against their test cases in the Python sandbox', async () => {
     const available = await runner.isAvailable()
     expect(available).toBe(true)
 
@@ -187,7 +187,7 @@ describe('Slice 2-4: DSA Curriculum (37 Problems), Runner Security & Optimizatio
     expect(coachOpt.optimizationRecommended).toBe(false)
   }, 20000)
 
-  it('produces zero false-positive optimization flags across ALL 37 curriculum reference solutions', async () => {
+  it('produces zero false-positive optimization flags across ALL 48 curriculum reference solutions', async () => {
     for (const problem of DSA_PROBLEMS) {
       const execResult = {
         language: 'python' as const,

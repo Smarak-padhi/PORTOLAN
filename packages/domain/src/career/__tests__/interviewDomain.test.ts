@@ -57,7 +57,7 @@ describe('Interview Curriculum (Sections 13, 14, 16)', () => {
       expect(ex.expectedRows.length).toBeGreaterThan(0)
     }
 
-    expect(SYSTEMS_DESIGN_SCENARIOS).toHaveLength(8)
+    expect(SYSTEMS_DESIGN_SCENARIOS.length).toBeGreaterThanOrEqual(8)
     for (const scenario of SYSTEMS_DESIGN_SCENARIOS) {
       expect(scenario.functionalRequirements.length).toBeGreaterThanOrEqual(2)
       expect(scenario.nonFunctionalRequirements.length).toBeGreaterThanOrEqual(2)

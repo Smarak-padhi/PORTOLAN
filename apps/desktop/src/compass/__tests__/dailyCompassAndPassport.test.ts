@@ -46,6 +46,60 @@ describe('Engineering Passport & Daily Compass', () => {
     expect(storage.getProfile().compassDispositions['compass_due_flashcards']).toBe('PRIORITIZED')
   })
 
+  it('persists extended Engineering Passport & OnboardingState fields without clobbering existing profiles', () => {
+    const db = new DatabaseSync(':memory:')
+    const storage = new PersonalCompassStorage(db)
+
+    storage.saveProfile({
+      engineeringDomain: 'Computer Science',
+      university: 'National Institute of Technology',
+      semester: '6',
+    })
+
+    const updated = storage.saveProfile({
+      preferredName: 'Asha',
+      programme: 'B.Tech Computer Science',
+      academicYear: 'Year 3',
+      currentCourses: [
+        { id: 'c-os', code: 'CS301', title: 'Operating Systems', credits: 4 },
+      ],
+      upcomingExams: [
+        { id: 'ex-os-mid', title: 'OS Midterm', courseId: 'c-os', dateIso: '2026-10-20', kind: 'MIDTERM' },
+      ],
+      resourcePreferences: {
+        preferredFormats: ['PDF', 'MARKDOWN'],
+        localFoldersOnly: true,
+        maxImportSizeMb: 100,
+        autoTagByCourse: true,
+      },
+      onboardingState: {
+        status: 'IN_PROGRESS',
+        currentStepId: 'passport-courses',
+        completedStepIds: ['welcome', 'passport-identity'],
+        dismissedTourIds: [],
+        replayCount: 1,
+        lastUpdatedAt: '2026-12-18T06:00:00Z',
+      },
+    })
+
+    expect(updated.engineeringDomain).toBe('Computer Science')
+    expect(updated.university).toBe('National Institute of Technology')
+    expect(updated.preferredName).toBe('Asha')
+    expect(updated.programme).toBe('B.Tech Computer Science')
+    expect(updated.academicYear).toBe('Year 3')
+    expect(updated.currentCourses).toHaveLength(1)
+    expect(updated.upcomingExams).toHaveLength(1)
+    expect(updated.resourcePreferences?.preferredFormats).toEqual(['PDF', 'MARKDOWN'])
+    expect(updated.onboardingState?.status).toBe('IN_PROGRESS')
+    expect(updated.onboardingState?.replayCount).toBe(1)
+
+    const reloaded = storage.getProfile()
+    expect(reloaded.preferredName).toBe('Asha')
+    expect(reloaded.currentCourses[0]?.code).toBe('CS301')
+    expect(reloaded.upcomingExams[0]?.kind).toBe('MIDTERM')
+    expect(reloaded.onboardingState?.completedStepIds).toEqual(['welcome', 'passport-identity'])
+  })
+
   it('builds deterministic Daily Compass recommendations respecting Dismiss, Postpone, and Prioritize', () => {
     const summary = buildDailyCompass({
       dueFlashcardsCount: 4,

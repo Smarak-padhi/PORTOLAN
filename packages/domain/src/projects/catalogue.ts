@@ -1,7 +1,7 @@
 /**
  * Portolan Project Studio — Offline Starter Project Catalogue
  *
- * 14 curated dossiers across 7 disciplines and 4 difficulty tiers.
+ * 18 curated dossiers across 7 disciplines and 4 difficulty tiers.
  * Zero external network calls, zero fabricated metrics.
  */
 
@@ -896,5 +896,253 @@ export const STARTER_PROJECT_CATALOGUE: readonly ProjectDossier[] = [
       },
     },
     tags: ['web', 'pwa', 'accessibility', 'finance'],
+  },
+  {
+    id: 'cs-user-space-thread-scheduler',
+    title: 'Cooperative & Preemptive User-Space Thread & Memory Allocator Lab',
+    discipline: 'CS',
+    difficulty: 'ADVANCED',
+    difficultyRationale: 'Combines OS scheduling policies (MLFQ, round-robin) with slab/arena memory allocation invariants.',
+    problem: 'Operating system concepts like context switching, priority inversion, and heap fragmentation remain abstract until implemented directly.',
+    intendedUsers: 'Systems and OS students building intuition for kernel scheduling and memory management.',
+    motivation: 'Bridges OS lectures on process states and virtual memory with deterministic, testable user-space simulations.',
+    learningOutcomes: [
+      'Implement Round-Robin and Multi-Level Feedback Queue (MLFQ) schedulers with starvation prevention',
+      'Build a free-list / buddy memory allocator with coalescing and fragmentation metrics',
+      'Verify scheduling fairness and zero memory leaks under randomized workloads',
+    ],
+    prerequisites: ['stacks-queues', 'heaps', 'os-fundamentals'],
+    effortHoursRange: [24, 40],
+    hardwareCostConstraints: 'Zero cost; runs locally in C, Rust, or Python/TypeScript simulation.',
+    extensions: [
+      'Add priority inheritance protocol to resolve mutex priority inversion',
+      'Simulate TLB + 2-level page table translation',
+    ],
+    evaluationCriteria: [
+      'Zero starvation across mixed CPU-bound and I/O-bound workloads',
+      '100% of freed blocks coalesce cleanly without overlapping regions',
+    ],
+    risks: [
+      'Off-by-one pointer arithmetic in block coalescing',
+      'Unbounded aging intervals causing starvation',
+    ],
+    relatedConcepts: ['MLFQ Scheduling', 'Buddy Allocator', 'Priority Inversion', 'Virtual Memory'],
+    dsaTransferLinks: [
+      {
+        problemId: 'applied-deadline-scheduler',
+        concept: 'Priority Queue Scheduling',
+        applicationNote: 'Ready-queue selection by dynamic priority and quantum expiry.',
+      },
+    ],
+    variations: {
+      LEARNING: {
+        kind: 'LEARNING',
+        summary: 'Discrete-event scheduler simulator comparing FIFO, SJF, and Round-Robin.',
+        scopeAdjustments: ['No memory allocator', 'CLI trace output'],
+        estimatedHours: [10, 16],
+        deliverable: 'Scheduler simulator + latency/fairness report',
+      },
+      PORTFOLIO: {
+        kind: 'PORTFOLIO',
+        summary: 'MLFQ scheduler + coalescing free-list allocator with trace visualizer and stress suite.',
+        scopeAdjustments: ['Randomized property tests', 'Fragmentation metrics'],
+        estimatedHours: [22, 34],
+        deliverable: 'OS lab suite + benchmark ADR',
+      },
+      AMBITIOUS: {
+        kind: 'AMBITIOUS',
+        summary: 'User-space fiber runtime with work-stealing deques and slab allocator.',
+        scopeAdjustments: ['Multi-worker simulation', 'Lock-free deque'],
+        estimatedHours: [36, 52],
+        deliverable: 'Fiber runtime + contention benchmarks',
+      },
+    },
+    tags: ['os', 'systems', 'scheduler', 'allocator'],
+  },
+  {
+    id: 'cs-btree-kv-store',
+    title: 'Crash-Safe Write-Ahead Log & B-Tree Key-Value Engine',
+    discipline: 'CS',
+    difficulty: 'ADVANCED',
+    difficultyRationale: 'Requires page-aligned B-Tree splits/merges, WAL recovery, and ACID durability guarantees.',
+    problem: 'Applications rely on databases daily without understanding how B-Trees and Write-Ahead Logs survive crashes mid-write.',
+    intendedUsers: 'Students learning DBMS internals, storage engines, and indexing.',
+    motivation: 'Turns abstract DBMS chapters on B+Trees and ARIES-style recovery into a verifiable storage engine.',
+    learningOutcomes: [
+      'Implement a disk-backed or page-buffered B-Tree supporting range scans and node splits',
+      'Design an append-only Write-Ahead Log (WAL) with CRC32 checksums and crash replay',
+      'Test crash-recovery invariants by injecting faults mid-transaction',
+    ],
+    prerequisites: ['trees-bsts', 'searching-sorting', 'sql-basics'],
+    effortHoursRange: [28, 44],
+    hardwareCostConstraints: 'Zero cost; pure local disk files.',
+    extensions: [
+      'Add MVCC snapshot isolation for concurrent readers',
+      'Compare B-Tree vs LSM-Tree write amplification',
+    ],
+    evaluationCriteria: [
+      'Zero committed data loss after simulated process kills during writes',
+      'Corrupted WAL tail frames are detected via checksum and truncated safely',
+    ],
+    risks: [
+      'Failing to fsync WAL before dirty page flush',
+      'Subtle key-redistribution bugs on B-Tree node underflow',
+    ],
+    relatedConcepts: ['B-Tree', 'Write-Ahead Logging', 'ACID Durability', 'Checksums'],
+    dsaTransferLinks: [
+      {
+        problemId: 'binary-search',
+        concept: 'In-Page Binary Search',
+        applicationNote: 'Locates keys within sorted B-Tree page slots in O(log B).',
+      },
+    ],
+    variations: {
+      LEARNING: {
+        kind: 'LEARNING',
+        summary: 'In-memory B-Tree + append-only log with JSON/binary replay on startup.',
+        scopeAdjustments: ['No page cache eviction', 'Single-writer'],
+        estimatedHours: [14, 20],
+        deliverable: 'KV engine + crash-replay tests',
+      },
+      PORTFOLIO: {
+        kind: 'PORTFOLIO',
+        summary: 'Fixed-size 4KB paged B+Tree with WAL, LRU buffer pool, and fault-injection suite.',
+        scopeAdjustments: ['4KB page serialization', 'Crash fault injection'],
+        estimatedHours: [26, 38],
+        deliverable: 'Paged KV store + storage ADR',
+      },
+      AMBITIOUS: {
+        kind: 'AMBITIOUS',
+        summary: 'Transactional KV engine with MVCC snapshots and compaction.',
+        scopeAdjustments: ['Snapshot isolation', 'Background checkpointing'],
+        estimatedHours: [40, 60],
+        deliverable: 'Transactional storage engine + benchmarks',
+      },
+    },
+    tags: ['database', 'btree', 'wal', 'storage-engine'],
+  },
+  {
+    id: 'iot-deterministic-telemetry-node',
+    title: 'Deterministic Edge Telemetry Ring-Buffer & Offline Sync Node',
+    discipline: 'IOT_EMBEDDED',
+    difficulty: 'INTERMEDIATE',
+    difficultyRationale: 'Balances bounded SRAM ring buffers, CRC framing, and intermittent-connectivity store-and-forward.',
+    problem: 'Embedded sensor nodes frequently drop readings or corrupt flash when Wi-Fi/LoRa links flap.',
+    intendedUsers: 'Embedded/IoT students building reliable field telemetry nodes.',
+    motivation: 'Teaches deterministic memory budgeting, ISR-safe ring buffers, and CRC-verified framing.',
+    learningOutcomes: [
+      'Implement a lock-free single-producer/single-consumer ring buffer with zero heap allocation',
+      'Frame sensor packets with sequence numbers and CRC-16/CRC-32 integrity checks',
+      'Simulate brownout and link-drop recovery without duplicating or losing acknowledged packets',
+    ],
+    prerequisites: ['arrays-strings', 'bit-manipulation', 'stacks-queues'],
+    effortHoursRange: [16, 28],
+    hardwareCostConstraints: 'Zero cost in host simulation mode; optional ESP32/RP2040 (~$6-$12).',
+    extensions: [
+      'Add delta-encoding compression for monotonic sensor streams',
+      'Implement deep-sleep wake budget estimator',
+    ],
+    evaluationCriteria: [
+      'Zero dynamic heap allocations in the acquisition loop',
+      '100% corrupted frames rejected by CRC check',
+    ],
+    risks: [
+      'Integer wrap-around bugs on 16-bit/32-bit sequence counters',
+      'Non-atomic read/write index updates between ISR and main loop',
+    ],
+    relatedConcepts: ['Ring Buffer', 'CRC Framing', 'Store-and-Forward', 'Fixed-Memory Budgets'],
+    dsaTransferLinks: [
+      {
+        problemId: 'power-of-two-bits',
+        concept: 'Power-of-Two Ring Buffer Masking',
+        applicationNote: 'Replaces modulo wrap-around with `idx & (capacity - 1)` in O(1).',
+      },
+    ],
+    variations: {
+      LEARNING: {
+        kind: 'LEARNING',
+        summary: 'Host-simulated C/Python ring buffer + CRC packetizer with fault-injection tests.',
+        scopeAdjustments: ['Simulated UART/TCP link', 'No physical hardware needed'],
+        estimatedHours: [10, 15],
+        deliverable: 'Ring-buffer telemetry lib + unit tests',
+      },
+      PORTFOLIO: {
+        kind: 'PORTFOLIO',
+        summary: 'Firmware + local receiver daemon with store-and-forward ACKs and loss simulator.',
+        scopeAdjustments: ['ACK/NACK retransmission', 'Drop-rate stress test'],
+        estimatedHours: [18, 28],
+        deliverable: 'End-to-end telemetry node + protocol spec',
+      },
+      AMBITIOUS: {
+        kind: 'AMBITIOUS',
+        summary: 'Flash wear-leveled circular log on RP2040/ESP32 with MQTT/CoAP bridge.',
+        scopeAdjustments: ['Hardware flash persistence', 'Power-loss testing'],
+        estimatedHours: [30, 45],
+        deliverable: 'Hardware-verified edge node + power profile',
+      },
+    },
+    tags: ['iot', 'embedded', 'ring-buffer', 'telemetry'],
+  },
+  {
+    id: 'sec-local-secrets-audit-vault',
+    title: 'Zero-Knowledge Local Secret Scanner & Encrypted Audit Vault',
+    discipline: 'CYBERSECURITY',
+    difficulty: 'INTERMEDIATE',
+    difficultyRationale: 'Combines deterministic entropy/pattern secret scanning with authenticated encryption (AEAD) and tamper-evident audit logs.',
+    problem: 'Developers accidentally commit API keys and tokens to repos while lacking a verifiable local audit trail for secret rotation.',
+    intendedUsers: 'Security-conscious engineers and students learning applied cryptography and static analysis.',
+    motivation: 'Builds practical fluency in AEAD encryption, key derivation, and false-positive-aware static secret detection.',
+    learningOutcomes: [
+      'Implement Shannon entropy + regex/AST secret scanning with allowlist suppression',
+      'Encrypt vault entries using Argon2id/scrypt + AES-256-GCM (or ChaCha20-Poly1305)',
+      'Maintain a hash-chained append-only audit log that detects tampering',
+    ],
+    prerequisites: ['hashing', 'arrays-strings', 'bit-manipulation'],
+    effortHoursRange: [18, 30],
+    hardwareCostConstraints: 'Zero cost; pure local CLI/desktop.',
+    extensions: [
+      'Add pre-commit git hook integration',
+      'Add key-rotation workflow with re-encryption verification',
+    ],
+    evaluationCriteria: [
+      'Tampering with any audit log entry breaks hash-chain verification immediately',
+      'Zero plaintext secrets written to disk or stdout logs',
+    ],
+    risks: [
+      'Nonce reuse under AES-GCM',
+      'High false-positive rate on base64 fixtures without entropy/context filtering',
+    ],
+    relatedConcepts: ['Authenticated Encryption (AEAD)', 'Hash Chains', 'Secret Scanning', 'Key Derivation'],
+    dsaTransferLinks: [
+      {
+        problemId: 'trie-prefix-match',
+        concept: 'Prefix & Pattern Matching',
+        applicationNote: 'Fast prefix matching for known token signatures (`ghp_`, `sk-`, etc.).',
+      },
+    ],
+    variations: {
+      LEARNING: {
+        kind: 'LEARNING',
+        summary: 'Local CLI secret scanner with Shannon entropy scoring and JSON report.',
+        scopeAdjustments: ['Read-only scanner', 'No encrypted vault'],
+        estimatedHours: [8, 14],
+        deliverable: 'Secret scanner CLI + test fixtures',
+      },
+      PORTFOLIO: {
+        kind: 'PORTFOLIO',
+        summary: 'Scanner + AES-GCM encrypted vault with hash-chained rotation audit log.',
+        scopeAdjustments: ['AEAD vault', 'Tamper-detection tests'],
+        estimatedHours: [18, 28],
+        deliverable: 'Encrypted vault + security threat model ADR',
+      },
+      AMBITIOUS: {
+        kind: 'AMBITIOUS',
+        summary: 'AST-aware multi-language secret scanner + hardware-key/OS-keychain unlocker.',
+        scopeAdjustments: ['OS keychain integration', 'AST context filter'],
+        estimatedHours: [30, 44],
+        deliverable: 'Full local secrets & audit suite',
+      },
+    },
+    tags: ['cybersecurity', 'cryptography', 'audit-log', 'static-analysis'],
   },
 ]

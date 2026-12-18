@@ -30,7 +30,61 @@ export type EvidenceSourceKind =
   | 'DSA'
   | 'PROJECT'
 
-export interface LearnerProfile {
+export interface PassportCourseEntry {
+  readonly id: string
+  readonly code?: string
+  readonly title: string
+  readonly credits?: number
+  readonly syllabusId?: string
+}
+
+export interface PassportExamEntry {
+  readonly id: string
+  readonly title: string
+  readonly courseId?: string
+  readonly dateIso: string
+  readonly kind?: 'MIDTERM' | 'FINAL' | 'QUIZ' | 'LAB' | 'OTHER'
+  readonly syllabusUnitIds?: readonly string[]
+}
+
+export type ResourceFormatPreference =
+  | 'PDF'
+  | 'MARKDOWN'
+  | 'VIDEO'
+  | 'INTERACTIVE'
+  | 'TEXTBOOK'
+
+export interface ResourcePreferences {
+  readonly preferredFormats?: readonly ResourceFormatPreference[]
+  readonly localFoldersOnly?: boolean
+  readonly maxImportSizeMb?: number
+  readonly autoTagByCourse?: boolean
+}
+
+export type OnboardingStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED'
+
+export interface OnboardingState {
+  readonly status: OnboardingStatus
+  readonly currentStepId?: string
+  readonly completedStepIds: readonly string[]
+  readonly dismissedTourIds: readonly string[]
+  readonly replayCount: number
+  readonly lastUpdatedAt?: string
+}
+
+export interface ExtendedEngineeringPassport {
+  readonly preferredName?: string | null
+  readonly university?: string | null
+  readonly programme?: string | null
+  readonly academicYear?: string | null
+  readonly semester?: string | null
+  readonly currentCourses?: readonly PassportCourseEntry[]
+  readonly upcomingExams?: readonly PassportExamEntry[]
+  readonly resourcePreferences?: ResourcePreferences | null
+  readonly onboardingState?: OnboardingState | null
+}
+
+export interface LearnerProfile extends ExtendedEngineeringPassport {
   readonly id: string
   readonly displayName: string
   readonly engineeringDomain: string

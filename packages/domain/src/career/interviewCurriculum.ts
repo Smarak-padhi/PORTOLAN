@@ -106,6 +106,108 @@ export const INTERVIEW_QUESTION_BANK: readonly InterviewQuestion[] = [
     ],
     sourceProvenance: 'CURATED_STARTER_BANK',
   },
+  {
+    id: 'iq-cs-virtual-memory-paging',
+    mode: 'CONCEPTUAL_FUNDAMENTALS',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'OS_MEMORY',
+    specialization: 'GENERAL_CS',
+    prompt:
+      'Explain how virtual memory, page tables, and the TLB work together during a memory access, and what happens on a page fault.',
+    followUps: [
+      'Why do multi-level page tables save memory compared to a flat page table?',
+      'What causes thrashing and how does the OS detect or mitigate it?',
+    ],
+    rubricId: 'rubric-conceptual-fundamentals',
+    expectedConcepts: ['virtual address', 'tlb', 'page fault', 'page table', 'thrashing'],
+    hints: ['Distinguish a TLB miss (hardware/OS table walk) from a major page fault (disk I/O).'],
+    sourceProvenance: 'CURATED_STARTER_BANK',
+  },
+  {
+    id: 'iq-cs-dns-tls-flow',
+    mode: 'CONCEPTUAL_FUNDAMENTALS',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'NETWORKING',
+    specialization: 'GENERAL_CS',
+    prompt:
+      'Trace what happens from typing an HTTPS URL into a browser until the first HTTP response byte arrives, focusing on DNS, TCP, and TLS 1.3.',
+    followUps: [
+      'How does TLS 1.3 reduce handshake round trips compared to TLS 1.2?',
+      'What is the role of X.509 certificate chains and SNI?',
+    ],
+    rubricId: 'rubric-conceptual-fundamentals',
+    expectedConcepts: ['dns', 'tcp handshake', 'tls', 'certificate', 'round trip'],
+    hints: ['Count the RTTs for DNS, TCP SYN/ACK, and TLS 1.3 key exchange.'],
+    sourceProvenance: 'CURATED_STARTER_BANK',
+  },
+  {
+    id: 'iq-dbms-isolation-mvcc',
+    mode: 'CONCEPTUAL_FUNDAMENTALS',
+    difficulty: 'ADVANCED',
+    topicTag: 'DBMS_TRANSACTIONS',
+    specialization: 'GENERAL_CS',
+    prompt:
+      'Compare Read Committed, Repeatable Read, and Serializable isolation levels, and explain how MVCC avoids reader-writer blocking.',
+    followUps: [
+      'What is write skew and why can Snapshot Isolation still permit it?',
+      'How does Write-Ahead Logging (WAL) guarantee durability after a crash?',
+    ],
+    rubricId: 'rubric-conceptual-fundamentals',
+    expectedConcepts: ['mvcc', 'dirty read', 'phantom read', 'write skew', 'wal'],
+    hints: ['Explain snapshot timestamps/versions for readers vs lock/SSI checks for writers.'],
+    sourceProvenance: 'CURATED_STARTER_BANK',
+  },
+  {
+    id: 'iq-embedded-dma-volatile',
+    mode: 'CONCEPTUAL_FUNDAMENTALS',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'EMBEDDED_SYSTEMS',
+    specialization: 'EMBEDDED_IOT',
+    prompt:
+      'In embedded C firmware, when is the `volatile` keyword required, why is it NOT sufficient for thread safety, and when would you offload transfers to DMA?',
+    followUps: [
+      'What happens if a compiler optimizes away a status-register poll loop without `volatile`?',
+      'How do cache coherency issues arise when using DMA on MCUs with data caches?',
+    ],
+    rubricId: 'rubric-conceptual-fundamentals',
+    expectedConcepts: ['volatile', 'compiler optimization', 'atomicity', 'dma', 'memory-mapped io'],
+    hints: ['Separate compiler reordering/register caching from hardware bus atomicity.'],
+    sourceProvenance: 'CURATED_STARTER_BANK',
+  },
+  {
+    id: 'iq-sec-auth-csrf-xss',
+    mode: 'CONCEPTUAL_FUNDAMENTALS',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'SECURITY',
+    specialization: 'CYBERSECURITY',
+    prompt:
+      'Contrast Cross-Site Scripting (XSS) and Cross-Site Request Forgery (CSRF), and explain how HttpOnly/SameSite cookies, CSP, and anti-CSRF tokens defend against them.',
+    followUps: [
+      'Why does `HttpOnly` protect session cookies from XSS exfiltration but not from CSRF?',
+      'Why is output encoding context-sensitive (HTML body vs attribute vs JS)?',
+    ],
+    rubricId: 'rubric-conceptual-fundamentals',
+    expectedConcepts: ['xss', 'csrf', 'httponly', 'samesite', 'csp', 'output encoding'],
+    hints: ['XSS executes attacker script in the victim origin; CSRF abuses ambient credentials.'],
+    sourceProvenance: 'CURATED_STARTER_BANK',
+  },
+  {
+    id: 'iq-sec-key-management-rbac',
+    mode: 'ARCHITECTURE_TRADEOFFS',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'SECURITY_ARCHITECTURE',
+    specialization: 'CYBERSECURITY',
+    prompt:
+      'Design a local-first credential and permission boundary for a desktop engineering tool: how should secrets be stored at rest, how should IPC callers be authorized, and why must password hashing differ from symmetric encryption?',
+    followUps: [
+      'Why use Argon2id/scrypt for password hashing instead of SHA-256?',
+      'How does least-privilege IPC validation prevent renderer compromise escalation?',
+    ],
+    rubricId: 'rubric-architecture-tradeoffs',
+    expectedConcepts: ['kdf', 'aead', 'least privilege', 'ipc validation', 'os keychain'],
+    hints: ['Cover OS-backed key protection, authenticated encryption, and explicit sender checks.'],
+    sourceProvenance: 'CURATED_STARTER_BANK',
+  },
 
   // ── CODE_REVIEW_DEBUGGING (incl. AI/ML & Embedded/IoT Specialization) ────
   {
@@ -466,6 +568,61 @@ export const APTITUDE_QUESTION_BANK: readonly AptitudeQuestion[] = [
     answer: 'The typo triggered the incident, but missing automated validation allowed it to reach production.',
     explanation: 'The passage distinguishes the proximate trigger (typo) from the systemic cause (missing CI schema validation).',
   },
+  {
+    id: 'apt-prob-2',
+    category: 'PROBABILITY',
+    prompt:
+      'A server cluster has 2 independent replicas. Each replica has 0.9 availability. What is the probability that at least one replica is available?',
+    options: ['0.81', '0.90', '0.99', '0.999'],
+    answer: '0.99',
+    explanation: 'P(at least one up) = 1 - P(both down) = 1 - (0.1 * 0.1) = 1 - 0.01 = 0.99.',
+  },
+  {
+    id: 'apt-num-2',
+    category: 'NUMERICAL_REASONING',
+    prompt:
+      'A database query processes 12,000 rows in 300ms. After adding a covering index, throughput increases by 4x. How long does the same query take?',
+    options: ['50ms', '75ms', '100ms', '120ms'],
+    answer: '75ms',
+    explanation: '4x throughput means 1/4 the latency: 300ms / 4 = 75ms.',
+  },
+  {
+    id: 'apt-comp-2',
+    category: 'COMPLEXITY_ESTIMATION',
+    prompt:
+      'A binary search over 1,024 sorted elements takes at most ~10 comparisons. Approximately how many comparisons are needed for 1,048,576 (1024^2) elements?',
+    options: ['~20', '~100', '~1,024', '~10,240'],
+    answer: '~20',
+    explanation: 'log2(2^20) = 20 comparisons, since doubling input size adds only 1 comparison.',
+  },
+  {
+    id: 'apt-logic-2',
+    category: 'LOGIC',
+    prompt:
+      'Every authenticated request has a valid signature, and every request that reaches the billing handler is authenticated. Which statement MUST be true?',
+    options: [
+      'Every request with a valid signature reaches the billing handler.',
+      'No unauthenticated request reaches the billing handler.',
+      'All requests to the system are authenticated.',
+      'Invalid signatures always crash the billing handler.',
+    ],
+    answer: 'No unauthenticated request reaches the billing handler.',
+    explanation: 'Reaches billing -> authenticated; contrapositive: unauthenticated -> does not reach billing.',
+  },
+  {
+    id: 'apt-verbal-2',
+    category: 'VERBAL_REASONING',
+    prompt:
+      'Architecture note: "Although denormalizing the read table speeds up dashboard queries, it shifts consistency enforcement onto application writers." What is the primary trade-off?',
+    options: [
+      'Faster reads in exchange for higher write-path complexity to keep copies consistent.',
+      'Slower reads in exchange for simpler writes.',
+      'Eliminating the need for database indexes.',
+      'Preventing concurrent reads.',
+    ],
+    answer: 'Faster reads in exchange for higher write-path complexity to keep copies consistent.',
+    explanation: 'The note explicitly contrasts faster dashboard reads with write-side consistency responsibility.',
+  },
 ]
 
 function computePerModeCounts(): Record<InterviewMode, number> {
@@ -491,7 +648,7 @@ export const INTERVIEW_CURRICULUM_METADATA: CurriculumBreadthMetadata = {
   ],
 }
 
-// ── Local SQL Practice Exercises (11 Exercises) ──────────────────────────────
+// ── Local SQL Practice Exercises (15 Exercises) ──────────────────────────────
 
 export const SQL_EXERCISES: readonly SqlExercise[] = [
   {
@@ -878,9 +1035,153 @@ export const SQL_EXERCISES: readonly SqlExercise[] = [
     sampleSolutionOutline: 'Filter on tenant_id and event_type (leftmost index columns) and order by created_day.',
     commonPitfalls: ['Wrapping indexed columns in functions like ABS(tenant_id) which prevents index use.'],
   },
+  {
+    id: 'sql-self-join-hierarchy',
+    title: 'Self-Join Manager Hierarchy',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'SELF_JOIN',
+    schemaSql: `
+      CREATE TABLE engineers (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        manager_id INTEGER
+      );
+    `,
+    seedSql: `
+      INSERT INTO engineers VALUES
+        (1, 'Ada', NULL),
+        (2, 'Grace', 1),
+        (3, 'Linus', 1),
+        (4, 'Barbara', 2);
+    `,
+    prompt:
+      'Return each engineer `name` alongside their `manager_name` (NULL if no manager), ordered by engineer `id` ASC.',
+    referenceSql: `
+      SELECT e.name, m.name AS manager_name
+      FROM engineers e
+      LEFT JOIN engineers m ON e.manager_id = m.id
+      ORDER BY e.id ASC;
+    `,
+    expectedRows: [
+      { name: 'Ada', manager_name: null },
+      { name: 'Grace', manager_name: 'Ada' },
+      { name: 'Linus', manager_name: 'Ada' },
+      { name: 'Barbara', manager_name: 'Grace' },
+    ],
+    orderSensitive: true,
+    expectedConcepts: ['self join', 'LEFT JOIN', 'table aliases'],
+    sampleSolutionOutline: 'LEFT JOIN engineers m ON e.manager_id = m.id.',
+    commonPitfalls: ['Using INNER JOIN which drops top-level engineers with NULL manager_id.'],
+  },
+  {
+    id: 'sql-case-conditional-agg',
+    title: 'Conditional Aggregation with CASE',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'CASE_AGGREGATION',
+    schemaSql: `
+      CREATE TABLE builds (
+        id INTEGER PRIMARY KEY,
+        repo TEXT NOT NULL,
+        status TEXT NOT NULL
+      );
+    `,
+    seedSql: `
+      INSERT INTO builds VALUES
+        (1, 'core', 'PASS'),
+        (2, 'core', 'FAIL'),
+        (3, 'core', 'PASS'),
+        (4, 'ui', 'FAIL'),
+        (5, 'ui', 'FAIL');
+    `,
+    prompt:
+      'For each `repo`, compute `pass_count` and `fail_count`, ordered by `repo` ASC.',
+    referenceSql: `
+      SELECT
+        repo,
+        SUM(CASE WHEN status = 'PASS' THEN 1 ELSE 0 END) AS pass_count,
+        SUM(CASE WHEN status = 'FAIL' THEN 1 ELSE 0 END) AS fail_count
+      FROM builds
+      GROUP BY repo
+      ORDER BY repo ASC;
+    `,
+    expectedRows: [
+      { repo: 'core', pass_count: 2, fail_count: 1 },
+      { repo: 'ui', pass_count: 0, fail_count: 2 },
+    ],
+    orderSensitive: true,
+    expectedConcepts: ['CASE WHEN', 'conditional aggregation', 'GROUP BY'],
+    sampleSolutionOutline: 'Use SUM(CASE WHEN status = ... THEN 1 ELSE 0 END) per repo.',
+    commonPitfalls: ['Filtering with WHERE status = "PASS" which removes repos with 0 passes.'],
+  },
+  {
+    id: 'sql-window-lag-delta',
+    title: 'Window Function LAG Latency Delta',
+    difficulty: 'ADVANCED',
+    topicTag: 'WINDOW_FUNCTIONS',
+    schemaSql: `
+      CREATE TABLE benchmarks (
+        run_id INTEGER PRIMARY KEY,
+        latency_ms INTEGER NOT NULL
+      );
+    `,
+    seedSql: `
+      INSERT INTO benchmarks VALUES
+        (1, 120),
+        (2, 95),
+        (3, 110);
+    `,
+    prompt:
+      'Return `run_id`, `latency_ms`, and `delta_ms` (`latency_ms - previous run latency_ms`, NULL for the first run) ordered by `run_id` ASC.',
+    referenceSql: `
+      SELECT
+        run_id,
+        latency_ms,
+        latency_ms - LAG(latency_ms) OVER (ORDER BY run_id ASC) AS delta_ms
+      FROM benchmarks
+      ORDER BY run_id ASC;
+    `,
+    expectedRows: [
+      { run_id: 1, latency_ms: 120, delta_ms: null },
+      { run_id: 2, latency_ms: 95, delta_ms: -25 },
+      { run_id: 3, latency_ms: 110, delta_ms: 15 },
+    ],
+    orderSensitive: true,
+    expectedConcepts: ['LAG', 'window function', 'OVER (ORDER BY ...)'],
+    sampleSolutionOutline: 'Compute latency_ms - LAG(latency_ms) OVER (ORDER BY run_id ASC).',
+    commonPitfalls: ['Omitting ORDER BY inside OVER() causing non-deterministic previous row selection.'],
+  },
+  {
+    id: 'sql-exists-anti-join',
+    title: 'Find Unenrolled Students via NOT EXISTS',
+    difficulty: 'INTERMEDIATE',
+    topicTag: 'SUBQUERIES_EXISTS',
+    schemaSql: `
+      CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+      CREATE TABLE enrollments (student_id INTEGER NOT NULL, course_code TEXT NOT NULL);
+    `,
+    seedSql: `
+      INSERT INTO students VALUES (1, 'Asha'), (2, 'Bikram'), (3, 'Chitra');
+      INSERT INTO enrollments VALUES (1, 'CS101'), (3, 'CS201');
+    `,
+    prompt:
+      'Return `id` and `name` of students who have zero rows in `enrollments`, ordered by `id` ASC.',
+    referenceSql: `
+      SELECT s.id, s.name
+      FROM students s
+      WHERE NOT EXISTS (
+        SELECT 1 FROM enrollments e WHERE e.student_id = s.id
+      )
+      ORDER BY s.id ASC;
+    `,
+    expectedRows: [{ id: 2, name: 'Bikram' }],
+    orderSensitive: true,
+    expectedConcepts: ['NOT EXISTS', 'correlated subquery', 'anti-join'],
+    sampleSolutionOutline: 'Use WHERE NOT EXISTS (SELECT 1 FROM enrollments e WHERE e.student_id = s.id).',
+    commonPitfalls: ['Using NOT IN with nullable subquery columns which can return 0 rows.'],
+  },
 ]
 
-// ── Systems Design Scenarios (8 Scenarios) ───────────────────────────────────
+// ── Systems Design Scenarios (10 Scenarios) ──────────────────────────────────
 
 export const SYSTEMS_DESIGN_SCENARIOS: readonly SystemsDesignScenario[] = [
   {
@@ -1270,6 +1571,102 @@ export const SYSTEMS_DESIGN_SCENARIOS: readonly SystemsDesignScenario[] = [
         constraintChange: '10,000 viewers join a single read-only document.',
         architecturalImpact: 'Separate ephemeral presence/cursor broadcast from authoritative edit stream.',
         revisedFocus: 'Read-only fanout tiers and cursor throttling.',
+      },
+    ],
+  },
+  {
+    id: 'sd-telemetry-ingestion',
+    title: 'High-Volume IoT / Edge Telemetry Ingestion Service',
+    difficulty: 'INTERMEDIATE',
+    prompt: 'Design a telemetry ingestion service collecting periodic sensor readings from 500,000 edge devices over intermittent networks.',
+    functionalRequirements: [
+      'Ingest batched sensor payloads with idempotent deduplication.',
+      'Support recent per-device time-series queries and threshold alerts.',
+    ],
+    nonFunctionalRequirements: [
+      'Handle bursty reconnect storms without dropping accepted batches.',
+      'Retain raw metrics for 30 days and downsampled rollups for 1 year.',
+    ],
+    constraints: [
+      'Devices may buffer readings offline for up to 6 hours before reconnecting.',
+    ],
+    keyTradeoffs: [
+      'MQTT/persistent connections vs HTTP/2 batch POST with jittered backoff.',
+      'Time-series partitioning by time vs device_id.',
+    ],
+    rubricCriteria: ['Idempotency keys', 'Backpressure & buffering', 'Time-series partitioning', 'Reconnect jitter'],
+    defensibleApproaches: [
+      {
+        name: 'Stateless Ingest API + Partitioned Log + Time-Series Store',
+        summary: 'Edge devices POST signed, idempotent batches with jittered backoff into a partitioned log feeding a time-series DB.',
+        bestWhen: 'Intermittent connectivity and bursty reconnects dominate.',
+        tradeoffs: ['Higher per-batch header overhead than long-lived MQTT sessions.'],
+      },
+      {
+        name: 'MQTT Broker Cluster + Stream Consumer',
+        summary: 'Lightweight binary pub/sub for constrained MCUs with QoS 1 at-least-once delivery and stream consumers.',
+        bestWhen: 'Bidirectional device commands and low-power framing are required.',
+        tradeoffs: ['Stateful broker connection management during mass reconnects.'],
+      },
+    ],
+    counterfactuals: [
+      {
+        constraintChange: 'A regional power outage causes 200,000 devices to reconnect simultaneously.',
+        architecturalImpact: 'Synchronized retries cause a thundering herd; enforce exponential backoff + jitter and shed non-critical telemetry.',
+        revisedFocus: 'Thundering-herd mitigation and backpressure.',
+      },
+      {
+        constraintChange: 'A firmware bug causes 5% of devices to resend the same batch ID 100 times.',
+        architecturalImpact: 'Use bounded-TTL idempotency keys per device_id + batch_seq before writing to storage.',
+        revisedFocus: 'Idempotent deduplication at ingest.',
+      },
+    ],
+  },
+  {
+    id: 'sd-rbac-auth-gateway',
+    title: 'Multi-Tenant API Auth & RBAC Policy Gateway',
+    difficulty: 'ADVANCED',
+    prompt: 'Design an authentication and role-based access control (RBAC) gateway for a multi-tenant developer platform.',
+    functionalRequirements: [
+      'Authenticate API clients via short-lived tokens and API keys.',
+      'Enforce tenant-scoped RBAC permissions with immediate revocation on compromise.',
+    ],
+    nonFunctionalRequirements: [
+      'Authorization check adds < 5ms p99 latency.',
+      'Zero cross-tenant data leakage.',
+    ],
+    constraints: [
+      'Revoking a compromised API key or role must take effect within 5 seconds.',
+    ],
+    keyTradeoffs: [
+      'Stateless JWT verification vs stateful token/revocation lookup.',
+      'Local in-memory policy cache with invalidation vs centralized policy service.',
+    ],
+    rubricCriteria: ['Token revocation', 'Tenant isolation', 'Key hashing', 'Audit logging'],
+    defensibleApproaches: [
+      {
+        name: 'Short-Lived JWTs + Distributed Revocation/Policy Cache',
+        summary: 'Verify signatures locally, check a compact Redis/in-memory revocation set for critical revocations, and enforce tenant_id in every downstream query.',
+        bestWhen: 'Low p99 latency with bounded revocation windows is needed.',
+        tradeoffs: ['Requires pub/sub cache invalidation to meet strict revocation SLAs.'],
+      },
+      {
+        name: 'Opaque Tokens + Introspection Cache',
+        summary: 'Store hashed tokens centrally and cache positive introspection results for a 2-second TTL.',
+        bestWhen: 'Instant revocation and zero-trust central control outweigh statelessness.',
+        tradeoffs: ['Introspection store becomes a tier-0 availability dependency.'],
+      },
+    ],
+    counterfactuals: [
+      {
+        constraintChange: 'The central revocation cache becomes unreachable.',
+        architecturalImpact: 'Must decide fail-closed (deny sensitive mutations) vs fail-open (allow low-risk reads) explicitly.',
+        revisedFocus: 'Fail-closed security posture.',
+      },
+      {
+        constraintChange: 'A tenant admin accidentally deletes a role used by 500 service accounts.',
+        architecturalImpact: 'Require soft-delete grace window or two-person confirmation and emit immutable audit events.',
+        revisedFocus: 'RBAC policy change safety & auditability.',
       },
     ],
   },

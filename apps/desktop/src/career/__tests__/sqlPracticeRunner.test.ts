@@ -10,8 +10,8 @@ import {
 } from '../sqlPracticeRunner.js'
 
 describe('Local SQL Practice Runner (Section 15)', () => {
-  it('passes reference solutions for all >= 10 SQL_EXERCISES in isolated :memory: DBs', async () => {
-    expect(SQL_EXERCISES.length).toBeGreaterThanOrEqual(10)
+  it('passes reference solutions for all 15 SQL_EXERCISES in isolated :memory: DBs', async () => {
+    expect(SQL_EXERCISES.length).toBe(15)
 
     for (const exercise of SQL_EXERCISES) {
       const result = await runSqlPracticeExercise(exercise, exercise.referenceSql)
