@@ -158,6 +158,23 @@ export function getInputGeneratorForProblem(problemId?: string): string | null {
   return PROBLEM_INPUT_GENERATORS[problemId] ?? null
 }
 
+function computeGrowthRatio(timings: readonly { n: number; durationMs: number }[]): number | null {
+  if (timings.length < 2) return null
+  const prev = timings[timings.length - 2]!.durationMs
+  const last = timings[timings.length - 1]!.durationMs
+  let ratio = prev >= 0.2 ? Number((last / prev).toFixed(2)) : null
+  if (timings.length >= 3) {
+    const prev2 = timings[timings.length - 3]!.durationMs
+    if (prev2 >= 0.2 && last >= 3.0) {
+      const fourXRatio = last / prev2
+      if (fourXRatio >= 11.0 && (ratio === null || ratio < 3.2)) {
+        ratio = Number(Math.sqrt(fourXRatio).toFixed(2))
+      }
+    }
+  }
+  return ratio
+}
+
 export async function runEmpiricalScaling(params: {
   code: string
   functionName: string
@@ -182,33 +199,39 @@ export async function runEmpiricalScaling(params: {
       trustedLocalCodeOptIn: params.trustedLocalCodeOptIn === true,
     })
 
-  const bench = await runner.executeBenchmark({
-    code: params.code,
-    functionName: params.functionName,
-    inputGeneratorExpr,
-    sizes,
-    repetitions: params.repetitions ?? 5,
-    trustedLocalCodeOptIn: params.trustedLocalCodeOptIn,
-    codeOrigin: params.codeOrigin,
-  })
+  const runOnce = () =>
+    runner.executeBenchmark({
+      code: params.code,
+      functionName: params.functionName,
+      inputGeneratorExpr,
+      sizes,
+      repetitions: params.repetitions ?? 7,
+      trustedLocalCodeOptIn: params.trustedLocalCodeOptIn,
+      codeOrigin: params.codeOrigin,
+    })
 
-  const timings = bench.timings
-  if (timings.length >= 2) {
-    const prev = timings[timings.length - 2]!.durationMs
-    const last = timings[timings.length - 1]!.durationMs
-    let ratio = prev >= 0.2 ? Number((last / prev).toFixed(2)) : null
-    if (timings.length >= 3) {
-      const prev2 = timings[timings.length - 3]!.durationMs
-      if (prev2 >= 0.2 && last >= 3.0) {
-        const fourXRatio = last / prev2
-        if (fourXRatio >= 11.0 && (ratio === null || ratio < 3.2)) {
-          ratio = Number(Math.sqrt(fourXRatio).toFixed(2))
-        }
-      }
+  const first = await runOnce()
+  let timings = first.timings
+  let ratio = computeGrowthRatio(timings)
+
+  // Under parallel CPU contention, a single OS scheduling spike on N=800 can depress
+  // T(2N)/T(N) into the borderline zone. Re-sample 2 more runs and take per-N medians.
+  const lastDuration = timings.length > 0 ? timings[timings.length - 1]!.durationMs : 0
+  if (timings.length >= 2 && ratio !== null && ratio >= 1.8 && ratio < 3.2 && lastDuration >= 2.5) {
+    const [second, third] = await Promise.all([runOnce(), runOnce()])
+    const validRuns = [first.timings, second.timings, third.timings].filter(
+      (t) => t.length === timings.length
+    )
+    if (validRuns.length === 3) {
+      timings = timings.map((entry, idx) => {
+        const samples = validRuns.map((r) => r[idx]!.durationMs).sort((a, b) => a - b)
+        return { n: entry.n, durationMs: samples[1]! }
+      })
+      ratio = computeGrowthRatio(timings)
     }
-    return { timings, ratio }
   }
-  return { timings, ratio: null }
+
+  return { timings, ratio }
 }
 
 export function detectMistakesFromExecution(

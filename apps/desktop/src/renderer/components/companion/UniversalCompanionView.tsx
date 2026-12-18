@@ -44,6 +44,11 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
   const [memContent, setMemContent] = useState('')
   const [memSessionOnly, setMemSessionOnly] = useState(false)
   const [exportPreview, setExportPreview] = useState<string | null>(null)
+  const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null)
+  const [editMemContent, setEditMemContent] = useState('')
+  const [editMemCategory, setEditMemCategory] = useState<PersonalMemoryCategory>('LEARNING_PREFERENCE')
+  const [editMemScope, setEditMemScope] = useState<PersonalMemoryScope>('GLOBAL')
+  const [editMemError, setEditMemError] = useState<string | null>(null)
 
   // Workflows state
   const [selectedWorkflow, setSelectedWorkflow] = useState<WorkflowKind>('WEEKLY_REFLECTION')
@@ -127,8 +132,52 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
   const handleDeleteMemory = async (id: string) => {
     const bridge = getDesktopBridge()
     if (!bridge?.companionDeleteMemory) return
+    if (editingMemoryId === id) {
+      setEditingMemoryId(null)
+      setEditMemError(null)
+    }
     await bridge.companionDeleteMemory(id)
     await loadState()
+  }
+
+  const handleStartEditMemory = (mem: PersonalMemoryRecord) => {
+    setEditingMemoryId(mem.id)
+    setEditMemContent(mem.content)
+    setEditMemCategory(mem.category)
+    setEditMemScope(mem.scope)
+    setEditMemError(null)
+  }
+
+  const handleCancelEditMemory = () => {
+    setEditingMemoryId(null)
+    setEditMemContent('')
+    setEditMemError(null)
+  }
+
+  const handleSaveCorrection = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingMemoryId) return
+    const trimmed = editMemContent.trim()
+    if (!trimmed) {
+      setEditMemError('Memory content cannot be empty.')
+      return
+    }
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionCorrectMemory) return
+    try {
+      setEditMemError(null)
+      await bridge.companionCorrectMemory({
+        id: editingMemoryId,
+        content: trimmed,
+        category: editMemCategory,
+        scope: editMemScope,
+      })
+      setEditingMemoryId(null)
+      setEditMemContent('')
+      await loadState()
+    } catch (err) {
+      setEditMemError(err instanceof Error ? err.message : 'Failed to save memory correction.')
+    }
   }
 
   const handleToggleCategory = async (category: PersonalMemoryCategory, disabled: boolean) => {
@@ -667,50 +716,172 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                     border: `1px solid ${tokens.borderHairline}`,
                     backgroundColor: tokens.bgSurface,
                     display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '10px',
+                    flexDirection: 'column',
+                    gap: '8px',
                   }}
                 >
-                  <div>
-                    <div style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: mem.disabled ? '#E06C75' : tokens.accentBrass }}>
-                      {mem.category} • {mem.scope} • {mem.retentionPolicy}
-                      {mem.disabled ? ' • [DISABLED]' : ''}
+                  {editingMemoryId === mem.id ? (
+                    <form
+                      onSubmit={handleSaveCorrection}
+                      style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+                    >
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <select
+                          aria-label="Correction category"
+                          value={editMemCategory}
+                          onChange={(e) => setEditMemCategory(e.target.value as PersonalMemoryCategory)}
+                          style={{
+                            padding: '5px 8px',
+                            borderRadius: '5px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: tokens.textPrimary,
+                            fontSize: '11.5px',
+                          }}
+                        >
+                          {PERSONAL_MEMORY_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Correction scope"
+                          value={editMemScope}
+                          onChange={(e) => setEditMemScope(e.target.value as PersonalMemoryScope)}
+                          style={{
+                            padding: '5px 8px',
+                            borderRadius: '5px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: tokens.textPrimary,
+                            fontSize: '11.5px',
+                          }}
+                        >
+                          {(['GLOBAL', 'STUDY', 'DSA', 'PROJECTS', 'RADAR', 'CAREER'] as const).map((sc) => (
+                            <option key={sc} value={sc}>
+                              {sc}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <input
+                        type="text"
+                        aria-label="Edit memory content"
+                        value={editMemContent}
+                        onChange={(e) => setEditMemContent(e.target.value)}
+                        style={{
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          padding: '7px 10px',
+                          borderRadius: '5px',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          backgroundColor: tokens.bgMain,
+                          color: tokens.textPrimary,
+                          fontSize: '12.5px',
+                        }}
+                      />
+                      {editMemError && (
+                        <div style={{ fontSize: '11.5px', color: '#E06C75' }}>{editMemError}</div>
+                      )}
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="submit"
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: '4px',
+                            border: 'none',
+                            backgroundColor: tokens.accentBrass,
+                            color: '#101214',
+                            fontWeight: 600,
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Save Correction
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCancelEditMemory}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: '4px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: tokens.textSecondary,
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: mem.disabled ? '#E06C75' : tokens.accentBrass }}>
+                          {mem.category} • {mem.scope} • {mem.retentionPolicy}
+                          {mem.disabled ? ' • [DISABLED]' : ''}
+                        </div>
+                        <div style={{ fontSize: '12.5px', marginTop: '3px', opacity: mem.disabled ? 0.65 : 1 }}>{mem.content}</div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditMemory(mem)}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: tokens.accentBrass,
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleMemoryDisabled(mem)}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: tokens.textSecondary,
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {mem.disabled ? 'Enable' : 'Disable'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteMemory(mem.id)}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: '4px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: '#E06C75',
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                    <div style={{ fontSize: '12.5px', marginTop: '3px', opacity: mem.disabled ? 0.65 : 1 }}>{mem.content}</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button
-                      type="button"
-                      onClick={() => void handleToggleMemoryDisabled(mem)}
-                      style={{
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        border: `1px solid ${tokens.borderMuted}`,
-                        backgroundColor: tokens.bgMain,
-                        color: tokens.textSecondary,
-                        fontSize: '11px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {mem.disabled ? 'Enable' : 'Disable'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteMemory(mem.id)}
-                      style={{
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        border: `1px solid ${tokens.borderMuted}`,
-                        backgroundColor: tokens.bgMain,
-                        color: '#E06C75',
-                        fontSize: '11px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  )}
                 </div>
               ))
             )}

@@ -10,6 +10,7 @@ import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import {
   authorizeToolExecution,
   type PersonalMemoryCategory,
+  type PersonalMemoryScope,
   type ToolAuthorizationDecision,
 } from '@portolan/domain'
 import {
@@ -106,6 +107,51 @@ export function registerCompanionIpcHandlers(deps: CompanionIpcDeps): void {
     }
     return memStore().saveMemory(payload)
   })
+
+  deps.handle(
+    'portolan:companion:correct-memory',
+    async (
+      event,
+      payload: {
+        id: string
+        content: string
+        category?: PersonalMemoryCategory
+        scope?: PersonalMemoryScope
+      }
+    ) => {
+      assertSender(event)
+      if (!payload || typeof payload.id !== 'string' || !payload.id.trim()) {
+        throw new Error('Memory id is required.')
+      }
+      if (typeof payload.content !== 'string' || !payload.content.trim()) {
+        throw new Error('Memory content cannot be empty.')
+      }
+      const storage = memStore()
+      const updated = storage.correctMemory(payload.id.trim(), {
+        content: payload.content,
+        ...(payload.category !== undefined ? { category: payload.category } : {}),
+        ...(payload.scope !== undefined ? { scope: payload.scope } : {}),
+      })
+      if (updated) {
+        storage.logToolInvocation({
+          toolId: 'correct_personal_memory',
+          tier: 'USER_APPROVED_WRITE',
+          allowed: true,
+          reason: 'USER_APPROVED_WRITE_PERMITTED',
+          requestedByModel: false,
+          userApproved: true,
+          externalConsentGranted: false,
+          payloadSummary: JSON.stringify({
+            id: updated.id,
+            category: updated.category,
+            scope: updated.scope,
+            contentLength: updated.content.length,
+          }),
+        })
+      }
+      return updated
+    }
+  )
 
   deps.handle('portolan:companion:delete-memory', async (event, payload: { id: string }) => {
     assertSender(event)

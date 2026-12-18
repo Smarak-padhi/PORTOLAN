@@ -968,6 +968,12 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:companion:get-state', input ?? {}),
   companionSaveMemory: async (input: Record<string, unknown>) =>
     ipcRenderer.invoke('portolan:companion:save-memory', input),
+  companionCorrectMemory: async (input: {
+    id: string
+    content: string
+    category?: string
+    scope?: string
+  }) => ipcRenderer.invoke('portolan:companion:correct-memory', input),
   companionDeleteMemory: async (id: string) =>
     ipcRenderer.invoke('portolan:companion:delete-memory', { id }),
   companionToggleMemoryCategory: async (category: string, disabled: boolean) =>

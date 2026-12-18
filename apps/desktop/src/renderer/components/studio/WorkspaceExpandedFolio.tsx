@@ -1,6 +1,6 @@
 import React from 'react'
 import { FolioThemeTokens } from './telemetryCodexTokens.js'
-import { renderMarkdownWithMath } from './FloatingPanels.js'
+import { renderMarkdownWithMath } from '../../utils/markdown.js'
 import { RichContentPayload } from './SpecialistEngine.js'
 import { ArrowLeft, BookOpen, ExternalLink, Check, Copy, Sparkles, FileText, BarChart2 } from 'lucide-react'
 

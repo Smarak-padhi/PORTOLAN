@@ -1961,6 +1961,12 @@ export interface PortolanDesktopBridge {
     sourceRef?: string
     disabled?: boolean
   }): Promise<import('@portolan/domain').PersonalMemoryRecord>
+  companionCorrectMemory?(input: {
+    id: string
+    content: string
+    category?: import('@portolan/domain').PersonalMemoryCategory
+    scope?: import('@portolan/domain').PersonalMemoryScope
+  }): Promise<import('@portolan/domain').PersonalMemoryRecord | null>
   companionDeleteMemory?(id: string): Promise<{ deleted: boolean }>
   companionToggleMemoryCategory?(
     category: import('@portolan/domain').PersonalMemoryCategory,

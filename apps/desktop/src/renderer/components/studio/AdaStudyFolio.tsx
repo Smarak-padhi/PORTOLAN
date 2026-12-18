@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { FolioThemeTokens } from './telemetryCodexTokens.js'
-import { renderMarkdownWithMath } from './FloatingPanels.js'
+import { renderMarkdownWithMath } from '../../utils/markdown.js'
 import { getDesktopBridge } from '../../bridge.js'
 import {
   StudyFlashcard,

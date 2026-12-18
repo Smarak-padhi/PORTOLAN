@@ -507,4 +507,143 @@ describe('Phase 7 Slice 3: Companion Memory, Context Intelligence, Search & IPC'
     expect(recallAt5).toBeGreaterThanOrEqual(0.8)
     expect(mrrAt5).toBeGreaterThanOrEqual(0.7)
   })
+
+  it('7. portolan:companion:correct-memory validates sender/inputs, logs non-sensitive audit, propagates to search & context, and preserves profile isolation', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'portolan-p8-correct-mem-'))
+    const dbA = new DatabaseSync(path.join(tmpDir, 'profileA.db'))
+    const dbB = new DatabaseSync(path.join(tmpDir, 'profileB.db'))
+    try {
+      for (const db of [dbA, dbB]) {
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS courses (id TEXT PRIMARY KEY, code TEXT NOT NULL, title TEXT NOT NULL, term TEXT, department TEXT, folder_path TEXT);
+          CREATE TABLE IF NOT EXISTS flashcards (id TEXT PRIMARY KEY, subject TEXT, due TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS dsa_attempts (id TEXT PRIMARY KEY, problem_id TEXT NOT NULL, topic_id TEXT NOT NULL, language TEXT NOT NULL, code TEXT NOT NULL, passed INTEGER NOT NULL, passed_count INTEGER NOT NULL, total_count INTEGER NOT NULL, assistance_level INTEGER NOT NULL, duration_ms INTEGER NOT NULL, detected_mistakes_json TEXT NOT NULL, complexity_category TEXT, attempted_at TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS dsa_mistakes (category TEXT PRIMARY KEY, count INTEGER NOT NULL, last_seen_at TEXT NOT NULL, last_problem_id TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS compass_dispositions (item_id TEXT PRIMARY KEY, disposition TEXT NOT NULL, updated_at TEXT NOT NULL);
+        `)
+        new SqliteProjectStorage(db)
+        new SqliteRadarStorage(db)
+        new SqliteCareerStorage(db)
+      }
+
+      const memA = new SqliteMemoryAndKnowledgeStorage(dbA)
+      const evA = new SqliteEvidenceStorage(dbA)
+      const searchA = new UnifiedSearchService(dbA)
+      const ctxA = new CompanionContextService({
+        db: dbA,
+        memoryStorage: memA,
+        evidenceStorage: evA,
+        searchService: searchA,
+      })
+
+      const memB = new SqliteMemoryAndKnowledgeStorage(dbB)
+      const evB = new SqliteEvidenceStorage(dbB)
+      const searchB = new UnifiedSearchService(dbB)
+      const ctxB = new CompanionContextService({
+        db: dbB,
+        memoryStorage: memB,
+        evidenceStorage: evB,
+        searchService: searchB,
+      })
+
+      const handlersA = new Map<string, (event: any, ...args: any[]) => Promise<unknown> | unknown>()
+      const handlersB = new Map<string, (event: any, ...args: any[]) => Promise<unknown> | unknown>()
+      let rejectSender = false
+
+      registerCompanionIpcHandlers({
+        handle: (ch, fn) => handlersA.set(ch, fn),
+        validateSender: () =>
+          rejectSender
+            ? { valid: false, code: 'UNAUTHORIZED', message: 'Untrusted sender' }
+            : { valid: true },
+        winGetter: () => ({ id: 1 } as any),
+        companionWinGetter: () => null,
+        getMemoryStorage: () => memA,
+        getContextService: () => ctxA,
+      })
+
+      registerCompanionIpcHandlers({
+        handle: (ch, fn) => handlersB.set(ch, fn),
+        validateSender: () => ({ valid: true }),
+        winGetter: () => ({ id: 2 } as any),
+        companionWinGetter: () => null,
+        getMemoryStorage: () => memB,
+        getContextService: () => ctxB,
+      })
+
+      const correctA = handlersA.get('portolan:companion:correct-memory')!
+      const correctB = handlersB.get('portolan:companion:correct-memory')!
+
+      const saved = memA.saveMemory({
+        category: 'LEARNING_PREFERENCE',
+        scope: 'STUDY',
+        content: 'Prefer morning flashcards for quicksort',
+      })
+
+      // Unauthorized sender is rejected
+      rejectSender = true
+      await expect(
+        correctA({}, { id: saved.id, content: 'Prefer evening flashcards for mergesort' })
+      ).rejects.toThrow(/IPC_UNAUTHORIZED/)
+      rejectSender = false
+
+      // Empty id or content is rejected
+      await expect(correctA({}, { id: '   ', content: 'Valid content' })).rejects.toThrow(/Memory id is required/)
+      await expect(correctA({}, { id: saved.id, content: '   ' })).rejects.toThrow(/Memory content cannot be empty/)
+
+      // Profile B cannot mutate Profile A's memory
+      const crossProfileResult = await correctB(
+        {},
+        { id: saved.id, content: 'Cross-profile overwrite attempt' }
+      )
+      expect(crossProfileResult).toBeNull()
+      expect(memA.listActiveMemories()[0]?.content).toBe('Prefer morning flashcards for quicksort')
+
+      // Valid correction in Profile A
+      const corrected = (await correctA(
+        {},
+        {
+          id: saved.id,
+          content: 'Prefer evening diagram walkthroughs for Dijkstra',
+          category: 'STUDY_HABIT',
+          scope: 'DSA',
+        }
+      )) as any
+
+      expect(corrected).not.toBeNull()
+      expect(corrected.content).toBe('Prefer evening diagram walkthroughs for Dijkstra')
+      expect(corrected.category).toBe('STUDY_HABIT')
+      expect(corrected.scope).toBe('DSA')
+
+      // Non-sensitive audit entry recorded
+      const audits = memA.listToolAudit(10)
+      const correctAudit = audits.find((a) => a.toolId === 'correct_personal_memory')
+      expect(correctAudit).toBeDefined()
+      expect(correctAudit?.allowed).toBe(true)
+      expect(correctAudit?.reason).toBe('USER_APPROVED_WRITE_PERMITTED')
+      expect(correctAudit?.payloadSummary).not.toContain('Dijkstra')
+      expect(correctAudit?.payloadSummary).toContain(saved.id)
+
+      // Propagates to UnifiedSearchService
+      expect(searchA.search('quicksort', 8).items.some((i) => i.type === 'memory')).toBe(false)
+      expect(searchA.search('Dijkstra', 8).items.some((i) => i.type === 'memory' && i.id === saved.id)).toBe(true)
+
+      // Propagates to CompanionContextService
+      const ctxRes = await ctxA.queryUniversalCompanion({
+        query: 'What do you remember about my personal preferences for Dijkstra?',
+        destination: 'LOCAL',
+        allowAiSynthesis: false,
+      })
+      expect(ctxRes.answer).toContain('Dijkstra')
+      expect(ctxRes.answer).not.toContain('quicksort')
+
+      // Profile B remains isolated
+      expect(searchB.search('Dijkstra', 8).items).toHaveLength(0)
+      expect(memB.listActiveMemories()).toHaveLength(0)
+    } finally {
+      try { dbA.close() } catch {}
+      try { dbB.close() } catch {}
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  })
 })
