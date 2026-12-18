@@ -58,7 +58,7 @@ jobs:
         shell: pwsh
         run: |
           Set-Location dist-package
-          $files = Get-ChildItem -File -Include *.exe,*.zip | Sort-Object Name
+          $files = Get-ChildItem -Path . -File | Where-Object { $_.Extension -in '.exe', '.zip' } | Sort-Object Name
           $lines = foreach ($f in $files) {
             $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($f.Name)"
