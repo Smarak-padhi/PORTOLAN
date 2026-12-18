@@ -17,6 +17,7 @@ Thumbs.db
 .portolan-test-*
 .gravitas-test-*
 eng.traineddata
+audit/
 audit/*.zip
 audit/architecture-004/
 audit/architecture-005/
