@@ -17,6 +17,7 @@ import {
   type PortolanThemeId,
 } from '../studio/telemetryCodexTokens.js'
 import { getDesktopBridge } from '../../bridge.js'
+import { PortolanCheckbox } from '../ui/index.js'
 import type { LocalProfileRecord } from '@gravitas/core'
 import type {
   PersonalCompassProfile,
@@ -454,33 +455,30 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
               </label>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={reducedMotion}
-                  onChange={(e) => {
-                    onToggleReducedMotion?.(e.target.checked)
-                    onUpdateAppearancePrefs?.({ reducedMotion: e.target.checked })
-                  }}
-                />
-                <span>Reduce animations &amp; character motion</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={appearancePrefs.decorativeIllustrations}
-                  onChange={(e) => onUpdateAppearancePrefs?.({ decorativeIllustrations: e.target.checked })}
-                />
-                <span>Show decorative Folio illustrations</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={appearancePrefs.lowMemoryMode}
-                  onChange={(e) => onUpdateAppearancePrefs?.({ lowMemoryMode: e.target.checked })}
-                />
-                <span>Low-memory mode (defer heavy background caches)</span>
-              </label>
+              <PortolanCheckbox
+                size="sm"
+                accent="brass"
+                checked={reducedMotion}
+                onChange={(checked) => {
+                  onToggleReducedMotion?.(checked)
+                  onUpdateAppearancePrefs?.({ reducedMotion: checked })
+                }}
+                label={<span style={{ fontSize: '12.5px', color: tokens.textPrimary }}>Reduce animations &amp; character motion</span>}
+              />
+              <PortolanCheckbox
+                size="sm"
+                accent="brass"
+                checked={appearancePrefs.decorativeIllustrations}
+                onChange={(checked) => onUpdateAppearancePrefs?.({ decorativeIllustrations: checked })}
+                label={<span style={{ fontSize: '12.5px', color: tokens.textPrimary }}>Show decorative Folio illustrations</span>}
+              />
+              <PortolanCheckbox
+                size="sm"
+                accent="brass"
+                checked={appearancePrefs.lowMemoryMode}
+                onChange={(checked) => onUpdateAppearancePrefs?.({ lowMemoryMode: checked })}
+                label={<span style={{ fontSize: '12.5px', color: tokens.textPrimary }}>Low-memory mode (defer heavy background caches)</span>}
+              />
             </div>
           </div>
         ) : (
@@ -625,14 +623,19 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
           </div>
         </section>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', marginBottom: '16px', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
+        <div style={{ marginBottom: '16px' }}>
+          <PortolanCheckbox
+            size="sm"
+            accent="brass"
             checked={personalizationEnabled}
-            onChange={(e) => setPersonalizationEnabled(e.target.checked)}
+            onChange={setPersonalizationEnabled}
+            label={
+              <span style={{ fontSize: '12px', color: tokens.textPrimary }}>
+                Opt-in: Use Personal Compass context in Socratic Sessions (never overrides citations or guardrails)
+              </span>
+            }
           />
-          <span>Opt-in: Use Personal Compass context in Socratic Sessions (never overrides citations or guardrails)</span>
-        </label>
+        </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', gap: '8px' }}>

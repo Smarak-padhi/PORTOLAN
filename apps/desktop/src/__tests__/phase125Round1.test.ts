@@ -93,4 +93,39 @@ describe('Phase 12.5 Round 1 — UI Primitives, Navigation, Palette, Splits & P0
     expect(compassSrc).toContain('portolan_compass_order_')
     expect(compassSrc).toContain('portolan_compass_duration_')
   })
+
+  it('replaces native checkbox inputs across TSX workspaces with PortolanCheckbox', () => {
+    const walkTsx = (dir: string): string[] => {
+      const out: string[] = []
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) out.push(...walkTsx(full))
+        else if (entry.name.endsWith('.tsx')) out.push(full)
+      }
+      return out
+    }
+    const tsxFiles = walkTsx(RENDERER_DIR)
+    const offenders = tsxFiles.filter((filePath) => {
+      if (filePath.endsWith('PortolanCheckbox.tsx')) return false
+      const src = fs.readFileSync(filePath, 'utf8')
+      return /type=["']checkbox["']/.test(src)
+    })
+    expect(offenders).toEqual([])
+  })
+
+  it('passes profileId to all ResizableSplitPane workspaces and avoids 100% + 8px overflow', () => {
+    const splitSrc = fs.readFileSync(path.join(RENDERER_DIR, 'components/ui/ResizableSplitPane.tsx'), 'utf8')
+    expect(splitSrc).toContain("const secondaryFlex =\n    collapsed === 'secondary'\n      ? '0 0 0%'\n      : '1 1 0%'")
+
+    const splitConsumers = [
+      'components/dsa/DsaWorkspace.tsx',
+      'components/courses/AcademicIntelligencePanel.tsx',
+      'components/projects/ProjectStudioWorkspace.tsx',
+      'components/career/CareerWorkspace.tsx',
+    ]
+    for (const rel of splitConsumers) {
+      const src = fs.readFileSync(path.join(RENDERER_DIR, rel), 'utf8')
+      expect(src, `${rel} should pass profileId to ResizableSplitPane`).toContain('profileId={profileId}')
+    }
+  })
 })

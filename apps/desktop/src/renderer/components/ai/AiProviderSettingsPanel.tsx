@@ -21,6 +21,7 @@ import type { SiwcPublicStatus } from '@gravitas/gateways'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { getDesktopBridge } from '../../bridge.js'
 import { Shield, Key, CheckCircle2, AlertTriangle, RefreshCw, LogOut, Zap } from 'lucide-react'
+import { PortolanCheckbox } from '../ui/index.js'
 
 export interface AiProviderSettingsPanelProps {
   readonly tokens: FolioThemeTokens
@@ -332,23 +333,26 @@ export const AiProviderSettingsPanel: React.FC<AiProviderSettingsPanelProps> = (
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontWeight: 700, fontSize: '12px' }}>Active AI Runtime</span>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: tokens.textMuted, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={settings?.allowExplicitFallback === true}
-              onChange={async (e) => {
-                const bridge = getDesktopBridge()
-                if (!bridge?.aiUpdateSettings) return
-                try {
-                  await bridge.aiUpdateSettings({ allowExplicitFallback: e.target.checked })
-                  await loadState()
-                } catch (err: any) {
-                  setErrorMessage(err?.message || 'Failed to update fallback setting.')
-                }
-              }}
-            />
-            <span>Allow fallback to offline Mode 0 (never silently to cloud)</span>
-          </label>
+          <PortolanCheckbox
+            size="sm"
+            accent="brass"
+            checked={settings?.allowExplicitFallback === true}
+            onChange={async (checked) => {
+              const bridge = getDesktopBridge()
+              if (!bridge?.aiUpdateSettings) return
+              try {
+                await bridge.aiUpdateSettings({ allowExplicitFallback: checked })
+                await loadState()
+              } catch (err: any) {
+                setErrorMessage(err?.message || 'Failed to update fallback setting.')
+              }
+            }}
+            label={
+              <span style={{ fontSize: '11px', color: tokens.textMuted }}>
+                Allow fallback to offline Mode 0 (never silently to cloud)
+              </span>
+            }
+          />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -490,14 +494,13 @@ export const AiProviderSettingsPanel: React.FC<AiProviderSettingsPanelProps> = (
               <code>{siwcStatus.planPermission}</code>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={settings?.consentByProvider?.['chatgpt-siwc'] === true}
-                  onChange={(e) => void handleToggleConsent('chatgpt-siwc', e.target.checked)}
-                />
-                <span>Allow external data egress to ChatGPT Responses API</span>
-              </label>
+              <PortolanCheckbox
+                size="sm"
+                accent="brass"
+                checked={settings?.consentByProvider?.['chatgpt-siwc'] === true}
+                onChange={(checked) => void handleToggleConsent('chatgpt-siwc', checked)}
+                label={<span>Allow external data egress to ChatGPT Responses API</span>}
+              />
               <button
                 type="button"
                 onClick={() => void handleSiwcDisconnect()}
@@ -640,14 +643,13 @@ export const AiProviderSettingsPanel: React.FC<AiProviderSettingsPanelProps> = (
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '11px' }}>
-                  <input
-                    type="checkbox"
-                    checked={consentGranted}
-                    onChange={(e) => void handleToggleConsent(pid, e.target.checked)}
-                  />
-                  <span>Grant explicit external egress consent</span>
-                </label>
+                <PortolanCheckbox
+                  size="sm"
+                  accent="brass"
+                  checked={consentGranted}
+                  onChange={(checked) => void handleToggleConsent(pid, checked)}
+                  label={<span style={{ fontSize: '11px' }}>Grant explicit external egress consent</span>}
+                />
                 <button
                   type="button"
                   onClick={() => void handleTestConnection(pid)}

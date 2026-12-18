@@ -1449,6 +1449,7 @@ export const App: React.FC = () => {
                 {courseFlow.mode === 'HUB' && (
                   <CourseHub
                     tokens={currentTokens}
+                    profileId={activeProfileId}
                     onOpenCourse={(courseId) => setCourseFlow({ mode: 'WORKSPACE', courseId })}
                   />
                 )}
@@ -1553,6 +1554,7 @@ export const App: React.FC = () => {
               >
                 <DsaWorkspace
                   tokens={currentTokens}
+                  profileId={activeProfileId}
                   appearancePrefs={appearancePrefs}
                   onUpdateAppearancePrefs={updateAppearancePrefs}
                 />
@@ -1576,6 +1578,7 @@ export const App: React.FC = () => {
               >
                 <ProjectStudioWorkspace
                   tokens={currentTokens}
+                  profileId={activeProfileId}
                   onNavigateToDsa={() => setActiveSurface('DSA')}
                 />
               </Suspense>
@@ -1620,6 +1623,7 @@ export const App: React.FC = () => {
               >
                 <CareerWorkspace
                   tokens={currentTokens}
+                  profileId={activeProfileId}
                   onNavigateSurface={(surface) => setActiveSurface(surface)}
                 />
               </Suspense>

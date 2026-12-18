@@ -13,11 +13,13 @@ import { PortolanCheckbox, ResizableSplitPane } from '../ui/index.js'
 interface AcademicIntelligencePanelProps {
   readonly tokens: FolioThemeTokens
   readonly courses: readonly { id: string; code: string; title: string }[]
+  readonly profileId?: string | null
 }
 
 export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps> = ({
   tokens,
   courses,
+  profileId,
 }) => {
   const [subTab, setSubTab] = useState<'SYLLABUS' | 'NAVIGATOR'>('SYLLABUS')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -254,6 +256,7 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
         <div style={{ minHeight: '280px' }}>
           <ResizableSplitPane
             layoutId="academic-syllabus-split"
+            profileId={profileId}
             direction="horizontal"
             defaultRatio={0.5}
             minPrimaryPx={240}
@@ -405,6 +408,7 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
         <div style={{ minHeight: '280px' }}>
           <ResizableSplitPane
             layoutId="academic-navigator-split"
+            profileId={profileId}
             direction="horizontal"
             defaultRatio={0.5}
             minPrimaryPx={240}

@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { PortolanDesktopBridge } from '../../../types.js'
-import { ResizableSplitPane } from '../ui/index.js'
+import { PortolanCheckbox, ResizableSplitPane } from '../ui/index.js'
 
 export interface CareerWorkspaceProps {
   readonly tokens: FolioThemeTokens
+  readonly profileId?: string | null
   readonly onNavigateSurface?: (surface: 'DSA' | 'COURSES' | 'PROJECTS' | 'RADAR' | 'CAREER') => void
 }
 
@@ -22,7 +23,7 @@ const PROVENANCE_BADGES: Record<string, { label: string; color: string }> = {
   UNVERIFIED_CLAIM: { label: 'Unverified Import', color: '#E07A5F' },
 }
 
-export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavigateSurface }) => {
+export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, profileId, onNavigateSurface }) => {
   const [activeTab, setActiveTab] = useState<CareerTab>('NAVIGATOR')
   const [loading, setLoading] = useState(true)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
@@ -467,6 +468,7 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
               <div style={{ minHeight: '520px' }}>
                 <ResizableSplitPane
                   layoutId="career-navigator-split"
+                  profileId={profileId}
                   direction="horizontal"
                   defaultRatio={0.42}
                   minPrimaryPx={260}
@@ -919,7 +921,7 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                         <strong>Inspectable Tailoring Diff (Zero Invented Claims):</strong>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
                           {alignmentResult.tailoringDiff.entries.map((entry: any) => (
-                            <label
+                            <div
                               key={entry.claimId}
                               style={{
                                 display: 'flex',
@@ -932,13 +934,15 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                                 fontSize: '12px',
                               }}
                             >
-                              <input
-                                type="checkbox"
+                              <PortolanCheckbox
+                                size="sm"
+                                accent="brass"
                                 checked={Boolean(approvedEntryIds[entry.claimId])}
-                                onChange={(e) =>
+                                ariaLabel={`Approve tailoring suggestion for ${entry.suggestedFraming}`}
+                                onChange={(checked) =>
                                   setApprovedEntryIds((prev) => ({
                                     ...prev,
-                                    [entry.claimId]: e.target.checked,
+                                    [entry.claimId]: checked,
                                   }))
                                 }
                               />
@@ -946,7 +950,7 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                                 <div>{entry.suggestedFraming}</div>
                                 <div style={{ color: tokens.textMuted }}>{entry.rationale}</div>
                               </div>
-                            </label>
+                            </div>
                           ))}
                         </div>
                         <button

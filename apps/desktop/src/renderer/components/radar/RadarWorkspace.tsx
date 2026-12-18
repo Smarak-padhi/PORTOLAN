@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { PortolanDesktopBridge } from '../../../types.js'
+import { PortolanCheckbox } from '../ui/index.js'
 
 export interface RadarWorkspaceProps {
   readonly tokens: FolioThemeTokens
@@ -921,17 +922,15 @@ export const RadarWorkspace: React.FC<RadarWorkspaceProps> = ({ tokens, onNaviga
                   <div key={field} style={{ marginTop: '10px' }}>
                     <div style={{ fontWeight: 600, fontSize: '12px', marginBottom: '4px' }}>{label}</div>
                     {detail.hackathonWorkspace[field].map((item: any) => (
-                      <label
-                        key={item.id}
-                        style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', marginBottom: '4px', cursor: 'pointer' }}
-                      >
-                        <input
-                          type="checkbox"
+                      <div key={item.id} style={{ marginBottom: '4px' }}>
+                        <PortolanCheckbox
+                          size="sm"
+                          accent="success"
                           checked={item.completed}
                           onChange={() => void handleToggleHackChecklist(field, item.id)}
+                          label={<span style={{ fontSize: '12px', color: tokens.textPrimary }}>{item.label}</span>}
                         />
-                        <span>{item.label}</span>
-                      </label>
+                      </div>
                     ))}
                   </div>
                 ))}
@@ -952,14 +951,19 @@ export const RadarWorkspace: React.FC<RadarWorkspaceProps> = ({ tokens, onNaviga
                 <div style={{ fontSize: '12px', color: tokens.textSecondary, marginBottom: '10px' }}>
                   Current status: <strong>{detail.application?.status ?? 'DISCOVERED'}</strong>
                 </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', marginBottom: '10px' }}>
-                  <input
-                    type="checkbox"
+                <div style={{ marginBottom: '10px' }}>
+                  <PortolanCheckbox
+                    size="sm"
+                    accent="brass"
                     checked={confirmSubmitted}
-                    onChange={(e) => setConfirmSubmitted(e.target.checked)}
+                    onChange={setConfirmSubmitted}
+                    label={
+                      <span style={{ fontSize: '12px', color: tokens.textPrimary }}>
+                        I explicitly confirm submission (required before marking APPLIED — Portolan never auto-submits)
+                      </span>
+                    }
                   />
-                  I explicitly confirm submission (required before marking APPLIED — Portolan never auto-submits)
-                </label>
+                </div>
                 <textarea
                   rows={3}
                   placeholder="Application notes..."

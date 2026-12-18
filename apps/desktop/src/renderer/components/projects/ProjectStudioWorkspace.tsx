@@ -22,6 +22,7 @@ import type {
 
 export interface ProjectStudioWorkspaceProps {
   readonly tokens: FolioThemeTokens
+  readonly profileId?: string | null
   readonly onNavigateToDsa?: () => void
 }
 
@@ -40,6 +41,7 @@ const DISCIPLINES = [
 
 export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
   tokens,
+  profileId,
   onNavigateToDsa,
 }) => {
   const [activeTab, setActiveTab] = useState<StudioTab>('DISCOVERY')
@@ -1243,6 +1245,7 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                         <div style={{ minHeight: '340px' }}>
                           <ResizableSplitPane
                             layoutId="project-repo-split"
+                            profileId={profileId}
                             direction="horizontal"
                             defaultRatio={0.52}
                             minPrimaryPx={240}

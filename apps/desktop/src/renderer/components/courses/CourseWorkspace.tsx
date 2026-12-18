@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { getDesktopBridge } from '../../bridge.js'
+import { PortolanCheckbox } from '../ui/index.js'
 import type {
   CourseRecord,
   CourseDocumentRecord,
@@ -1542,14 +1543,17 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
                 fontSize: '12.5px',
               }}
             />
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: tokens.textSecondary }}>
-              <input
-                type="checkbox"
-                checked={visionConsent}
-                onChange={(e) => setVisionConsent(e.target.checked)}
-              />
-              <span>Explicitly consent to sending this page image to the configured vision provider.</span>
-            </label>
+            <PortolanCheckbox
+              size="sm"
+              accent="brass"
+              checked={visionConsent}
+              onChange={setVisionConsent}
+              label={
+                <span style={{ fontSize: '12px', color: tokens.textSecondary }}>
+                  Explicitly consent to sending this page image to the configured vision provider.
+                </span>
+              }
+            />
             {visionError && (
               <div style={{ fontSize: '12px', color: '#E06C75' }}>{visionError}</div>
             )}

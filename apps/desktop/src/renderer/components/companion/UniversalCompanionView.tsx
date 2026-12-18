@@ -10,6 +10,7 @@ import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { SurfaceMode } from '../studio/InstrumentSpine.js'
 import { getDesktopBridge } from '../../bridge.js'
 import { AiProviderSettingsPanel } from '../ai/AiProviderSettingsPanel.js'
+import { PortolanCheckbox } from '../ui/index.js'
 
 export interface UniversalCompanionViewProps {
   readonly tokens: FolioThemeTokens
@@ -441,14 +442,17 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                     Remove
                   </button>
                 </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: tokens.textSecondary, cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={multimodalConsentChecked}
-                    onChange={(e) => setMultimodalConsentChecked(e.target.checked)}
-                  />
-                  <span>I explicitly consent to sending this image to the configured vision provider (external cloud providers require consent).</span>
-                </label>
+                <PortolanCheckbox
+                  size="sm"
+                  accent="brass"
+                  checked={multimodalConsentChecked}
+                  onChange={setMultimodalConsentChecked}
+                  label={
+                    <span style={{ color: tokens.textSecondary }}>
+                      I explicitly consent to sending this image to the configured vision provider (external cloud providers require consent).
+                    </span>
+                  }
+                />
               </div>
             )}
 
@@ -717,14 +721,13 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                     </option>
                   ))}
                 </select>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: tokens.textSecondary }}>
-                  <input
-                    type="checkbox"
-                    checked={memSessionOnly}
-                    onChange={(e) => setMemSessionOnly(e.target.checked)}
-                  />
-                  Temporary Session Context
-                </label>
+                <PortolanCheckbox
+                  size="sm"
+                  accent="brass"
+                  checked={memSessionOnly}
+                  onChange={setMemSessionOnly}
+                  label={<span style={{ fontSize: '12px', color: tokens.textSecondary }}>Temporary Session Context</span>}
+                />
               </div>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <input

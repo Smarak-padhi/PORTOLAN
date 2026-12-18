@@ -89,6 +89,24 @@ export function ResizableSplitPane({
 
   const [collapsed, setCollapsed] = useState<'primary' | 'secondary' | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [separatorFocused, setSeparatorFocused] = useState(false)
+
+  // Reload persisted ratio if profileId or layoutId changes
+  useEffect(() => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(storageKey)
+        if (raw) {
+          const parsed = JSON.parse(raw) as { ratio?: number }
+          if (typeof parsed.ratio === 'number' && Number.isFinite(parsed.ratio)) {
+            setRatio(Math.min(0.9, Math.max(0.1, parsed.ratio)))
+            return
+          }
+        }
+      }
+    } catch {}
+    setRatio(defaultRatio)
+  }, [storageKey, defaultRatio])
 
   const persistRatio = useCallback(
     (nextRatio: number) => {
@@ -203,18 +221,16 @@ export function ResizableSplitPane({
   }
 
   const isHorizontal = direction === 'horizontal'
-  const primaryBasis =
+  const primaryFlex =
     collapsed === 'primary'
-      ? '0%'
+      ? '0 0 0%'
       : collapsed === 'secondary'
-        ? '100%'
-        : `${(ratio * 100).toFixed(3)}%`
-  const secondaryBasis =
+        ? '1 1 0%'
+        : `0 0 ${(ratio * 100).toFixed(3)}%`
+  const secondaryFlex =
     collapsed === 'secondary'
-      ? '0%'
-      : collapsed === 'primary'
-        ? '100%'
-        : `${((1 - ratio) * 100).toFixed(3)}%`
+      ? '0 0 0%'
+      : '1 1 0%'
 
   return (
     <div
@@ -234,7 +250,7 @@ export function ResizableSplitPane({
     >
       <div
         style={{
-          flex: `0 0 ${primaryBasis}`,
+          flex: primaryFlex,
           minWidth: 0,
           minHeight: 0,
           overflow: 'auto',
@@ -257,6 +273,8 @@ export function ResizableSplitPane({
         onPointerDown={startDrag}
         onDoubleClick={resetToDefault}
         onKeyDown={onSeparatorKeyDown}
+        onFocus={() => setSeparatorFocused(true)}
+        onBlur={() => setSeparatorFocused(false)}
         style={{
           flex: '0 0 auto',
           width: isHorizontal ? '8px' : '100%',
@@ -271,6 +289,10 @@ export function ResizableSplitPane({
           position: 'relative',
           zIndex: 4,
           outline: 'none',
+          boxShadow: separatorFocused
+            ? 'inset 0 0 0 2px var(--portolan-accent-brass, #E8B86D)'
+            : 'none',
+          borderRadius: separatorFocused ? '3px' : 0,
         }}
       >
         <div
@@ -355,7 +377,7 @@ export function ResizableSplitPane({
 
       <div
         style={{
-          flex: `0 0 ${secondaryBasis}`,
+          flex: secondaryFlex,
           minWidth: 0,
           minHeight: 0,
           overflow: 'auto',

@@ -27,6 +27,7 @@ import {
 
 export interface CourseHubProps {
   readonly tokens: FolioThemeTokens
+  readonly profileId?: string | null
   readonly onOpenCourse: (courseId: string) => void
 }
 
@@ -41,7 +42,7 @@ const PRESET_COLORS = [
   '#7F8C8D', // Slate Gray
 ]
 
-export const CourseHub: React.FC<CourseHubProps> = ({ tokens, onOpenCourse }) => {
+export const CourseHub: React.FC<CourseHubProps> = ({ tokens, profileId, onOpenCourse }) => {
   const [courses, setCourses] = useState<readonly CourseWithStats[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -384,7 +385,7 @@ export const CourseHub: React.FC<CourseHubProps> = ({ tokens, onOpenCourse }) =>
         )}
 
         {/* ── ACADEMIC INTELLIGENCE & RESOURCE NAVIGATOR (PHASE 8) ── */}
-        <AcademicIntelligencePanel tokens={tokens} courses={courses} />
+        <AcademicIntelligencePanel tokens={tokens} courses={courses} profileId={profileId} />
 
         {/* ── DISCOVERED ACADEMIC COURSEWORK TRAY ── */}
         {unimportedDiscoveredSubjects.length > 0 && (

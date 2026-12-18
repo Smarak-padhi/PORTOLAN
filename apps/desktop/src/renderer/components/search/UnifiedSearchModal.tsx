@@ -367,6 +367,11 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
         return
       }
       if (entry.kind === 'command') {
+        if (entry.command.id === 'switch-workspace' && !entry.command.payload) {
+          setQuery('@')
+          setSelectedIndex(0)
+          return
+        }
         onExecuteCommand?.(entry.command.id, entry.command.payload)
         restoreFocusAndClose()
         return

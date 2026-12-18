@@ -43,6 +43,7 @@ const DsaCodeEditor = lazy(() => import('./DsaCodeEditor.js'))
 
 interface DsaWorkspaceProps {
   tokens: FolioThemeTokens
+  profileId?: string | null
   appearancePrefs?: AppearancePreferences
   onUpdateAppearancePrefs?: (patch: Partial<AppearancePreferences>) => void
 }
@@ -77,6 +78,7 @@ type WorkspaceTab = 'PRACTICE' | 'VISUALIZE' | 'REVIEWS' | 'EXTERNAL'
 
 export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
   tokens,
+  profileId,
   appearancePrefs,
   onUpdateAppearancePrefs,
 }) => {
@@ -506,6 +508,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
           <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
             <ResizableSplitPane
               layoutId="dsa-main-split"
+              profileId={profileId}
               direction="horizontal"
               defaultRatio={0.46}
               minPrimaryPx={240}
@@ -676,6 +679,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                   <div style={{ flex: 1, minHeight: 0 }}>
                     <ResizableSplitPane
                       layoutId="dsa-editor-split"
+                      profileId={profileId}
                       direction="vertical"
                       defaultRatio={0.62}
                       minPrimaryPx={160}
