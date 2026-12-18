@@ -1,8 +1,24 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   DiscoveredResourceItem,
+  PyqPaper,
+  PyqQuestion,
   UniversitySyllabus,
 } from '@portolan/domain'
+
+export interface ExamRescueConfigRecord {
+  readonly enabled: boolean
+  readonly paused: boolean
+  readonly exams: readonly {
+    readonly id: string
+    readonly courseTitle: string
+    readonly examDateIso: string
+    readonly dailyBudgetMinutes: number
+    readonly prerequisites?: readonly string[]
+    readonly priorityWeight?: number
+  }[]
+  readonly updatedAt: string
+}
 
 export interface GoogleDriveConnectionState {
   readonly connected: boolean
@@ -59,6 +75,25 @@ export class SqliteAcademicIntelligenceStorage {
         connected_at TEXT,
         revoked_at TEXT,
         live_authorized INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS academic_pyq_papers (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        course_code TEXT NOT NULL,
+        exam_year TEXT,
+        semester TEXT,
+        source_ref TEXT NOT NULL,
+        imported_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS academic_exam_rescue (
+        id TEXT PRIMARY KEY,
+        enabled INTEGER NOT NULL,
+        paused INTEGER NOT NULL,
+        exams_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
       );
     `)
   }
@@ -227,5 +262,115 @@ export class SqliteAcademicIntelligenceStorage {
       revokedAt: now,
       liveAuthorized: false,
     })
+  }
+
+  savePyqPaper(paper: PyqPaper): PyqPaper {
+    this.db
+      .prepare(
+        `INSERT INTO academic_pyq_papers
+          (id, title, course_code, exam_year, semester, source_ref, imported_at, payload_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           title = excluded.title,
+           course_code = excluded.course_code,
+           exam_year = excluded.exam_year,
+           semester = excluded.semester,
+           source_ref = excluded.source_ref,
+           payload_json = excluded.payload_json`
+      )
+      .run(
+        paper.id,
+        paper.title,
+        paper.courseCode,
+        paper.examYear ?? null,
+        paper.semester ?? null,
+        paper.sourceRef,
+        paper.importedAt,
+        JSON.stringify(paper)
+      )
+    return paper
+  }
+
+  listPyqPapers(): PyqPaper[] {
+    const rows = this.db
+      .prepare('SELECT payload_json FROM academic_pyq_papers ORDER BY imported_at DESC')
+      .all() as Array<{ payload_json: string }>
+    return rows.map((r) => JSON.parse(r.payload_json) as PyqPaper)
+  }
+
+  correctPyqQuestion(
+    paperId: string,
+    questionId: string,
+    patch: { readonly text?: string; readonly marks?: number | null; readonly unitNumber?: number | null; readonly unitTitle?: string }
+  ): PyqPaper | null {
+    const row = this.db
+      .prepare('SELECT payload_json FROM academic_pyq_papers WHERE id = ?')
+      .get(paperId) as { payload_json: string } | undefined
+    if (!row) return null
+    const paper = JSON.parse(row.payload_json) as PyqPaper
+    const updatedQuestions: PyqQuestion[] = paper.questions.map((q) => {
+      if (q.id !== questionId) return q
+      return {
+        ...q,
+        ...(patch.text !== undefined ? { text: patch.text } : {}),
+        ...(patch.marks !== undefined ? { marks: patch.marks } : {}),
+        ...(patch.unitNumber !== undefined ? { unitNumber: patch.unitNumber } : {}),
+        ...(patch.unitTitle !== undefined ? { unitTitle: patch.unitTitle } : {}),
+        userCorrected: true,
+      }
+    })
+    const updated: PyqPaper = { ...paper, questions: updatedQuestions }
+    return this.savePyqPaper(updated)
+  }
+
+  deletePyqPaper(id: string): boolean {
+    const res = this.db.prepare('DELETE FROM academic_pyq_papers WHERE id = ?').run(id)
+    return Number(res.changes) > 0
+  }
+
+  getExamRescueConfig(): ExamRescueConfigRecord {
+    const row = this.db
+      .prepare('SELECT * FROM academic_exam_rescue WHERE id = ?')
+      .get('default') as Record<string, unknown> | undefined
+    if (!row) {
+      return {
+        enabled: false,
+        paused: false,
+        exams: [],
+        updatedAt: new Date().toISOString(),
+      }
+    }
+    return {
+      enabled: Number(row.enabled) === 1,
+      paused: Number(row.paused) === 1,
+      exams: JSON.parse(String(row.exams_json || '[]')),
+      updatedAt: String(row.updated_at),
+    }
+  }
+
+  saveExamRescueConfig(input: {
+    readonly enabled: boolean
+    readonly paused?: boolean
+    readonly exams: ExamRescueConfigRecord['exams']
+  }): ExamRescueConfigRecord {
+    const now = new Date().toISOString()
+    const record: ExamRescueConfigRecord = {
+      enabled: Boolean(input.enabled),
+      paused: Boolean(input.paused),
+      exams: input.exams,
+      updatedAt: now,
+    }
+    this.db
+      .prepare(
+        `INSERT INTO academic_exam_rescue (id, enabled, paused, exams_json, updated_at)
+         VALUES ('default', ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           enabled = excluded.enabled,
+           paused = excluded.paused,
+           exams_json = excluded.exams_json,
+           updated_at = excluded.updated_at`
+      )
+      .run(record.enabled ? 1 : 0, record.paused ? 1 : 0, JSON.stringify(record.exams), now)
+    return record
   }
 }

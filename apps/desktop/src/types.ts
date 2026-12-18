@@ -2078,6 +2078,33 @@ export interface PortolanDesktopBridge {
   academicGdriveStatus?(): Promise<any>
   academicGdriveConnect?(input?: { accountHint?: string; liveAuthorized?: boolean }): Promise<any>
   academicGdriveRevoke?(): Promise<any>
+  academicPyqParseImport?(input: {
+    rawText: string
+    title?: string
+    courseCode?: string
+    examYear?: string
+    semester?: string
+    sourceRef?: string
+    syllabusId?: string
+    save?: boolean
+  }): Promise<{ paper: import('@portolan/domain').PyqPaper; frequency: import('@portolan/domain').PyqTopicFrequency[] }>
+  academicPyqList?(): Promise<{
+    papers: import('@portolan/domain').PyqPaper[]
+    frequency: import('@portolan/domain').PyqTopicFrequency[]
+    practice: { practicePrompts: import('@portolan/domain').PyqPracticePrompt[]; flashcards: any[] }
+  }>
+  academicPyqCorrectQuestion?(input: {
+    paperId: string
+    questionId: string
+    text?: string
+    marks?: number | null
+    unitNumber?: number | null
+    unitTitle?: string
+  }): Promise<{ paper: import('@portolan/domain').PyqPaper; frequency: import('@portolan/domain').PyqTopicFrequency[] }>
+  academicPyqDelete?(id: string): Promise<{ deleted: boolean }>
+  academicPyqGenerateFlashcards?(input?: { unitNumber?: number; topic?: string }): Promise<{ createdCount: number }>
+  academicRescueGet?(): Promise<any>
+  academicRescueSave?(input: { enabled: boolean; paused?: boolean; exams: any[] }): Promise<any>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

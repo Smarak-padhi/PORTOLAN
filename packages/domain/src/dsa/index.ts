@@ -1,5 +1,6 @@
 export * from './types.js'
 export * from './curriculum.js'
+export * from './mistakeIntelligence.js'
 export {
   DSA_PROBLEMS_EXPANSION,
   validateDsaCurriculumPack,

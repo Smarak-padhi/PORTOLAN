@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { IpcMainInvokeEvent, BrowserWindow } from 'electron'
 import {
+  classifyDsaMistakeProfile,
   DSA_CURRICULUM_TOPICS,
   DSA_PROBLEMS,
   getDsaProblemById,
   mapDsaOutcomeToEvidenceLevel,
+  recommendAdaptiveRemediation,
   type AssistanceLevel,
   type DsaAttemptRecord,
   type DsaDifficulty,
@@ -185,6 +187,7 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       assistanceLevel?: unknown
       trustedLocalCodeOptIn?: unknown
       codeOrigin?: unknown
+      selfReportedUncertain?: unknown
     } | undefined
     if (!p || typeof p.problemId !== 'string' || typeof p.code !== 'string') {
       throw new Error('INVALID_PAYLOAD: problemId and code are required')
@@ -288,10 +291,38 @@ export function registerDsaIpcHandlers(deps: DsaIpcDeps): void {
       delayDaysSinceExposure: delayDays,
     })
 
+    const recurringMistakes = dsaStore.listMistakes()
+    const solvedIds = new Set(
+      dsaStore
+        .listAttempts()
+        .filter((a) => a.passed)
+        .map((a) => a.problemId)
+    )
+    const mistakeReport = classifyDsaMistakeProfile({
+      problem,
+      passed: execution.passed,
+      testResults: execution.results,
+      stderr: execution.stderr,
+      assistanceLevel: effectiveAssistanceLevel,
+      hintsRevealed: priorDisclosure?.hintsRevealed,
+      solutionRevealed: priorDisclosure?.solutionRevealed,
+      selfReportedUncertain: p.selfReportedUncertain === true,
+      complexity: coaching.complexity,
+      detectedMistakes: coaching.mistakes,
+      recurringMistakes,
+    })
+    const mistakeIntelligence = recommendAdaptiveRemediation(
+      mistakeReport,
+      problem,
+      DSA_PROBLEMS,
+      solvedIds
+    )
+
     return {
       attempt,
       execution,
       coaching,
+      mistakeIntelligence,
       fsrsReview,
       evidenceLevel,
       evidenceRecorded: evidenceRes.inserted,

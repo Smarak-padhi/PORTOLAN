@@ -28,6 +28,7 @@ export type DailyCompassItemKind =
   | 'RADAR_DEADLINE'
   | 'RADAR_PREP'
   | 'CAREER_MILESTONE'
+  | 'RESCUE_MODE'
 
 export interface DailyCompassRecommendation {
   readonly id: string
@@ -98,6 +99,30 @@ export interface DailyCompassInput {
     readonly rationale: string
     readonly priority: 'HIGH' | 'MEDIUM' | 'LOW'
   }[]
+  readonly examRescue?: {
+    readonly enabled: boolean
+    readonly paused?: boolean
+    readonly exams: readonly {
+      readonly id: string
+      readonly courseTitle: string
+      readonly examDateIso: string
+      readonly daysRemaining: number
+      readonly dailyBudgetMinutes: number
+      readonly prerequisites?: readonly string[]
+      readonly masteryRatio: number
+      readonly backlogCount: number
+      readonly priorityWeight?: number
+    }[]
+  }
+}
+
+export interface DailyCompassRescueSummary {
+  readonly active: boolean
+  readonly paused: boolean
+  readonly notice: string
+  readonly reversibleFsrsNotice: string
+  readonly allocatedMinutes: number
+  readonly itemIds: readonly string[]
 }
 
 export interface DailyCompassSummary {
@@ -116,6 +141,7 @@ export interface DailyCompassSummary {
     readonly withinBudget: boolean
   }
   readonly timeConflicts: readonly DailyCompassTimeConflict[]
+  readonly rescuePlan?: DailyCompassRescueSummary
 }
 
 export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary {
@@ -305,6 +331,77 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
     })
   }
 
+  let rescuePlan: DailyCompassRescueSummary | undefined
+  if (input.examRescue?.enabled && input.examRescue.exams.length > 0) {
+    const paused = Boolean(input.examRescue.paused)
+    const rescueIds: string[] = []
+    let rescueMinutes = 0
+    if (!paused) {
+      const sortedExams = [...input.examRescue.exams].sort(
+        (a, b) => a.daysRemaining - b.daysRemaining || (b.priorityWeight ?? 1) - (a.priorityWeight ?? 1)
+      )
+      for (const exam of sortedExams.slice(0, 3)) {
+        const budget = Math.max(15, Math.min(180, Math.round(exam.dailyBudgetMinutes || 45)))
+        if ((exam.prerequisites ?? []).length > 0 && exam.masteryRatio < 0.5) {
+          const id = `compass_rescue_prereq_${exam.id}`
+          rescueIds.push(id)
+          rescueMinutes += Math.min(25, budget)
+          items.push({
+            id,
+            kind: 'RESCUE_MODE',
+            title: `Rescue (${exam.courseTitle}): Foundation prerequisite ${exam.prerequisites![0]}`,
+            rationale: `${Math.max(0, exam.daysRemaining)}d to exam (${Math.round(exam.masteryRatio * 100)}% verified mastery). Clearing prerequisites first improves downstream recall.`,
+            targetSurface: 'COURSES',
+            priorityScore: 95,
+            disposition: input.dispositions[id] ?? 'PENDING',
+            estimatedMinutes: Math.min(25, budget),
+          })
+        }
+        if (exam.backlogCount > 0) {
+          const id = `compass_rescue_backlog_${exam.id}`
+          const mins = Math.min(30, budget)
+          rescueIds.push(id)
+          rescueMinutes += mins
+          items.push({
+            id,
+            kind: 'RESCUE_MODE',
+            title: `Rescue (${exam.courseTitle}): Clear ${exam.backlogCount} revision backlog item(s)`,
+            rationale: `Calm, bounded ${mins}m recovery block (${Math.max(0, exam.daysRemaining)}d remaining). FSRS intervals remain reversible.`,
+            targetSurface: 'ADA_FOLIO',
+            priorityScore: 93,
+            disposition: input.dispositions[id] ?? 'PENDING',
+            estimatedMinutes: mins,
+          })
+        } else {
+          const id = `compass_rescue_practice_${exam.id}`
+          const mins = Math.min(35, budget)
+          rescueIds.push(id)
+          rescueMinutes += mins
+          items.push({
+            id,
+            kind: 'RESCUE_MODE',
+            title: `Rescue (${exam.courseTitle}): High-value PYQ & derivation practice`,
+            rationale: `${Math.max(0, exam.daysRemaining)}d to exam. Focus on high-yield units within a ${budget}m/day realistic budget.`,
+            targetSurface: 'COURSES',
+            priorityScore: 91,
+            disposition: input.dispositions[id] ?? 'PENDING',
+            estimatedMinutes: mins,
+          })
+        }
+      }
+    }
+    rescuePlan = {
+      active: true,
+      paused,
+      notice: paused
+        ? 'Rescue Mode is paused; your FSRS intervals remain unchanged.'
+        : 'Rescue Mode prioritizes prerequisites, revision backlog, and high-value practice within realistic time budgets.',
+      reversibleFsrsNotice: 'All Rescue Mode FSRS scheduling adjustments are reversible and never penalize missed days.',
+      allocatedMinutes: rescueMinutes,
+      itemIds: rescueIds,
+    }
+  }
+
   const adjusted = items
     .filter((item) => item.disposition !== 'DISMISSED')
     .map((item) => ({
@@ -419,5 +516,6 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       withinBudget,
     },
     timeConflicts,
+    ...(rescuePlan ? { rescuePlan } : {}),
   }
 }

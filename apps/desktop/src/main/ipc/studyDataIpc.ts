@@ -14,6 +14,7 @@ import type { SavePersonalCompassInput, CompassResetSection } from '../../compas
 import { VALID_AI_PROVIDER_IDS } from '../../ai/aiConfigStorage.js'
 import type { AiRouterService } from '../../ai/aiRouterService.js'
 import {
+  getAcademicIntelligenceStorage,
   getActiveProfileDataRoot,
   getAiRouterService,
   getBaseDataRoot,
@@ -487,6 +488,37 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       }
     } catch {}
 
+    let examRescue: Parameters<typeof buildDailyCompass>[0]['examRescue']
+    try {
+      const rescueCfg = getAcademicIntelligenceStorage().getExamRescueConfig()
+      if (rescueCfg.enabled && rescueCfg.exams.length > 0) {
+        const nowMs = Date.now()
+        const independentCount = evidenceSummaries.filter(
+          (s) => s.verifiedLevel === 'INDEPENDENTLY_DEMONSTRATED' || s.verifiedLevel === 'RETAINED' || s.verifiedLevel === 'APPLIED_UNFAMILIAR'
+        ).length
+        const masteryRatio =
+          evidenceSummaries.length > 0 ? independentCount / evidenceSummaries.length : 0
+        examRescue = {
+          enabled: rescueCfg.enabled,
+          paused: rescueCfg.paused,
+          exams: rescueCfg.exams.map((ex) => {
+            const diffDays = Math.ceil((new Date(ex.examDateIso).getTime() - nowMs) / (24 * 60 * 60 * 1000))
+            return {
+              id: ex.id,
+              courseTitle: ex.courseTitle,
+              examDateIso: ex.examDateIso,
+              daysRemaining: Number.isFinite(diffDays) ? Math.max(0, diffDays) : 7,
+              dailyBudgetMinutes: ex.dailyBudgetMinutes,
+              prerequisites: ex.prerequisites,
+              masteryRatio,
+              backlogCount: dueCards.length,
+              priorityWeight: ex.priorityWeight,
+            }
+          }),
+        }
+      }
+    } catch {}
+
     return buildDailyCompass({
       dueFlashcardsCount: dueCards.length,
       dueSubjects,
@@ -502,6 +534,7 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       radarDeadlines,
       radarPrepItems,
       activeCareerMilestones,
+      examRescue,
       availableMinutesToday:
         typeof payload?.availableMinutesToday === 'number' &&
         Number.isFinite(payload.availableMinutesToday)

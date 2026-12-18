@@ -1,7 +1,10 @@
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
 import {
+  analyzePyqFrequency,
+  buildPyqPracticeSet,
   buildUnitStudySequence,
   deduplicateDiscoveredResources,
+  parsePyqPaperText,
   parseSyllabusDocument,
   type DiscoveredResourceItem,
   type ResourceSourceKind,
@@ -11,6 +14,7 @@ import {
   getAcademicIntelligenceStorage,
   getActiveProfileDataRoot,
   getDocumentIngestionService,
+  getFlashcardService,
 } from '../academicServices.js'
 import {
   discoverLocalResources,
@@ -271,5 +275,129 @@ export function registerAcademicIpcHandlers(deps: AcademicIpcDeps): void {
   handle('portolan:academic:gdrive-revoke', async (event) => {
     assertSender(event)
     return resolveStorage().revokeGoogleDrive()
+  })
+
+  handle('portolan:academic:pyq-parse-import', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      rawText?: unknown
+      title?: unknown
+      courseCode?: unknown
+      examYear?: unknown
+      semester?: unknown
+      sourceRef?: unknown
+      syllabusId?: unknown
+      save?: unknown
+    }
+    if (!p || typeof p.rawText !== 'string' || !p.rawText.trim()) {
+      throw new Error('INVALID_PAYLOAD: rawText is required')
+    }
+    const storage = resolveStorage()
+    const syllabi = storage.listSyllabi()
+    const syllabus =
+      typeof p.syllabusId === 'string' && p.syllabusId
+        ? syllabi.find((s) => s.id === p.syllabusId) ?? null
+        : syllabi.find(
+            (s) =>
+              typeof p.courseCode === 'string' &&
+              s.courseCode.toLowerCase() === p.courseCode.trim().toLowerCase()
+          ) ?? null
+    const existingQuestions = storage.listPyqPapers().flatMap((paper) => paper.questions)
+    const paper = parsePyqPaperText(p.rawText, {
+      title: typeof p.title === 'string' ? p.title : 'Imported PYQ Paper',
+      courseCode: typeof p.courseCode === 'string' ? p.courseCode : 'GENERAL',
+      examYear: typeof p.examYear === 'string' ? p.examYear : undefined,
+      semester: typeof p.semester === 'string' ? p.semester : undefined,
+      sourceRef: typeof p.sourceRef === 'string' && p.sourceRef.trim() ? p.sourceRef.trim() : 'manual://pyq-import',
+      syllabus,
+      existingQuestions,
+    })
+    if (p.save !== false) {
+      storage.savePyqPaper(paper)
+    }
+    const allPapers = storage.listPyqPapers()
+    return {
+      paper,
+      frequency: analyzePyqFrequency(allPapers.length > 0 ? allPapers : [paper]),
+    }
+  })
+
+  handle('portolan:academic:pyq-list', async (event) => {
+    assertSender(event)
+    const papers = resolveStorage().listPyqPapers()
+    const allQuestions = papers.flatMap((p) => p.questions)
+    return {
+      papers,
+      frequency: analyzePyqFrequency(papers),
+      practice: buildPyqPracticeSet(allQuestions),
+    }
+  })
+
+  handle('portolan:academic:pyq-correct-question', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      paperId?: unknown
+      questionId?: unknown
+      text?: unknown
+      marks?: unknown
+      unitNumber?: unknown
+      unitTitle?: unknown
+    }
+    if (!p || typeof p.paperId !== 'string' || typeof p.questionId !== 'string') {
+      throw new Error('INVALID_PAYLOAD: paperId and questionId are required')
+    }
+    const marksPatch: number | null | undefined =
+      p.marks === null ? null : typeof p.marks === 'number' ? p.marks : undefined
+    const unitNumberPatch: number | null | undefined =
+      p.unitNumber === null ? null : typeof p.unitNumber === 'number' ? p.unitNumber : undefined
+    const updated = resolveStorage().correctPyqQuestion(p.paperId, p.questionId, {
+      ...(typeof p.text === 'string' && p.text.trim() ? { text: p.text.trim() } : {}),
+      ...(marksPatch !== undefined ? { marks: marksPatch } : {}),
+      ...(unitNumberPatch !== undefined ? { unitNumber: unitNumberPatch } : {}),
+      ...(typeof p.unitTitle === 'string' ? { unitTitle: p.unitTitle } : {}),
+    })
+    if (!updated) throw new Error('PYQ paper not found')
+    return { paper: updated, frequency: analyzePyqFrequency(resolveStorage().listPyqPapers()) }
+  })
+
+  handle('portolan:academic:pyq-delete', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { id?: unknown }
+    if (!p || typeof p.id !== 'string' || !p.id) {
+      throw new Error('INVALID_PAYLOAD: id is required')
+    }
+    return { deleted: resolveStorage().deletePyqPaper(p.id) }
+  })
+
+  handle('portolan:academic:pyq-generate-flashcards', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { unitNumber?: unknown; topic?: unknown } | undefined
+    const papers = resolveStorage().listPyqPapers()
+    const questions = papers.flatMap((paper) => paper.questions)
+    const { flashcards } = buildPyqPracticeSet(questions, {
+      unitNumber: typeof p?.unitNumber === 'number' ? p.unitNumber : undefined,
+      topic: typeof p?.topic === 'string' ? p.topic : undefined,
+    })
+    const fcSvc = getFlashcardService()
+    const created = flashcards.map((c) => fcSvc.createFlashcard({ front: c.front, back: c.back, subject: c.subject }))
+    return { createdCount: created.length, flashcards: created }
+  })
+
+  handle('portolan:academic:rescue-get', async (event) => {
+    assertSender(event)
+    return resolveStorage().getExamRescueConfig()
+  })
+
+  handle('portolan:academic:rescue-save', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { enabled?: unknown; paused?: unknown; exams?: unknown } | undefined
+    if (!p || typeof p.enabled !== 'boolean' || !Array.isArray(p.exams)) {
+      throw new Error('INVALID_PAYLOAD: enabled and exams[] are required')
+    }
+    return resolveStorage().saveExamRescueConfig({
+      enabled: p.enabled,
+      paused: Boolean(p.paused),
+      exams: p.exams,
+    })
   })
 }

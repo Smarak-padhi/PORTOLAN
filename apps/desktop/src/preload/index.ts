@@ -1058,6 +1058,34 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:academic:gdrive-connect', input ?? {}),
   academicGdriveRevoke: async () =>
     ipcRenderer.invoke('portolan:academic:gdrive-revoke'),
+  academicPyqParseImport: async (input: {
+    rawText: string
+    title?: string
+    courseCode?: string
+    examYear?: string
+    semester?: string
+    sourceRef?: string
+    syllabusId?: string
+    save?: boolean
+  }) => ipcRenderer.invoke('portolan:academic:pyq-parse-import', input),
+  academicPyqList: async () =>
+    ipcRenderer.invoke('portolan:academic:pyq-list'),
+  academicPyqCorrectQuestion: async (input: {
+    paperId: string
+    questionId: string
+    text?: string
+    marks?: number | null
+    unitNumber?: number | null
+    unitTitle?: string
+  }) => ipcRenderer.invoke('portolan:academic:pyq-correct-question', input),
+  academicPyqDelete: async (id: string) =>
+    ipcRenderer.invoke('portolan:academic:pyq-delete', { id }),
+  academicPyqGenerateFlashcards: async (input?: { unitNumber?: number; topic?: string }) =>
+    ipcRenderer.invoke('portolan:academic:pyq-generate-flashcards', input ?? {}),
+  academicRescueGet: async () =>
+    ipcRenderer.invoke('portolan:academic:rescue-get'),
+  academicRescueSave: async (input: { enabled: boolean; paused?: boolean; exams: unknown[] }) =>
+    ipcRenderer.invoke('portolan:academic:rescue-save', input),
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)
