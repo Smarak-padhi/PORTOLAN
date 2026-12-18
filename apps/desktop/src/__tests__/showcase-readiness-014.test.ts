@@ -8,9 +8,13 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { DatabaseSync } from 'node:sqlite'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { AdaStudyFolio } from '../renderer/components/studio/AdaStudyFolio.js'
+import { SLATE_TOKENS } from '../renderer/components/studio/telemetryCodexTokens.js'
 import {
   normalizeDocumentId,
   toMapDocumentPlaceId,
@@ -192,6 +196,19 @@ describe('Showcase Readiness 014 — P0 & P1 Regression Suite', () => {
       const content = fs.readFileSync(folioPath, 'utf8')
       expect(content).not.toContain('useState<StudyNote[]>(DEFAULT_FOLIO_NOTES)')
       expect(content).toContain('useState<StudyNote[]>([])')
+    })
+
+    it('AdaStudyFolio renders honest empty state without sample notes or sample flashcards', () => {
+      const html = renderToStaticMarkup(
+        React.createElement(AdaStudyFolio, {
+          tokens: SLATE_TOKENS,
+          onSaveNote: async () => {},
+        })
+      )
+      expect(html).toContain('id="ada-folio-empty-state"')
+      expect(html).toContain('No study notes yet')
+      expect(html).toContain('0 cards')
+      expect(html).not.toContain('SAMPLE TEMPLATE')
     })
 
     it('InstrumentSpine does not default isWalActive or isIpcConnected to true', () => {
