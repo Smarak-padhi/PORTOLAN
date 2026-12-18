@@ -12,11 +12,21 @@
  */
 
 import type { DatabaseSync } from 'node:sqlite'
-import { reciprocalRankFusion } from '@portolan/domain'
+import { DSA_PROBLEMS, ROLE_CATALOGUE, reciprocalRankFusion } from '@portolan/domain'
 import { sanitizeFts5Query } from '../ingestion/ingestionStorage.js'
 import { VectorSearchService, type EmbeddingProvider } from './vectorSearchService.js'
 
-export type UnifiedResultType = 'course' | 'document' | 'note' | 'milestone' | 'citation' | 'project'
+export type UnifiedResultType =
+  | 'course'
+  | 'document'
+  | 'note'
+  | 'milestone'
+  | 'citation'
+  | 'project'
+  | 'dsa'
+  | 'opportunity'
+  | 'career'
+  | 'memory'
 
 export interface UnifiedSearchItem {
   readonly id: string
@@ -24,6 +34,7 @@ export interface UnifiedSearchItem {
   readonly title: string
   readonly subtitle?: string
   readonly snippet?: string
+  readonly entityRef?: string
   readonly courseId?: string
   readonly courseCode?: string
   readonly documentId?: string
@@ -33,7 +44,18 @@ export interface UnifiedSearchItem {
   readonly score: number
 }
 
-export type SearchCategoryFilter = 'ALL' | 'COURSES' | 'DOCUMENTS' | 'NOTES' | 'MILESTONES' | 'CITATIONS' | 'PROJECTS'
+export type SearchCategoryFilter =
+  | 'ALL'
+  | 'COURSES'
+  | 'DOCUMENTS'
+  | 'NOTES'
+  | 'MILESTONES'
+  | 'CITATIONS'
+  | 'PROJECTS'
+  | 'DSA'
+  | 'OPPORTUNITIES'
+  | 'CAREER'
+  | 'MEMORIES'
 
 export interface UnifiedSearchQuery {
   readonly query: string
@@ -138,6 +160,10 @@ export class UnifiedSearchService {
         milestone: combined.filter((it) => it.type === 'milestone').length,
         citation: combined.filter((it) => it.type === 'citation').length,
         project: combined.filter((it) => it.type === 'project').length,
+        dsa: combined.filter((it) => it.type === 'dsa').length,
+        opportunity: combined.filter((it) => it.type === 'opportunity').length,
+        career: combined.filter((it) => it.type === 'career').length,
+        memory: combined.filter((it) => it.type === 'memory').length,
       }
 
       return {
@@ -163,7 +189,18 @@ export class UnifiedSearchService {
       return {
         query: '',
         items: [],
-        breakdown: { course: 0, document: 0, note: 0, milestone: 0, citation: 0, project: 0 },
+        breakdown: {
+          course: 0,
+          document: 0,
+          note: 0,
+          milestone: 0,
+          citation: 0,
+          project: 0,
+          dsa: 0,
+          opportunity: 0,
+          career: 0,
+          memory: 0,
+        },
         totalMatches: 0,
         executionTimeMs: 0,
       }
@@ -394,6 +431,7 @@ export class UnifiedSearchService {
           title: String(r.title),
           subtitle: `Project • ${r.discipline} • ${r.difficulty} [${r.status}]`,
           snippet: problemSummary.slice(0, 140) || undefined,
+          entityRef: `project:${String(r.id)}`,
           score: String(r.title).toLowerCase().includes(query.toLowerCase()) ? 0.94 : 0.78,
         })
       }
@@ -423,8 +461,195 @@ export class UnifiedSearchService {
           title: `ADR: ${r.title}`,
           subtitle: `Architecture Decision [${r.status}]`,
           snippet: snippet.slice(0, 140) || undefined,
+          entityRef: `adr:${String(r.id)}`,
           score: String(r.title).toLowerCase().includes(query.toLowerCase()) ? 0.9 : 0.74,
         })
+      }
+    } catch {}
+
+    // 7. Search DSA Problems (domain catalogue) & DSA Attempts (SQLite)
+    const lowerQuery = query.toLowerCase()
+    const dsaMatches = DSA_PROBLEMS.filter((p) => {
+      const hay = `${p.id} ${p.title} ${p.topicId} ${p.learningObjective} ${p.statement}`.toLowerCase()
+      return hay.includes(lowerQuery)
+    }).slice(0, effectiveLimit)
+
+    for (const p of dsaMatches) {
+      items.push({
+        id: p.id,
+        type: 'dsa',
+        title: p.title,
+        subtitle: `DSA • ${p.topicId} • ${p.difficulty}`,
+        snippet: p.learningObjective.slice(0, 140),
+        entityRef: `dsa:${p.id}`,
+        score: p.title.toLowerCase().includes(lowerQuery) ? 0.92 : 0.76,
+      })
+    }
+
+    try {
+      const dsaAttemptRows = this.db
+        .prepare(`
+          SELECT id, problem_id, topic_id, passed, detected_mistakes_json, complexity_category
+          FROM dsa_attempts
+          WHERE problem_id LIKE ? OR topic_id LIKE ? OR detected_mistakes_json LIKE ? OR complexity_category LIKE ?
+          ORDER BY attempted_at DESC
+          LIMIT ?;
+        `)
+        .all(likePattern, likePattern, likePattern, likePattern, effectiveLimit) as any[]
+
+      for (const r of dsaAttemptRows) {
+        if (!items.some((it) => it.type === 'dsa' && it.id === String(r.problem_id))) {
+          items.push({
+            id: String(r.problem_id),
+            type: 'dsa',
+            title: `DSA Attempt: ${r.problem_id}`,
+            subtitle: `Topic ${r.topic_id} • ${Number(r.passed) === 1 ? 'Passed' : 'Attempted'}`,
+            snippet: r.complexity_category ? `Complexity: ${r.complexity_category}` : undefined,
+            entityRef: `dsa:${String(r.problem_id)}`,
+            score: 0.72,
+          })
+        }
+      }
+    } catch {}
+
+    // 8. Search Radar Opportunities
+    try {
+      const oppRows = this.db
+        .prepare(`
+          SELECT id, title, kind, organizer, status, deadline_iso, payload_json
+          FROM radar_opportunities
+          WHERE title LIKE ? OR organizer LIKE ? OR kind LIKE ? OR payload_json LIKE ?
+          ORDER BY updated_at DESC
+          LIMIT ?;
+        `)
+        .all(likePattern, likePattern, likePattern, likePattern, effectiveLimit) as any[]
+
+      for (const r of oppRows) {
+        let summary = ''
+        try {
+          const parsed = JSON.parse(String(r.payload_json || '{}'))
+          summary = String(parsed.summary || parsed.nextAction || '')
+        } catch {}
+        items.push({
+          id: String(r.id),
+          type: 'opportunity',
+          title: String(r.title),
+          subtitle: `Radar • ${r.kind} • ${r.organizer} [${r.status}]`,
+          snippet: summary.slice(0, 140) || (r.deadline_iso ? `Deadline: ${r.deadline_iso}` : undefined),
+          entityRef: `opportunity:${String(r.id)}`,
+          score: String(r.title).toLowerCase().includes(lowerQuery) ? 0.91 : 0.77,
+        })
+      }
+    } catch {}
+
+    // 9. Search Career (ROLE_CATALOGUE + resume_versions + interview_sessions)
+    const roleMatches = ROLE_CATALOGUE.filter((role) => {
+      const skillsText = role.skillRequirements.map((s) => s.skillName).join(' ')
+      const hay = `${role.id} ${role.title} ${role.domain} ${role.summary} ${skillsText}`.toLowerCase()
+      return hay.includes(lowerQuery)
+    }).slice(0, effectiveLimit)
+
+    for (const role of roleMatches) {
+      items.push({
+        id: role.id,
+        type: 'career',
+        title: role.title,
+        subtitle: `Career Role • ${role.domain}`,
+        snippet: role.summary.slice(0, 140),
+        entityRef: `career:role:${role.id}`,
+        score: role.title.toLowerCase().includes(lowerQuery) ? 0.89 : 0.73,
+      })
+    }
+
+    try {
+      const resumeRows = this.db
+        .prepare(`
+          SELECT id, version_number, label, template_id, payload_json
+          FROM resume_versions
+          WHERE label LIKE ? OR payload_json LIKE ?
+          ORDER BY version_number DESC
+          LIMIT ?;
+        `)
+        .all(likePattern, likePattern, effectiveLimit) as any[]
+
+      for (const r of resumeRows) {
+        items.push({
+          id: String(r.id),
+          type: 'career',
+          title: `Resume v${r.version_number}: ${r.label}`,
+          subtitle: `Resume Version • ${r.template_id}`,
+          entityRef: `career:resume:${String(r.id)}`,
+          score: String(r.label).toLowerCase().includes(lowerQuery) ? 0.88 : 0.72,
+        })
+      }
+    } catch {}
+
+    try {
+      const interviewRows = this.db
+        .prepare(`
+          SELECT id, role_id, mode, practice_mode, payload_json
+          FROM interview_sessions
+          WHERE role_id LIKE ? OR mode LIKE ? OR payload_json LIKE ?
+          ORDER BY started_at DESC
+          LIMIT ?;
+        `)
+        .all(likePattern, likePattern, likePattern, effectiveLimit) as any[]
+
+      for (const r of interviewRows) {
+        items.push({
+          id: String(r.id),
+          type: 'career',
+          title: `Interview: ${r.role_id} (${r.mode})`,
+          subtitle: `Interview Session • ${r.practice_mode}`,
+          entityRef: `career:interview:${String(r.id)}`,
+          score: 0.74,
+        })
+      }
+    } catch {}
+
+    // 10. Search Personal Memories (strictly excluding deleted, disabled, expired, and disabled categories)
+    try {
+      const nowIso = new Date().toISOString()
+      const disabledCatRows = this.db
+        .prepare(`SELECT category FROM personal_memory_category_prefs WHERE disabled = 1`)
+        .all() as { category?: string }[]
+      const disabledCategories = new Set(disabledCatRows.map((c) => String(c.category)))
+
+      const memRows = this.db
+        .prepare(`
+          SELECT id, category, content, scope, retention_policy, expires_at, updated_at
+          FROM personal_memories
+          WHERE deleted = 0
+            AND disabled = 0
+            AND (content LIKE ? OR category LIKE ? OR scope LIKE ?)
+          ORDER BY updated_at DESC
+          LIMIT ?;
+        `)
+        .all(likePattern, likePattern, likePattern, effectiveLimit * 2) as any[]
+
+      let memAdded = 0
+      for (const r of memRows) {
+        if (memAdded >= effectiveLimit) break
+        const category = String(r.category)
+        if (disabledCategories.has(category)) continue
+        if (
+          String(r.retention_policy) === 'EXPIRING' &&
+          r.expires_at != null &&
+          String(r.expires_at) <= nowIso
+        ) {
+          continue
+        }
+        const content = String(r.content || '')
+        items.push({
+          id: String(r.id),
+          type: 'memory',
+          title: `Memory (${category})`,
+          subtitle: `Personal Memory • Scope: ${r.scope}`,
+          snippet: content.slice(0, 140),
+          entityRef: `memory:${String(r.id)}`,
+          score: 0.86,
+        })
+        memAdded += 1
       }
     } catch {}
 
@@ -438,6 +663,10 @@ export class UnifiedSearchService {
       milestone: items.filter((it) => it.type === 'milestone').length,
       citation: items.filter((it) => it.type === 'citation').length,
       project: items.filter((it) => it.type === 'project').length,
+      dsa: items.filter((it) => it.type === 'dsa').length,
+      opportunity: items.filter((it) => it.type === 'opportunity').length,
+      career: items.filter((it) => it.type === 'career').length,
+      memory: items.filter((it) => it.type === 'memory').length,
     }
 
     const requestedCategory = typeof rawQuery === 'object' && rawQuery.category ? rawQuery.category : 'ALL'
@@ -454,6 +683,14 @@ export class UnifiedSearchService {
       returnItems = items.filter((it) => it.type === 'citation')
     } else if (requestedCategory === 'PROJECTS') {
       returnItems = items.filter((it) => it.type === 'project')
+    } else if (requestedCategory === 'DSA') {
+      returnItems = items.filter((it) => it.type === 'dsa')
+    } else if (requestedCategory === 'OPPORTUNITIES') {
+      returnItems = items.filter((it) => it.type === 'opportunity')
+    } else if (requestedCategory === 'CAREER') {
+      returnItems = items.filter((it) => it.type === 'career')
+    } else if (requestedCategory === 'MEMORIES') {
+      returnItems = items.filter((it) => it.type === 'memory')
     }
 
     const duration = performance.now() - start

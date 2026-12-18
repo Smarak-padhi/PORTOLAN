@@ -13,6 +13,7 @@ export type SurfaceMode =
   | 'PROJECTS'
   | 'RADAR'
   | 'CAREER'
+  | 'COMPANION'
 
 export interface InstrumentSpineProps {
   readonly activeSurface: SurfaceMode
@@ -366,6 +367,21 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
             <line x1="9" y1="11" x2="13" y2="11" />
           </svg>
           {isExpanded && <span>Study Folio</span>}
+        </button>
+
+        {/* Universal Companion & Knowledge Map */}
+        <button
+          id="spine-nav-companion"
+          onClick={() => onSelectSurface('COMPANION')}
+          title="Universal Companion — Knowledge Graph, Memory & Workflows"
+          aria-label="Universal Companion"
+          style={navBtnStyle(activeSurface === 'COMPANION')}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 3" />
+          </svg>
+          {isExpanded && <span>Companion</span>}
         </button>
       </div>
 

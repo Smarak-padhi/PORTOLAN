@@ -135,6 +135,10 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
     milestone: { label: 'Milestone', icon: '🎯', color: '#34D399', bg: 'rgba(52, 211, 153, 0.15)' },
     citation: { label: 'Citation', icon: '🔍', color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.15)' },
     project: { label: 'Project', icon: '🛠️', color: '#E2A336', bg: 'rgba(226, 163, 54, 0.15)' },
+    dsa: { label: 'DSA', icon: '🧩', color: '#F472B6', bg: 'rgba(244, 114, 182, 0.15)' },
+    opportunity: { label: 'Radar', icon: '📡', color: '#2DD4BF', bg: 'rgba(45, 212, 191, 0.15)' },
+    career: { label: 'Career', icon: '💼', color: '#FB923C', bg: 'rgba(251, 146, 60, 0.15)' },
+    memory: { label: 'Memory', icon: '🧠', color: '#C084FC', bg: 'rgba(192, 132, 252, 0.15)' },
   }
 
   return (
@@ -241,10 +245,21 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
             overflowX: 'auto',
           }}
         >
-          {(['all', 'course', 'document', 'note', 'milestone', 'citation', 'project'] as const).map((cat) => {
+          {(['all', 'course', 'document', 'note', 'milestone', 'citation', 'project', 'dsa', 'opportunity', 'career', 'memory'] as const).map((cat) => {
             const isCatActive = activeCategory === cat
             const count = cat === 'all' ? searchResult?.totalMatches ?? 0 : searchResult?.breakdown[cat] ?? 0
-            const label = cat === 'all' ? 'All' : typeConfig[cat].label + 's'
+            const label =
+              cat === 'all'
+                ? 'All'
+                : cat === 'dsa'
+                ? 'DSA'
+                : cat === 'opportunity'
+                ? 'Radar'
+                : cat === 'career'
+                ? 'Career'
+                : cat === 'memory'
+                ? 'Memory'
+                : typeConfig[cat].label + 's'
 
             return (
               <button
@@ -369,11 +384,15 @@ export const UnifiedSearchModal: React.FC<UnifiedSearchModalProps> = ({
                       </span>
                     </div>
 
-                    {item.pageNumber && (
+                    {item.pageNumber ? (
                       <span style={{ fontSize: '11px', color: tokens.textMuted }}>
                         Page {item.pageNumber}
                       </span>
-                    )}
+                    ) : item.entityRef ? (
+                      <span style={{ fontSize: '10px', color: tokens.textMuted, fontFamily: 'monospace' }}>
+                        {item.entityRef}
+                      </span>
+                    ) : null}
                   </div>
 
                   {item.subtitle && (

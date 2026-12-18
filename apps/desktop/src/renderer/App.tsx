@@ -57,6 +57,12 @@ const CareerWorkspace = lazy(() =>
     default: m.CareerWorkspace,
   }))
 )
+
+const UniversalCompanionView = lazy(() =>
+  import('./components/companion/UniversalCompanionView.js').then((m) => ({
+    default: m.UniversalCompanionView,
+  }))
+)
 import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
@@ -904,6 +910,14 @@ export const App: React.FC = () => {
       }
     } else if (item.type === 'project') {
       setActiveSurface('PROJECTS')
+    } else if (item.type === 'dsa') {
+      setActiveSurface('DSA')
+    } else if (item.type === 'opportunity') {
+      setActiveSurface('RADAR')
+    } else if (item.type === 'career') {
+      setActiveSurface('CAREER')
+    } else if (item.type === 'memory') {
+      setActiveSurface('COMPANION')
     }
   }
 
@@ -1307,6 +1321,28 @@ export const App: React.FC = () => {
                 }
               >
                 <CareerWorkspace
+                  tokens={currentTokens}
+                  onNavigateSurface={(surface) => setActiveSurface(surface)}
+                />
+              </Suspense>
+            )}
+
+            {activeSurface === 'COMPANION' && (
+              <Suspense
+                fallback={
+                  <div
+                    style={{
+                      padding: '32px',
+                      color: currentTokens.textSecondary,
+                      fontFamily: currentTokens.fontMono,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Loading Universal Companion...
+                  </div>
+                }
+              >
+                <UniversalCompanionView
                   tokens={currentTokens}
                   onNavigateSurface={(surface) => setActiveSurface(surface)}
                 />

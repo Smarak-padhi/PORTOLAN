@@ -15,6 +15,8 @@ import { UnifiedSearchService } from '../search/index.js'
 import { RecentActivityService } from '../activity/index.js'
 import { FlashcardService } from '../flashcards/flashcardService.js'
 import { SqliteEvidenceStorage } from '../companion/evidenceStorage.js'
+import { SqliteMemoryAndKnowledgeStorage } from '../companion/memoryStorage.js'
+import { CompanionContextService } from '../companion/contextService.js'
 import { SqliteDsaStorage } from '../dsa/dsaStorage.js'
 import { SqliteProjectStorage } from '../projects/projectStorage.js'
 import { SqliteRadarStorage } from '../radar/radarStorage.js'
@@ -51,6 +53,8 @@ let activeUnifiedSearchService: UnifiedSearchService | null = null
 let activeRecentActivityService: RecentActivityService | null = null
 let activeFlashcardService: FlashcardService | null = null
 let activeEvidenceStorage: SqliteEvidenceStorage | null = null
+let activeMemoryAndKnowledgeStorage: SqliteMemoryAndKnowledgeStorage | null = null
+let activeCompanionContextService: CompanionContextService | null = null
 let activeDsaStorage: SqliteDsaStorage | null = null
 let activeProjectStorage: SqliteProjectStorage | null = null
 let activeRadarStorage: SqliteRadarStorage | null = null
@@ -85,6 +89,8 @@ export function resetAllAcademicProfileServices(onResetExtra?: () => void): void
   activeRecentActivityService = null
   activeFlashcardService = null
   activeEvidenceStorage = null
+  activeMemoryAndKnowledgeStorage = null
+  activeCompanionContextService = null
   activeDsaStorage = null
   activeProjectStorage = null
   activeRadarStorage = null
@@ -212,6 +218,41 @@ export function getEvidenceStorage(customDataRoot?: string): SqliteEvidenceStora
     activeEvidenceStorage = store
   }
   return store
+}
+
+export function getMemoryAndKnowledgeStorage(
+  customDataRoot?: string
+): SqliteMemoryAndKnowledgeStorage {
+  if (activeMemoryAndKnowledgeStorage && !customDataRoot) {
+    return activeMemoryAndKnowledgeStorage
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  const store = new SqliteMemoryAndKnowledgeStorage(libSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activeMemoryAndKnowledgeStorage = store
+  }
+  return store
+}
+
+export function getCompanionContextService(customDataRoot?: string): CompanionContextService {
+  if (activeCompanionContextService && !customDataRoot) {
+    return activeCompanionContextService
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  const svc = new CompanionContextService({
+    db: libSvc.getStorage().getDatabase(),
+    memoryStorage: getMemoryAndKnowledgeStorage(customDataRoot),
+    evidenceStorage: getEvidenceStorage(customDataRoot),
+    searchService: getUnifiedSearchService(customDataRoot),
+    dsaStorage: getDsaStorage(customDataRoot),
+    projectStorage: getProjectStorage(customDataRoot),
+    radarStorage: getRadarStorage(customDataRoot),
+    careerStorage: getCareerStorage(customDataRoot),
+  })
+  if (!customDataRoot) {
+    activeCompanionContextService = svc
+  }
+  return svc
 }
 
 export function getDsaStorage(customDataRoot?: string): SqliteDsaStorage {

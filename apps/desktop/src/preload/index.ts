@@ -750,8 +750,8 @@ const bridge: GravitasDesktopBridge = {
   revertEvidenceOverride: async (overrideId: string) => {
     return ipcRenderer.invoke('gravitas:evidence-revert', overrideId)
   },
-  getDailyCompass: async () => {
-    return ipcRenderer.invoke('gravitas:daily-compass-get')
+  getDailyCompass: async (options?: { availableMinutesToday?: number }) => {
+    return ipcRenderer.invoke('gravitas:daily-compass-get', options)
   },
   setDailyCompassDisposition: async (
     itemId: string,
@@ -960,6 +960,28 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:career:interview-submit-answer', input),
   careerRunSqlExercise: async (exerciseId: string, studentSql: string) =>
     ipcRenderer.invoke('portolan:career:run-sql-exercise', { exerciseId, studentSql }),
+
+  // ── Phase 7: Universal Companion & Personal Memory ────────────────────────
+  companionQuery: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:companion:query', input),
+  companionGetState: async (input?: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:companion:get-state', input ?? {}),
+  companionSaveMemory: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:companion:save-memory', input),
+  companionDeleteMemory: async (id: string) =>
+    ipcRenderer.invoke('portolan:companion:delete-memory', { id }),
+  companionToggleMemoryCategory: async (category: string, disabled: boolean) =>
+    ipcRenderer.invoke('portolan:companion:toggle-memory-category', { category, disabled }),
+  companionClearTempMemory: async () =>
+    ipcRenderer.invoke('portolan:companion:clear-temp-memory'),
+  companionExportMemories: async () =>
+    ipcRenderer.invoke('portolan:companion:export-memories'),
+  companionRespondCollision: async (collisionId: string, decision: 'ACCEPTED' | 'DISMISSED') =>
+    ipcRenderer.invoke('portolan:companion:respond-collision', { collisionId, decision }),
+  companionRunWorkflow: async (kind: string, params?: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:companion:run-workflow', { kind, params: params ?? {} }),
+  companionExecuteTool: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:companion:execute-tool', input),
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

@@ -1708,8 +1708,10 @@ export interface PortolanDesktopBridge {
   }): Promise<import('@portolan/domain').EvidenceOverrideRecord>
   revertEvidenceOverride?(overrideId: string): Promise<boolean>
 
-  // Daily Compass (Phase 2 Slice 3)
-  getDailyCompass?(): Promise<import('@portolan/domain').DailyCompassSummary>
+  // Daily Compass (Phase 2 Slice 3 + Phase 7 Slice 3)
+  getDailyCompass?(options?: {
+    availableMinutesToday?: number
+  }): Promise<import('@portolan/domain').DailyCompassSummary>
   setDailyCompassDisposition?(
     itemId: string,
     disposition: import('@portolan/domain').CompassDisposition
@@ -1934,6 +1936,61 @@ export interface PortolanDesktopBridge {
     assistanceLevel?: number
   }): Promise<any>
   careerRunSqlExercise?(exerciseId: string, studentSql: string): Promise<any>
+
+  // Phase 7: Universal Companion & Personal Memory
+  companionQuery?(input: {
+    query: string
+    maxItems?: number
+    maxChars?: number
+    destination?: import('@portolan/domain').PromptDestination
+    allowAiSynthesis?: boolean
+  }): Promise<any>
+  companionGetState?(input?: {
+    focusNodeId?: string
+    maxDepth?: number
+    maxNodes?: number
+    includeInferred?: boolean
+  }): Promise<any>
+  companionSaveMemory?(input: {
+    id?: string
+    category: import('@portolan/domain').PersonalMemoryCategory
+    content: string
+    scope?: import('@portolan/domain').PersonalMemoryScope
+    sensitivity?: import('@portolan/domain').PersonalMemorySensitivity
+    retentionPolicy?: import('@portolan/domain').PersonalMemoryRetentionPolicy
+    sourceRef?: string
+    disabled?: boolean
+  }): Promise<import('@portolan/domain').PersonalMemoryRecord>
+  companionDeleteMemory?(id: string): Promise<{ deleted: boolean }>
+  companionToggleMemoryCategory?(
+    category: import('@portolan/domain').PersonalMemoryCategory,
+    disabled: boolean
+  ): Promise<{ category: import('@portolan/domain').PersonalMemoryCategory; disabled: boolean; updatedAt: string }>
+  companionClearTempMemory?(): Promise<{ clearedCount: number }>
+  companionExportMemories?(): Promise<{
+    exportedAt: string
+    memories: readonly import('@portolan/domain').PersonalMemoryRecord[]
+    disabledCategories: readonly import('@portolan/domain').PersonalMemoryCategory[]
+  }>
+  companionRespondCollision?(
+    collisionId: string,
+    decision: 'ACCEPTED' | 'DISMISSED'
+  ): Promise<import('@portolan/domain').KnowledgeCollision | null>
+  companionRunWorkflow?(
+    kind: 'EXAM_PREP' | 'THEORY_TO_PROJECT' | 'OPPORTUNITY_PREP' | 'RESUME_TO_INTERVIEW' | 'WEEKLY_REFLECTION',
+    params?: Record<string, unknown>
+  ): Promise<any>
+  companionExecuteTool?(input: {
+    toolId: string
+    userApproved?: boolean
+    externalConsentGranted?: boolean
+    requestedByModel?: boolean
+    args?: Record<string, unknown>
+  }): Promise<{
+    executed: boolean
+    decision: import('@portolan/domain').ToolAuthorizationDecision
+    result?: unknown
+  }>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

@@ -335,7 +335,7 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
   })
 
   // ── Daily Compass Aggregation (Phase 2 Slice 3) ───────────────────────────
-  handle('gravitas:daily-compass-get', async (event) => {
+  handle('gravitas:daily-compass-get', async (event, payload?: { availableMinutesToday?: number; commitments?: any[] }) => {
     assertSender(event)
     const compass = getPersonalCompassStorage().getProfile()
     const dueCards = getFlashcardService().listDueFlashcards()
@@ -485,6 +485,12 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       radarDeadlines,
       radarPrepItems,
       activeCareerMilestones,
+      availableMinutesToday:
+        typeof payload?.availableMinutesToday === 'number' &&
+        Number.isFinite(payload.availableMinutesToday)
+          ? payload.availableMinutesToday
+          : undefined,
+      commitments: Array.isArray(payload?.commitments) ? payload.commitments : undefined,
     })
   })
 

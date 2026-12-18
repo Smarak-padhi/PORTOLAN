@@ -3,7 +3,7 @@ import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { SurfaceMode } from '../studio/InstrumentSpine.js'
 import { getDesktopBridge } from '../../bridge.js'
 import type { CompassDisposition, DailyCompassSummary } from '@portolan/domain'
-import { Compass, ArrowRight, Clock, X, ArrowUp, CheckCircle2, User } from 'lucide-react'
+import { Compass, ArrowRight, Clock, X, ArrowUp, CheckCircle2, User, AlertTriangle, Check, RotateCcw } from 'lucide-react'
 
 export interface DailyCompassViewProps {
   readonly tokens: FolioThemeTokens
@@ -18,9 +18,10 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
 }) => {
   const [summary, setSummary] = useState<DailyCompassSummary | null>(null)
   const [domainLabel, setDomainLabel] = useState<string | null>(null)
+  const [availableMinutesInput, setAvailableMinutesInput] = useState<string>('')
   const [loading, setLoading] = useState(true)
 
-  const loadCompass = useCallback(async () => {
+  const loadCompass = useCallback(async (overrideMinutes?: number) => {
     const bridge = getDesktopBridge()
     if (!bridge) {
       setLoading(false)
@@ -28,7 +29,19 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
     }
     try {
       if (bridge.getDailyCompass) {
-        setSummary(await bridge.getDailyCompass())
+        const mins =
+          overrideMinutes !== undefined
+            ? overrideMinutes
+            : availableMinutesInput.trim()
+            ? Number(availableMinutesInput)
+            : undefined
+        setSummary(
+          await bridge.getDailyCompass(
+            mins !== undefined && Number.isFinite(mins) && mins >= 0
+              ? { availableMinutesToday: mins }
+              : undefined
+          )
+        )
       }
       if (bridge.getPersonalCompass) {
         const p = await bridge.getPersonalCompass()
@@ -37,7 +50,7 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [availableMinutesInput])
 
   useEffect(() => {
     void loadCompass()
@@ -135,7 +148,74 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
               {summary?.genuineProgress.retainedCount ?? 0}
             </div>
           </div>
+          <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+            <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Allocated Time</div>
+            <div style={{ fontSize: '22px', fontWeight: 700, color: '#D4A373' }}>
+              {summary?.timeBudget.allocatedMinutes ?? 0}m
+              {summary?.timeBudget.availableMinutesToday !== null && summary?.timeBudget.availableMinutesToday !== undefined
+                ? ` / ${summary.timeBudget.availableMinutesToday}m`
+                : ''}
+            </div>
+            <div style={{ marginTop: '6px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+              <input
+                type="number"
+                min={0}
+                placeholder="Budget (min)"
+                value={availableMinutesInput}
+                onChange={(e) => setAvailableMinutesInput(e.target.value)}
+                aria-label="Available minutes today"
+                style={{
+                  width: '96px',
+                  padding: '3px 6px',
+                  borderRadius: '4px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgMain,
+                  color: tokens.textPrimary,
+                  fontSize: '11px',
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => void loadCompass()}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: '4px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgMain,
+                  color: tokens.textSecondary,
+                  fontSize: '11px',
+                  cursor: 'pointer',
+                }}
+              >
+                Apply
+              </button>
+            </div>
+          </div>
         </div>
+
+        {/* Time Conflicts Notice */}
+        {summary && summary.timeConflicts.length > 0 && (
+          <div
+            style={{
+              padding: '12px 14px',
+              borderRadius: '8px',
+              border: '1px solid rgba(224, 108, 117, 0.45)',
+              backgroundColor: 'rgba(224, 108, 117, 0.08)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: '#E06C75' }}>
+              <AlertTriangle size={14} /> Time Budget &amp; Schedule Conflicts
+            </div>
+            {summary.timeConflicts.map((c, idx) => (
+              <div key={`${c.kind}_${idx}`} style={{ fontSize: '12px', color: tokens.textSecondary }}>
+                {c.message}
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Recommendations */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -182,11 +262,19 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
                 }}
               >
                 <div style={{ flex: 1, minWidth: '240px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
                     <CheckCircle2 size={14} color="#D4A373" />
                     <span style={{ fontWeight: 600, fontSize: '13.5px', color: tokens.textPrimary }}>
                       {rec.title}
                     </span>
+                    <span style={{ fontSize: '10.5px', fontFamily: tokens.fontMono, color: tokens.textMuted }}>
+                      ~{rec.estimatedMinutes}m
+                    </span>
+                    {rec.fitsInBudget === false && (
+                      <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: '#E06C75' }}>
+                        DEFERRED (OVER BUDGET)
+                      </span>
+                    )}
                     {rec.disposition !== 'PENDING' && (
                       <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
                         {rec.disposition}
@@ -196,7 +284,73 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
                   <div style={{ fontSize: '12px', color: tokens.textMuted }}>{rec.rationale}</div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  {rec.disposition !== 'ACCEPTED' && rec.disposition !== 'COMPLETED' && (
+                    <button
+                      type="button"
+                      title="Accept"
+                      aria-label={`Accept ${rec.title}`}
+                      onClick={() => void handleDisposition(rec.id, 'ACCEPTED')}
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: '5px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: '#56B6C2',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                      }}
+                    >
+                      <Check size={12} /> Accept
+                    </button>
+                  )}
+                  {rec.disposition !== 'COMPLETED' && (
+                    <button
+                      type="button"
+                      title="Complete"
+                      aria-label={`Complete ${rec.title}`}
+                      onClick={() => void handleDisposition(rec.id, 'COMPLETED')}
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: '5px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: '#81B29A',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                      }}
+                    >
+                      <CheckCircle2 size={12} /> Complete
+                    </button>
+                  )}
+                  {rec.disposition !== 'PENDING' && (
+                    <button
+                      type="button"
+                      title="Reopen"
+                      aria-label={`Reopen ${rec.title}`}
+                      onClick={() => void handleDisposition(rec.id, 'PENDING')}
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: '5px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: tokens.textSecondary,
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                      }}
+                    >
+                      <RotateCcw size={12} /> Reopen
+                    </button>
+                  )}
                   <button
                     type="button"
                     title="Prioritize"

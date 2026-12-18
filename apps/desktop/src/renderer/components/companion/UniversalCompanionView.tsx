@@ -1,0 +1,727 @@
+import React, { useCallback, useEffect, useState } from 'react'
+import {
+  PERSONAL_MEMORY_CATEGORIES,
+  type KnowledgeCollision,
+  type PersonalMemoryCategory,
+  type PersonalMemoryRecord,
+  type PersonalMemoryScope,
+} from '@portolan/domain'
+import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
+import type { SurfaceMode } from '../studio/InstrumentSpine.js'
+import { getDesktopBridge } from '../../bridge.js'
+
+export interface UniversalCompanionViewProps {
+  readonly tokens: FolioThemeTokens
+  readonly onNavigateSurface: (surface: SurfaceMode) => void
+}
+
+type CompanionTab = 'ASK' | 'KNOWLEDGE' | 'MEMORY' | 'WORKFLOWS'
+
+type WorkflowKind =
+  | 'EXAM_PREP'
+  | 'THEORY_TO_PROJECT'
+  | 'OPPORTUNITY_PREP'
+  | 'RESUME_TO_INTERVIEW'
+  | 'WEEKLY_REFLECTION'
+
+export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
+  tokens,
+  onNavigateSurface,
+}) => {
+  const [activeTab, setActiveTab] = useState<CompanionTab>('ASK')
+  const [queryInput, setQueryInput] = useState('')
+  const [queryLoading, setQueryLoading] = useState(false)
+  const [queryResponse, setQueryResponse] = useState<any | null>(null)
+  const [queryError, setQueryError] = useState<string | null>(null)
+
+  const [stateData, setStateData] = useState<any | null>(null)
+  const [stateLoading, setStateLoading] = useState(true)
+
+  // Personal Memory form state
+  const [memCategory, setMemCategory] = useState<PersonalMemoryCategory>('LEARNING_PREFERENCE')
+  const [memScope, setMemScope] = useState<PersonalMemoryScope>('GLOBAL')
+  const [memContent, setMemContent] = useState('')
+  const [memSessionOnly, setMemSessionOnly] = useState(false)
+  const [exportPreview, setExportPreview] = useState<string | null>(null)
+
+  // Workflows state
+  const [selectedWorkflow, setSelectedWorkflow] = useState<WorkflowKind>('WEEKLY_REFLECTION')
+  const [workflowResult, setWorkflowResult] = useState<any | null>(null)
+  const [workflowLoading, setWorkflowLoading] = useState(false)
+
+  const loadState = useCallback(async () => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionGetState) {
+      setStateLoading(false)
+      return
+    }
+    try {
+      setStateLoading(true)
+      const res = await bridge.companionGetState({ maxNodes: 50, maxDepth: 2 })
+      setStateData(res)
+    } finally {
+      setStateLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadState()
+  }, [loadState])
+
+  const handleAsk = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = queryInput.trim()
+    if (!q) return
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionQuery) return
+    try {
+      setQueryLoading(true)
+      setQueryError(null)
+      const res = await bridge.companionQuery({ query: q, destination: 'LOCAL' })
+      setQueryResponse(res)
+    } catch (err) {
+      setQueryError(err instanceof Error ? err.message : 'Companion query failed.')
+    } finally {
+      setQueryLoading(false)
+    }
+  }
+
+  const handleSaveMemory = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const content = memContent.trim()
+    if (!content) return
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionSaveMemory) return
+    await bridge.companionSaveMemory({
+      category: memCategory,
+      scope: memScope,
+      content,
+      sensitivity: 'LOCAL_ONLY',
+      retentionPolicy: memSessionOnly ? 'SESSION_ONLY' : 'PERSISTENT',
+      sourceRef: memSessionOnly ? 'TEMPORARY_SESSION_CONTEXT' : undefined,
+    })
+    setMemContent('')
+    await loadState()
+  }
+
+  const handleDeleteMemory = async (id: string) => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionDeleteMemory) return
+    await bridge.companionDeleteMemory(id)
+    await loadState()
+  }
+
+  const handleToggleCategory = async (category: PersonalMemoryCategory, disabled: boolean) => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionToggleMemoryCategory) return
+    await bridge.companionToggleMemoryCategory(category, disabled)
+    await loadState()
+  }
+
+  const handleClearTemp = async () => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionClearTempMemory) return
+    await bridge.companionClearTempMemory()
+    await loadState()
+  }
+
+  const handleExportMemories = async () => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionExportMemories) return
+    const data = await bridge.companionExportMemories()
+    setExportPreview(JSON.stringify(data, null, 2))
+  }
+
+  const handleRespondCollision = async (
+    collisionId: string,
+    decision: 'ACCEPTED' | 'DISMISSED'
+  ) => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionRespondCollision) return
+    await bridge.companionRespondCollision(collisionId, decision)
+    await loadState()
+  }
+
+  const handleRunWorkflow = async (kind: WorkflowKind) => {
+    setSelectedWorkflow(kind)
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionRunWorkflow) return
+    try {
+      setWorkflowLoading(true)
+      const res = await bridge.companionRunWorkflow(kind, {})
+      setWorkflowResult(res)
+    } finally {
+      setWorkflowLoading(false)
+    }
+  }
+
+  const tabButtonStyle = (active: boolean): React.CSSProperties => ({
+    padding: '7px 14px',
+    borderRadius: '6px',
+    border: active ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderHairline}`,
+    backgroundColor: active ? 'rgba(212, 163, 115, 0.14)' : tokens.bgSurface,
+    color: active ? tokens.accentBrass : tokens.textSecondary,
+    fontSize: '12px',
+    fontWeight: active ? 600 : 500,
+    cursor: 'pointer',
+  })
+
+  const memories: readonly PersonalMemoryRecord[] = stateData?.memories ?? []
+  const categoryPrefs: readonly { category: PersonalMemoryCategory; disabled: boolean }[] =
+    stateData?.categoryPrefs ?? []
+  const collisions: readonly KnowledgeCollision[] = stateData?.collisions ?? []
+  const knowledgeState: readonly any[] = stateData?.knowledgeState ?? []
+
+  return (
+    <div
+      id="universal-companion-view"
+      style={{
+        height: '100%',
+        overflowY: 'auto',
+        padding: '24px 32px',
+        backgroundColor: tokens.bgMain,
+        color: tokens.textPrimary,
+        fontFamily: tokens.fontSans,
+        boxSizing: 'border-box',
+      }}
+    >
+      <div style={{ maxWidth: '960px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>
+              Universal Engineering Companion
+            </h1>
+            <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: tokens.textMuted }}>
+              Offline-first cross-workspace intelligence, knowledge graph collisions, personal memory, and guided workflows.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button type="button" style={tabButtonStyle(activeTab === 'ASK')} onClick={() => setActiveTab('ASK')}>
+              Ask Companion
+            </button>
+            <button type="button" style={tabButtonStyle(activeTab === 'KNOWLEDGE')} onClick={() => setActiveTab('KNOWLEDGE')}>
+              Knowledge &amp; Collisions ({collisions.length})
+            </button>
+            <button type="button" style={tabButtonStyle(activeTab === 'MEMORY')} onClick={() => setActiveTab('MEMORY')}>
+              Personal Memory ({memories.length})
+            </button>
+            <button type="button" style={tabButtonStyle(activeTab === 'WORKFLOWS')} onClick={() => setActiveTab('WORKFLOWS')}>
+              Workflows &amp; Reflection
+            </button>
+          </div>
+        </div>
+
+        {/* TAB 1: ASK COMPANION */}
+        {activeTab === 'ASK' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form onSubmit={handleAsk} style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="text"
+                value={queryInput}
+                onChange={(e) => setQueryInput(e.target.value)}
+                placeholder="Ask across courses, DSA mistakes, project ADRs, radar opportunities, career, or memories..."
+                style={{
+                  flex: 1,
+                  padding: '10px 12px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgSurface,
+                  color: tokens.textPrimary,
+                  fontSize: '13px',
+                }}
+              />
+              <button
+                type="submit"
+                disabled={queryLoading}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  backgroundColor: tokens.accentBrass,
+                  color: '#101214',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                {queryLoading ? 'Retrieving...' : 'Ask'}
+              </button>
+            </form>
+
+            {queryError && (
+              <div style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #E06C75', color: '#E06C75', fontSize: '12px' }}>
+                {queryError}
+              </div>
+            )}
+
+            {queryResponse ? (
+              <div
+                style={{
+                  padding: '16px',
+                  borderRadius: '8px',
+                  border: `1px solid ${tokens.borderHairline}`,
+                  backgroundColor: tokens.bgSurface,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
+                      {queryResponse.intent?.intent}
+                    </span>
+                    <span style={{ fontSize: '11px', color: tokens.textMuted }}>
+                      Mode: {queryResponse.synthesisMode}
+                    </span>
+                  </div>
+                  {queryResponse.intent?.targetSurface && queryResponse.intent.targetSurface !== 'COMPANION' && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSurface(queryResponse.intent.targetSurface)}
+                      style={{
+                        padding: '4px 10px',
+                        borderRadius: '5px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: tokens.textPrimary,
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Open {queryResponse.intent.targetSurface}
+                    </button>
+                  )}
+                </div>
+
+                <pre
+                  style={{
+                    margin: 0,
+                    whiteSpace: 'pre-wrap',
+                    fontFamily: tokens.fontSans,
+                    fontSize: '13px',
+                    lineHeight: 1.55,
+                    color: tokens.textPrimary,
+                  }}
+                >
+                  {queryResponse.answer}
+                </pre>
+
+                {Array.isArray(queryResponse.citations) && queryResponse.citations.length > 0 && (
+                  <div style={{ fontSize: '11.5px', color: tokens.textMuted }}>
+                    <strong>Citations:</strong> {queryResponse.citations.join(' • ')}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div
+                style={{
+                  padding: '20px',
+                  borderRadius: '8px',
+                  border: `1px solid ${tokens.borderHairline}`,
+                  backgroundColor: tokens.bgSurface,
+                  fontSize: '13px',
+                  color: tokens.textMuted,
+                }}
+              >
+                Ask a question in deterministic Mode 0. All answers are grounded in your local SQLite records with explicit citations.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: KNOWLEDGE & COLLISIONS */}
+        {activeTab === 'KNOWLEDGE' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {stateLoading ? (
+              <div style={{ fontSize: '13px', color: tokens.textMuted }}>Loading knowledge state...</div>
+            ) : (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+                  <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+                    <div style={{ fontSize: '11px', color: tokens.textMuted }}>Tracked Skills</div>
+                    <div style={{ fontSize: '20px', fontWeight: 700 }}>{stateData?.summary?.totalSkills ?? 0}</div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+                    <div style={{ fontSize: '11px', color: tokens.textMuted }}>Graph Nodes / Edges</div>
+                    <div style={{ fontSize: '20px', fontWeight: 700 }}>
+                      {stateData?.graph?.nodes?.length ?? 0} / {stateData?.graph?.edges?.length ?? 0}
+                    </div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+                    <div style={{ fontSize: '11px', color: tokens.textMuted }}>Contradictions</div>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#E06C75' }}>
+                      {stateData?.summary?.contradictoryCount ?? 0}
+                    </div>
+                  </div>
+                </div>
+
+                <h2 style={{ margin: '4px 0 0 0', fontSize: '14px', fontWeight: 600 }}>
+                  Cross-Workspace Knowledge Collisions
+                </h2>
+                {collisions.length === 0 ? (
+                  <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface, fontSize: '12.5px', color: tokens.textMuted }}>
+                    No cross-workspace collisions discovered yet. Add courses, DSA topics, projects, or radar opportunities to surface connections.
+                  </div>
+                ) : (
+                  collisions.map((col) => (
+                    <div
+                      key={col.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '8px',
+                        border: `1px solid ${tokens.borderHairline}`,
+                        backgroundColor: tokens.bgSurface,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: '240px' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 600 }}>
+                          {col.leftRef.title} ↔ {col.rightRef.title}{' '}
+                          <span style={{ fontSize: '10.5px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
+                            [{col.status}]
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '12px', color: tokens.textMuted, marginTop: '3px' }}>
+                          {col.rationale}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => void handleRespondCollision(col.id, 'ACCEPTED')}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: '5px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: '#81B29A',
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Accept Link
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRespondCollision(col.id, 'DISMISSED')}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: '5px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: tokens.textMuted,
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {knowledgeState.length > 0 && (
+                  <>
+                    <h2 style={{ margin: '8px 0 0 0', fontSize: '14px', fontWeight: 600 }}>
+                      Engineering Knowledge State (Sample)
+                    </h2>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '8px' }}>
+                      {knowledgeState.slice(0, 8).map((item) => (
+                        <div
+                          key={item.skillId}
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: '6px',
+                            border: `1px solid ${tokens.borderHairline}`,
+                            backgroundColor: tokens.bgSurface,
+                            fontSize: '12px',
+                          }}
+                        >
+                          <div style={{ fontWeight: 600 }}>{item.skillName}</div>
+                          <div style={{ color: tokens.textMuted, fontSize: '11px', marginTop: '2px' }}>
+                            {item.effectiveLevel} • Uncertainty: {item.uncertainty}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: PERSONAL MEMORY */}
+        {activeTab === 'MEMORY' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <form
+              onSubmit={handleSaveMemory}
+              style={{
+                padding: '14px',
+                borderRadius: '8px',
+                border: `1px solid ${tokens.borderHairline}`,
+                backgroundColor: tokens.bgSurface,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <select
+                  value={memCategory}
+                  onChange={(e) => setMemCategory(e.target.value as PersonalMemoryCategory)}
+                  style={{
+                    padding: '6px 8px',
+                    borderRadius: '5px',
+                    border: `1px solid ${tokens.borderMuted}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12px',
+                  }}
+                >
+                  {PERSONAL_MEMORY_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={memScope}
+                  onChange={(e) => setMemScope(e.target.value as PersonalMemoryScope)}
+                  style={{
+                    padding: '6px 8px',
+                    borderRadius: '5px',
+                    border: `1px solid ${tokens.borderMuted}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12px',
+                  }}
+                >
+                  {(['GLOBAL', 'STUDY', 'DSA', 'PROJECTS', 'RADAR', 'CAREER'] as const).map((sc) => (
+                    <option key={sc} value={sc}>
+                      {sc}
+                    </option>
+                  ))}
+                </select>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: tokens.textSecondary }}>
+                  <input
+                    type="checkbox"
+                    checked={memSessionOnly}
+                    onChange={(e) => setMemSessionOnly(e.target.checked)}
+                  />
+                  Temporary Session Context
+                </label>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="text"
+                  value={memContent}
+                  onChange={(e) => setMemContent(e.target.value)}
+                  placeholder="Save a learning preference, career goal, or study constraint..."
+                  style={{
+                    flex: 1,
+                    padding: '8px 10px',
+                    borderRadius: '5px',
+                    border: `1px solid ${tokens.borderMuted}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12.5px',
+                  }}
+                />
+                <button
+                  type="submit"
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: '5px',
+                    border: 'none',
+                    backgroundColor: tokens.accentBrass,
+                    color: '#101214',
+                    fontWeight: 600,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Save Memory
+                </button>
+              </div>
+            </form>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => void handleClearTemp()}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '5px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgSurface,
+                  color: tokens.textSecondary,
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                Clear Temporary Session Context
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportMemories()}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '5px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgSurface,
+                  color: tokens.textSecondary,
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                }}
+              >
+                Export Active Memories (JSON)
+              </button>
+            </div>
+
+            {exportPreview && (
+              <pre
+                style={{
+                  padding: '10px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderHairline}`,
+                  backgroundColor: tokens.bgSurface,
+                  fontSize: '11px',
+                  maxHeight: '180px',
+                  overflowY: 'auto',
+                }}
+              >
+                {exportPreview}
+              </pre>
+            )}
+
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
+                Category Controls (click to disable/enable)
+              </div>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                {categoryPrefs.map((pref) => (
+                  <button
+                    key={pref.category}
+                    type="button"
+                    onClick={() => void handleToggleCategory(pref.category, !pref.disabled)}
+                    style={{
+                      padding: '4px 8px',
+                      borderRadius: '4px',
+                      border: `1px solid ${pref.disabled ? '#E06C75' : tokens.borderMuted}`,
+                      backgroundColor: tokens.bgSurface,
+                      color: pref.disabled ? '#E06C75' : tokens.textSecondary,
+                      fontSize: '10.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {pref.category}: {pref.disabled ? 'DISABLED' : 'ACTIVE'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {memories.length === 0 ? (
+              <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface, fontSize: '12.5px', color: tokens.textMuted }}>
+                No personal memories saved yet.
+              </div>
+            ) : (
+              memories.map((mem) => (
+                <div
+                  key={mem.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgSurface,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
+                      {mem.category} • {mem.scope} • {mem.retentionPolicy}
+                    </div>
+                    <div style={{ fontSize: '12.5px', marginTop: '3px' }}>{mem.content}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteMemory(mem.id)}
+                    style={{
+                      padding: '4px 8px',
+                      borderRadius: '4px',
+                      border: `1px solid ${tokens.borderMuted}`,
+                      backgroundColor: tokens.bgMain,
+                      color: '#E06C75',
+                      fontSize: '11px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: WORKFLOWS & REFLECTION */}
+        {activeTab === 'WORKFLOWS' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {(
+                [
+                  ['EXAM_PREP', 'A: Exam Prep'],
+                  ['THEORY_TO_PROJECT', 'B: Theory → Project'],
+                  ['OPPORTUNITY_PREP', 'C: Opportunity Prep'],
+                  ['RESUME_TO_INTERVIEW', 'D: Resume → Interview'],
+                  ['WEEKLY_REFLECTION', 'E: Weekly Reflection'],
+                ] as const
+              ).map(([kind, label]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => void handleRunWorkflow(kind)}
+                  style={tabButtonStyle(selectedWorkflow === kind)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {workflowLoading ? (
+              <div style={{ fontSize: '13px', color: tokens.textMuted }}>Running workflow...</div>
+            ) : workflowResult ? (
+              <pre
+                style={{
+                  margin: 0,
+                  padding: '14px',
+                  borderRadius: '8px',
+                  border: `1px solid ${tokens.borderHairline}`,
+                  backgroundColor: tokens.bgSurface,
+                  fontSize: '12px',
+                  whiteSpace: 'pre-wrap',
+                  overflowX: 'auto',
+                }}
+              >
+                {JSON.stringify(workflowResult, null, 2)}
+              </pre>
+            ) : (
+              <div style={{ padding: '16px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface, fontSize: '12.5px', color: tokens.textMuted }}>
+                Select any workflow above to generate a deterministic, evidence-grounded plan.
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
