@@ -146,3 +146,68 @@ export function buildResourceImportPreview(
     warnings,
   }
 }
+
+export interface UniversityResourcePackItem {
+  readonly title: string
+  readonly sourceKind: Extract<ResourceSourceKind, 'DIRECT_PDF_URL' | 'EDUCATIONAL_WEBPAGE' | 'UNIVERSITY_PORTAL'>
+  readonly location: string
+  readonly unitNumber?: number
+  readonly license?: string
+}
+
+export interface UniversityResourcePack {
+  readonly schemaVersion: '1.0'
+  readonly id: string
+  readonly university: string
+  readonly courseCode: string
+  readonly title: string
+  readonly version: string
+  readonly resources: readonly UniversityResourcePackItem[]
+}
+
+export function validateUniversityResourcePack(raw: unknown): {
+  readonly valid: boolean
+  readonly pack?: UniversityResourcePack
+  readonly errors: readonly string[]
+} {
+  const errors: string[] = []
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { valid: false, errors: ['Resource pack must be a JSON object'] }
+  }
+  const obj = raw as Record<string, unknown>
+  if (obj['schemaVersion'] !== '1.0') errors.push('schemaVersion must be "1.0"')
+  if (typeof obj['id'] !== 'string' || !obj['id'].trim()) errors.push('id is required')
+  if (typeof obj['university'] !== 'string' || !obj['university'].trim()) errors.push('university is required')
+  if (typeof obj['courseCode'] !== 'string' || !obj['courseCode'].trim()) errors.push('courseCode is required')
+  if (typeof obj['title'] !== 'string' || !obj['title'].trim()) errors.push('title is required')
+  if (typeof obj['version'] !== 'string' || !obj['version'].trim()) errors.push('version is required')
+  const resources = obj['resources']
+  if (!Array.isArray(resources) || resources.length === 0) {
+    errors.push('resources must be a non-empty array')
+  } else {
+    for (let i = 0; i < resources.length; i++) {
+      const r = resources[i] as Record<string, unknown> | null
+      if (!r || typeof r !== 'object') {
+        errors.push(`resources[${i}] must be an object`)
+        continue
+      }
+      if (typeof r['title'] !== 'string' || !r['title'].trim()) errors.push(`resources[${i}].title required`)
+      if (typeof r['location'] !== 'string' || !/^https?:\/\//i.test(r['location'])) {
+        errors.push(`resources[${i}].location must be http/https URL`)
+      }
+      if (
+        r['sourceKind'] !== 'DIRECT_PDF_URL' &&
+        r['sourceKind'] !== 'EDUCATIONAL_WEBPAGE' &&
+        r['sourceKind'] !== 'UNIVERSITY_PORTAL'
+      ) {
+        errors.push(`resources[${i}].sourceKind invalid`)
+      }
+    }
+  }
+  if (errors.length > 0) return { valid: false, errors }
+  return {
+    valid: true,
+    pack: obj as unknown as UniversityResourcePack,
+    errors: [],
+  }
+}

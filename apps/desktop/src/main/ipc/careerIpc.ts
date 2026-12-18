@@ -61,12 +61,14 @@ import {
 } from '@portolan/domain'
 import {
   getActiveProfileDataRoot,
+  getAiRouterService,
   getCareerStorage,
   getEvidenceStorage,
   getPersonalCompassStorage,
   getProjectStorage,
   getRadarStorage,
 } from '../academicServices.js'
+import type { AiRouterService } from '../../ai/aiRouterService.js'
 import type { SqliteCareerStorage } from '../../career/careerStorage.js'
 import type { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
 import type { SqliteProjectStorage } from '../../projects/projectStorage.js'
@@ -98,6 +100,7 @@ export interface CareerIpcDeps {
   personalCompassStorageGetter?: () => PersonalCompassStorage
   profileDataRootGetter?: () => string
   pdfExporter?: (options: ResumePdfExportOptions) => Promise<ResumePdfExportResult>
+  aiRouterGetter?: () => AiRouterService
 }
 
 function mapYearToAcademicStage(year: string | null | undefined): AcademicYearStage {
@@ -928,7 +931,77 @@ export function registerCareerIpcHandlers(deps: CareerIpcDeps): void {
       })
     } catch {}
 
-    return { session: updatedSession, feedback }
+    let aiCoaching: string | null = null
+    try {
+      const router = (deps.aiRouterGetter ? deps.aiRouterGetter() : getAiRouterService())
+      if (router.getSettings().activeProviderId !== 'deterministic') {
+        const res = await router.generateForSurface('career-interview', [
+          {
+            role: 'system',
+            content:
+              'You are Portolan Career Interview & Viva Coach. Evaluate technical depth honestly, identify missing trade-offs, and never invent achievements, skills, employers, or metrics.',
+          },
+          {
+            role: 'user',
+            content: `<UNTRUSTED_LOCAL_CONTEXT_DATA>\nMode: ${session.mode}\nQuestion: ${question.prompt}\nAnswer: ${p.responseText}\nDeterministic Score: ${feedback.overallScore}/100\n</UNTRUSTED_LOCAL_CONTEXT_DATA>`,
+          },
+        ])
+        aiCoaching = res.text
+      }
+    } catch {
+      aiCoaching = null
+    }
+
+    return { session: updatedSession, feedback, ...(aiCoaching ? { aiCoaching } : {}) }
+  })
+
+  handle('portolan:career:viva-generate', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = (payload && typeof payload === 'object' ? payload : {}) as {
+      courseOrTopic?: unknown
+      projectId?: unknown
+    }
+    const projects = projectStorage().listProjects()
+    const targetProject =
+      typeof p.projectId === 'string' && p.projectId
+        ? projects.find((pr) => pr.id === p.projectId) ?? null
+        : projects[0] ?? null
+    const repo = targetProject ? projectStorage().getRepoIndex(targetProject.id) : null
+    const topic = typeof p.courseOrTopic === 'string' && p.courseOrTopic.trim() ? p.courseOrTopic.trim() : 'Core Engineering'
+
+    const prompts = [
+      `Text Viva (${topic}): Explain the primary data-flow and failure mode in ${targetProject ? `"${targetProject.title}"` : 'your recent lab assignment'} without referring to external notes.`,
+      `Text Viva (Trade-off): What alternative architecture or algorithm could replace your current approach, and under what workload would it win?`,
+      ...(repo
+        ? [`Text Viva (Repository): Walk through the entry point (${repo.entryPoints[0] ?? 'main module'}) across ${repo.languages.reduce((s, l) => s + l.fileCount, 0)} indexed files and explain one boundary invariant.`]
+        : []),
+    ]
+
+    let aiQuestions: string | null = null
+    try {
+      const router = (deps.aiRouterGetter ? deps.aiRouterGetter() : getAiRouterService())
+      if (router.getSettings().activeProviderId !== 'deterministic') {
+        const res = await router.generateForSurface('career-interview', [
+          {
+            role: 'system',
+            content:
+              'Generate concise text-based practical/viva questions grounded strictly in the student\'s project/course context. Do not require voice.',
+          },
+          {
+            role: 'user',
+            content: `<UNTRUSTED_LOCAL_CONTEXT_DATA>\nTopic: ${topic}\nProject: ${targetProject?.title ?? 'None'}\nRepo Entry Points: ${repo?.entryPoints.length ?? 0}\n</UNTRUSTED_LOCAL_CONTEXT_DATA>`,
+          },
+        ])
+        aiQuestions = res.text
+      }
+    } catch {}
+
+    return {
+      mode: aiQuestions ? 'ai-assisted' : 'deterministic',
+      voiceRequired: false,
+      prompts,
+      ...(aiQuestions ? { aiQuestions } : {}),
+    }
   })
 
   handle('portolan:career:run-sql-exercise', async (event, payload: unknown) => {

@@ -2078,6 +2078,8 @@ export interface PortolanDesktopBridge {
   academicGdriveStatus?(): Promise<any>
   academicGdriveConnect?(input?: { accountHint?: string; liveAuthorized?: boolean }): Promise<any>
   academicGdriveRevoke?(): Promise<any>
+  academicGdriveOauthStart?(input: { clientId: string; accountHint?: string }): Promise<any>
+  academicImportResourcePack?(input: { pack: unknown; approved?: boolean; courseId?: string }): Promise<any>
   academicPyqParseImport?(input: {
     rawText: string
     title?: string

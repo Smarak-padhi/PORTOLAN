@@ -1,4 +1,4 @@
-import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
+import { safeStorage, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import {
   analyzePyqFrequency,
   buildPyqPracticeSet,
@@ -6,6 +6,7 @@ import {
   deduplicateDiscoveredResources,
   parsePyqPaperText,
   parseSyllabusDocument,
+  validateUniversityResourcePack,
   type DiscoveredResourceItem,
   type ResourceSourceKind,
   type UniversitySyllabus,
@@ -20,6 +21,11 @@ import {
   discoverLocalResources,
   discoverRemoteEducationalResource,
 } from '../../academic/resourceDiscovery.js'
+import {
+  clearGoogleDriveTokens,
+  runGoogleDrivePkceFlow,
+} from '../../academic/googleDriveOAuth.js'
+import { createProfileCredentialPersistence } from '../../ai/credentialVault.js'
 
 export interface AcademicIpcDeps {
   handle: (
@@ -274,7 +280,65 @@ export function registerAcademicIpcHandlers(deps: AcademicIpcDeps): void {
 
   handle('portolan:academic:gdrive-revoke', async (event) => {
     assertSender(event)
+    try {
+      const vault = createProfileCredentialPersistence({
+        profileDataRoot: resolveDataRoot(),
+        safeStorage,
+      })
+      clearGoogleDriveTokens(vault)
+    } catch {}
     return resolveStorage().revokeGoogleDrive()
+  })
+
+  handle('portolan:academic:gdrive-oauth-start', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { clientId?: unknown; accountHint?: unknown } | undefined
+    if (!p || typeof p.clientId !== 'string' || !p.clientId.trim()) {
+      throw new Error('INVALID_PAYLOAD: Google OAuth clientId is required')
+    }
+    const vault = createProfileCredentialPersistence({
+      profileDataRoot: resolveDataRoot(),
+      safeStorage,
+    })
+    const tokens = await runGoogleDrivePkceFlow({
+      clientId: p.clientId.trim(),
+      vault,
+      openExternal: (url) => shell.openExternal(url),
+    })
+    return resolveStorage().saveGoogleDriveStatus({
+      connected: true,
+      scope: tokens.scope,
+      accountHint: typeof p.accountHint === 'string' ? p.accountHint.trim() : 'Google Drive PKCE',
+      connectedAt: new Date().toISOString(),
+      liveAuthorized: true,
+    })
+  })
+
+  handle('portolan:academic:import-resource-pack', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { pack?: unknown; approved?: unknown; courseId?: unknown } | undefined
+    const check = validateUniversityResourcePack(p?.pack)
+    if (!check.valid || !check.pack) {
+      throw new Error(`INVALID_RESOURCE_PACK: ${check.errors.join('; ')}`)
+    }
+    const now = new Date().toISOString()
+    const items: DiscoveredResourceItem[] = check.pack.resources.map((r, idx) => ({
+      id: `pack_${check.pack!.id}_${idx}`,
+      title: r.title,
+      sourceKind: r.sourceKind,
+      accessPermission: 'PUBLIC',
+      location: r.location,
+      provenance: 'USER_SELECTED',
+      discoveredAt: now,
+      approvedForImport: p?.approved === true,
+      ...(typeof p?.courseId === 'string' && p.courseId ? { courseId: p.courseId } : {}),
+    }))
+    if (p?.approved !== true) {
+      return { previewOnly: true, pack: check.pack, items }
+    }
+    const storage = resolveStorage()
+    const saved = items.map((item) => storage.saveResource(item))
+    return { previewOnly: false, pack: check.pack, savedCount: saved.length, items: saved }
   })
 
   handle('portolan:academic:pyq-parse-import', async (event, payload: unknown) => {

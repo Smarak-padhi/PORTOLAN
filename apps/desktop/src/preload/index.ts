@@ -1058,6 +1058,10 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:academic:gdrive-connect', input ?? {}),
   academicGdriveRevoke: async () =>
     ipcRenderer.invoke('portolan:academic:gdrive-revoke'),
+  academicGdriveOauthStart: async (input: { clientId: string; accountHint?: string }) =>
+    ipcRenderer.invoke('portolan:academic:gdrive-oauth-start', input),
+  academicImportResourcePack: async (input: { pack: unknown; approved?: boolean; courseId?: string }) =>
+    ipcRenderer.invoke('portolan:academic:import-resource-pack', input),
   academicPyqParseImport: async (input: {
     rawText: string
     title?: string

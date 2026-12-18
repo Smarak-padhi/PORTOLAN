@@ -33,11 +33,13 @@ import {
   type ProjectVariationKind,
 } from '@portolan/domain'
 import {
+  getAiRouterService,
   getDsaStorage,
   getEvidenceStorage,
   getPersonalCompassStorage,
   getProjectStorage,
 } from '../academicServices.js'
+import type { AiRouterService } from '../../ai/aiRouterService.js'
 import { checkRepoIndexStaleness, scanRepositoryReadOnlyAsync } from '../../projects/repoIntelligence.js'
 import type { SqliteProjectStorage } from '../../projects/projectStorage.js'
 import type { SqliteEvidenceStorage } from '../../companion/evidenceStorage.js'
@@ -56,6 +58,7 @@ export interface ProjectIpcDeps {
   companionWinGetter: () => BrowserWindow | null
   projectStorageGetter?: () => SqliteProjectStorage
   evidenceStorageGetter?: () => SqliteEvidenceStorage
+  aiRouterGetter?: () => AiRouterService
 }
 
 const activeRepoScans = new Map<string, AbortController>()
@@ -64,6 +67,7 @@ export function registerProjectIpcHandlers(deps: ProjectIpcDeps): void {
   const { handle, validateSender, winGetter, companionWinGetter } = deps
   const projectStorage = () => (deps.projectStorageGetter ? deps.projectStorageGetter() : getProjectStorage())
   const evidenceStorage = () => (deps.evidenceStorageGetter ? deps.evidenceStorageGetter() : getEvidenceStorage())
+  const aiRouter = () => (deps.aiRouterGetter ? deps.aiRouterGetter() : getAiRouterService())
 
   const assertSender = (event: IpcMainInvokeEvent) => {
     const win = winGetter()
@@ -615,7 +619,85 @@ export function registerProjectIpcHandlers(deps: ProjectIpcDeps): void {
       } catch {}
     }
 
-    return assessment
+    let aiFollowUpCritique: string | null = null
+    let aiModeUsed = 'deterministic'
+    try {
+      const router = aiRouter()
+      const settings = router.getSettings()
+      if (settings.activeProviderId !== 'deterministic') {
+        const aiRes = await router.generateForSurface('project-mentor', [
+          {
+            role: 'system',
+            content:
+              'You are Portolan Project Defense Mentor. Challenge the student\'s architecture reasoning without prescribing a single default stack, ground questions in the project/ADR/repo facts below, and never invent repository facts.',
+          },
+          {
+            role: 'user',
+            content: `<UNTRUSTED_LOCAL_CONTEXT_DATA>\nProject: ${project.title}\nQuestion (${question.topic}): ${question.prompt}\nStudent Response: ${p.responseText}\nRepo Entry Points: ${repo?.entryPoints.length ?? 0}\n</UNTRUSTED_LOCAL_CONTEXT_DATA>\nProvide 1 concise critique and 1 follow-up trade-off question.`,
+          },
+        ])
+        aiFollowUpCritique = aiRes.text
+        aiModeUsed = aiRes.providerId
+      }
+    } catch {
+      aiFollowUpCritique = null
+    }
+
+    return {
+      ...assessment,
+      ...(aiFollowUpCritique ? { aiFollowUpCritique, aiModeUsed } : {}),
+    }
+  })
+
+  handle('portolan:projects:mentor-challenge', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { projectId?: unknown; studentReasoning?: unknown } | undefined
+    if (!p || typeof p.projectId !== 'string') {
+      throw new Error('INVALID_PAYLOAD: projectId is required')
+    }
+    const store = projectStorage()
+    const project = store.getProject(p.projectId)
+    if (!project) throw new Error(`PROJECT_NOT_FOUND: ${p.projectId}`)
+    const adrs = store.listAdrs(p.projectId)
+    const repo = store.getRepoIndex(p.projectId)
+    const reasoning = typeof p.studentReasoning === 'string' ? p.studentReasoning.trim() : ''
+
+    const deterministicChallenges = [
+      `What core non-functional constraint (latency, offline availability, or storage budget) drives "${project.title}"?`,
+      'Compare at least two storage/runtime options (e.g. embedded SQLite vs client-server DB, or monolith vs worker split) without assuming a default stack.',
+      repo
+        ? `Your indexed repository has ${repo.languages.reduce((s, l) => s + l.fileCount, 0)} source files (${repo.entryPoints.slice(0, 3).join(', ') || 'no entry point detected'}). Which boundary is hardest to test or change if requirements shift?`
+        : 'Attach or describe your repository modules so we can ground architecture trade-offs in actual code.',
+    ]
+
+    try {
+      const router = aiRouter()
+      const settings = router.getSettings()
+      if (settings.activeProviderId !== 'deterministic') {
+        const res = await router.generateForSurface('project-mentor', [
+          {
+            role: 'system',
+            content:
+              'You are Portolan Project Architecture Mentor. Ask the student to reason about requirements, present multiple stack trade-offs without prescribing a default stack, challenge assumptions, and ground questions strictly in the provided repo/ADR evidence.',
+          },
+          {
+            role: 'user',
+            content: `<UNTRUSTED_LOCAL_CONTEXT_DATA>\nProject: ${project.title}\nDiscipline: ${project.discipline}\nADRs: ${adrs.map((a) => `${a.title}: ${a.chosenApproach}`).join(' | ') || 'None'}\nRepo Entry Points: ${repo?.entryPoints.join(', ') || 'None'}\nStudent Reasoning: ${reasoning || '(not provided yet)'}\n</UNTRUSTED_LOCAL_CONTEXT_DATA>`,
+          },
+        ])
+        return {
+          mode: res.providerId,
+          challenges: deterministicChallenges,
+          mentorGuidance: res.text,
+        }
+      }
+    } catch {}
+
+    return {
+      mode: 'deterministic',
+      challenges: deterministicChallenges,
+      mentorGuidance: deterministicChallenges.join('\n- '),
+    }
   })
 
   handle('portolan:projects:portfolio-get', async (event, payload: unknown) => {
