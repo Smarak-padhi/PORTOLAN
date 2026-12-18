@@ -988,6 +988,45 @@ const bridge: GravitasDesktopBridge = {
     ipcRenderer.invoke('portolan:companion:run-workflow', { kind, params: params ?? {} }),
   companionExecuteTool: async (input: Record<string, unknown>) =>
     ipcRenderer.invoke('portolan:companion:execute-tool', input),
+  academicParseSyllabusPreview: async (input: {
+    rawText: string
+    courseCode?: string
+    courseName?: string
+    university?: string
+    programme?: string
+    semester?: string
+  }) => ipcRenderer.invoke('portolan:academic:parse-syllabus-preview', input),
+  academicSaveSyllabus: async (syllabus: any) =>
+    ipcRenderer.invoke('portolan:academic:save-syllabus', syllabus),
+  academicListSyllabi: async () =>
+    ipcRenderer.invoke('portolan:academic:list-syllabi'),
+  academicDeleteSyllabus: async (id: string) =>
+    ipcRenderer.invoke('portolan:academic:delete-syllabus', { id }),
+  academicBuildUnitPlan: async (syllabusId: string, unitNumber: number) =>
+    ipcRenderer.invoke('portolan:academic:build-unit-plan', { syllabusId, unitNumber }),
+  academicDiscoverResources: async (input: {
+    discoveryId?: string
+    sourceKind: string
+    target: string
+    allowedLocalRoot?: string
+  }) => ipcRenderer.invoke('portolan:academic:discover-resources', input),
+  academicCancelDiscovery: async (discoveryId?: string) =>
+    ipcRenderer.invoke('portolan:academic:cancel-discovery', { discoveryId }),
+  academicApproveResources: async (input: {
+    items: unknown[]
+    courseId?: string
+    indexLocalFiles?: boolean
+  }) => ipcRenderer.invoke('portolan:academic:approve-resources', input),
+  academicListResources: async () =>
+    ipcRenderer.invoke('portolan:academic:list-resources'),
+  academicDeleteResource: async (id: string) =>
+    ipcRenderer.invoke('portolan:academic:delete-resource', { id }),
+  academicGdriveStatus: async () =>
+    ipcRenderer.invoke('portolan:academic:gdrive-status'),
+  academicGdriveConnect: async (input?: { accountHint?: string; liveAuthorized?: boolean }) =>
+    ipcRenderer.invoke('portolan:academic:gdrive-connect', input ?? {}),
+  academicGdriveRevoke: async () =>
+    ipcRenderer.invoke('portolan:academic:gdrive-revoke'),
 }
 
 contextBridge.exposeInMainWorld('portolanDesktop', bridge)

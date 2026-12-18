@@ -1997,6 +1997,35 @@ export interface PortolanDesktopBridge {
     decision: import('@portolan/domain').ToolAuthorizationDecision
     result?: unknown
   }>
+  academicParseSyllabusPreview?(input: {
+    rawText: string
+    courseCode?: string
+    courseName?: string
+    university?: string
+    programme?: string
+    semester?: string
+  }): Promise<import('@portolan/domain').SyllabusImportPreview>
+  academicSaveSyllabus?(syllabus: import('@portolan/domain').UniversitySyllabus): Promise<import('@portolan/domain').UniversitySyllabus>
+  academicListSyllabi?(): Promise<import('@portolan/domain').UniversitySyllabus[]>
+  academicDeleteSyllabus?(id: string): Promise<{ deleted: boolean }>
+  academicBuildUnitPlan?(syllabusId: string, unitNumber: number): Promise<import('@portolan/domain').UnitStudySequence>
+  academicDiscoverResources?(input: {
+    discoveryId?: string
+    sourceKind: import('@portolan/domain').ResourceSourceKind
+    target: string
+    allowedLocalRoot?: string
+  }): Promise<import('@portolan/domain').ResourceImportPreview>
+  academicCancelDiscovery?(discoveryId?: string): Promise<{ cancelled: boolean }>
+  academicApproveResources?(input: {
+    items: import('@portolan/domain').DiscoveredResourceItem[]
+    courseId?: string
+    indexLocalFiles?: boolean
+  }): Promise<{ saved: import('@portolan/domain').DiscoveredResourceItem[]; duplicateCount: number }>
+  academicListResources?(): Promise<import('@portolan/domain').DiscoveredResourceItem[]>
+  academicDeleteResource?(id: string): Promise<{ deleted: boolean }>
+  academicGdriveStatus?(): Promise<any>
+  academicGdriveConnect?(input?: { accountHint?: string; liveAuthorized?: boolean }): Promise<any>
+  academicGdriveRevoke?(): Promise<any>
 }
 
 /** Legacy alias for backward compatibility across existing tests and components */

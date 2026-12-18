@@ -21,6 +21,7 @@ import { SqliteDsaStorage } from '../dsa/dsaStorage.js'
 import { SqliteProjectStorage } from '../projects/projectStorage.js'
 import { SqliteRadarStorage } from '../radar/radarStorage.js'
 import { SqliteCareerStorage } from '../career/careerStorage.js'
+import { SqliteAcademicIntelligenceStorage } from '../academic/academicStorage.js'
 import {
   DiscoveryStorage,
   TopicDiscoveryService,
@@ -59,6 +60,7 @@ let activeDsaStorage: SqliteDsaStorage | null = null
 let activeProjectStorage: SqliteProjectStorage | null = null
 let activeRadarStorage: SqliteRadarStorage | null = null
 let activeCareerStorage: SqliteCareerStorage | null = null
+let activeAcademicIntelligenceStorage: SqliteAcademicIntelligenceStorage | null = null
 let activeDiscoveryStorage: DiscoveryStorage | null = null
 let activeTopicDiscoveryService: TopicDiscoveryService | null = null
 let activeConnectionSuggestionService: ConnectionSuggestionService | null = null
@@ -95,6 +97,7 @@ export function resetAllAcademicProfileServices(onResetExtra?: () => void): void
   activeProjectStorage = null
   activeRadarStorage = null
   activeCareerStorage = null
+  activeAcademicIntelligenceStorage = null
   activeDiscoveryStorage = null
   activeTopicDiscoveryService = null
   activeConnectionSuggestionService = null
@@ -299,6 +302,20 @@ export function getCareerStorage(customDataRoot?: string): SqliteCareerStorage {
   const store = new SqliteCareerStorage(libSvc.getStorage().getDatabase())
   if (!customDataRoot) {
     activeCareerStorage = store
+  }
+  return store
+}
+
+export function getAcademicIntelligenceStorage(
+  customDataRoot?: string
+): SqliteAcademicIntelligenceStorage {
+  if (!customDataRoot && activeAcademicIntelligenceStorage) {
+    return activeAcademicIntelligenceStorage
+  }
+  const libSvc = getLibraryService(customDataRoot)
+  const store = new SqliteAcademicIntelligenceStorage(libSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activeAcademicIntelligenceStorage = store
   }
   return store
 }

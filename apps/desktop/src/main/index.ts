@@ -24,6 +24,7 @@ import { registerProjectIpcHandlers } from './ipc/projectIpc.js'
 import { registerRadarIpcHandlers } from './ipc/radarIpc.js'
 import { registerCareerIpcHandlers } from './ipc/careerIpc.js'
 import { registerCompanionIpcHandlers } from './ipc/companionIpc.js'
+import { registerAcademicIpcHandlers } from './ipc/academicIpc.js'
 import {
   activeTutorQueries,
   getBaseDataRoot,
@@ -3484,6 +3485,13 @@ export function initMainIpc(
   })
 
   registerCompanionIpcHandlers({
+    handle,
+    validateSender: validateOllamaStreamSender,
+    winGetter,
+    companionWinGetter,
+  })
+
+  registerAcademicIpcHandlers({
     handle,
     validateSender: validateOllamaStreamSender,
     winGetter,

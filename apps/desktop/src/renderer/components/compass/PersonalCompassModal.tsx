@@ -46,7 +46,9 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   const [compass, setCompass] = useState<PersonalCompassProfile | null>(null)
 
   const [institution, setInstitution] = useState('')
+  const [preferredName, setPreferredName] = useState('')
   const [university, setUniversity] = useState('')
+  const [programme, setProgramme] = useState('')
   const [degree, setDegree] = useState('')
   const [branch, setBranch] = useState('')
   const [engineeringDomain, setEngineeringDomain] = useState('')
@@ -54,6 +56,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   const [semester, setSemester] = useState('')
   const [programmingLanguages, setProgrammingLanguages] = useState('')
   const [activeProjects, setActiveProjects] = useState('')
+  const [currentCourses, setCurrentCourses] = useState('')
+  const [resourcePreferences, setResourcePreferences] = useState('')
   const [weeklyAvailableHours, setWeeklyAvailableHours] = useState('')
   const [existingKnowledge, setExistingKnowledge] = useState('')
   const [learningInterests, setLearningInterests] = useState('')
@@ -79,7 +83,9 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         const c = await bridge.getPersonalCompass()
         setCompass(c)
         setInstitution(c.institution || '')
+        setPreferredName(c.preferredName || '')
         setUniversity(c.university || '')
+        setProgramme(c.programme || '')
         setDegree(c.degree || '')
         setBranch(c.branch || '')
         setEngineeringDomain(c.engineeringDomain || '')
@@ -87,6 +93,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         setSemester(c.semester || '')
         setProgrammingLanguages((c.programmingLanguages || []).join(', '))
         setActiveProjects((c.activeProjects || []).join(', '))
+        setCurrentCourses((c.currentCourses || []).map((x: any) => `${x.code ? `${x.code}: ` : ''}${x.title || ''}`).join(', '))
+        setResourcePreferences((c.resourcePreferences?.preferredFormats || []).join(', '))
         setWeeklyAvailableHours(c.weeklyAvailableHours ? String(c.weeklyAvailableHours) : '')
         setExistingKnowledge(c.existingKnowledge.join(', '))
         setLearningInterests(c.learningInterests.join(', '))
@@ -146,7 +154,9 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
     try {
       const saved = await bridge.savePersonalCompass({
         institution: institution || null,
+        preferredName: preferredName || null,
         university: university || null,
+        programme: programme || null,
         degree: degree || null,
         branch: branch || null,
         engineeringDomain: engineeringDomain || null,
@@ -154,6 +164,18 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         semester: semester || null,
         programmingLanguages: splitCsv(programmingLanguages),
         activeProjects: splitCsv(activeProjects),
+        currentCourses: splitCsv(currentCourses).map((entry, idx) => {
+          const [code, ...rest] = entry.split(':')
+          const hasColon = rest.length > 0
+          return {
+            id: `course_${idx + 1}`,
+            code: hasColon ? code.trim() : undefined,
+            title: hasColon ? rest.join(':').trim() : entry.trim(),
+          }
+        }),
+        resourcePreferences: {
+          preferredFormats: splitCsv(resourcePreferences).map((s) => s.toUpperCase() as any),
+        },
         weeklyAvailableHours: weeklyAvailableHours.trim() ? Number(weeklyAvailableHours) || null : null,
         existingKnowledge: splitCsv(existingKnowledge),
         learningInterests: splitCsv(learningInterests),
@@ -370,6 +392,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
 
         {/* Personal Compass Form */}
         <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
+          <input value={preferredName} onChange={(e) => setPreferredName(e.target.value)} placeholder="Preferred Name (optional)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
+          <input value={programme} onChange={(e) => setProgramme(e.target.value)} placeholder="Programme (e.g. B.Tech CSE)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={degree} onChange={(e) => setDegree(e.target.value)} placeholder="Degree (e.g. B.Tech)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={engineeringDomain} list="portolan-domain-presets" onChange={(e) => setEngineeringDomain(e.target.value)} placeholder="Engineering Discipline (e.g. CSE, ECE, Mechanical)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <datalist id="portolan-domain-presets">
@@ -393,6 +417,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         <section style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
           <input value={programmingLanguages} onChange={(e) => setProgrammingLanguages(e.target.value)} placeholder="Languages / Tools (optional, comma-separated, e.g. Python, MATLAB, CAD)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={activeProjects} onChange={(e) => setActiveProjects(e.target.value)} placeholder="Active Projects (optional, comma-separated)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
+          <input value={currentCourses} onChange={(e) => setCurrentCourses(e.target.value)} placeholder="Current Courses (optional, comma-separated, e.g. CS301, MA202)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
+          <input value={resourcePreferences} onChange={(e) => setResourcePreferences(e.target.value)} placeholder="Resource Preferences (optional, comma-separated, e.g. PDFs, MIT OCW, Textbooks)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={existingKnowledge} onChange={(e) => setExistingKnowledge(e.target.value)} placeholder="Existing Knowledge (comma-separated, e.g. C++, Python, Arrays)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={learningInterests} onChange={(e) => setLearningInterests(e.target.value)} placeholder="Learning Interests (comma-separated, e.g. AI/ML, Distributed Systems)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />
           <input value={goalRequiredSkills} onChange={(e) => setGoalRequiredSkills(e.target.value)} placeholder="Goal-Required Skills (comma-separated, e.g. DBMS, System Design, DSA)" style={{ padding: '7px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }} />

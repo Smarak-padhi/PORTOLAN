@@ -1,0 +1,275 @@
+import type { BrowserWindow, IpcMainInvokeEvent } from 'electron'
+import {
+  buildUnitStudySequence,
+  deduplicateDiscoveredResources,
+  parseSyllabusDocument,
+  type DiscoveredResourceItem,
+  type ResourceSourceKind,
+  type UniversitySyllabus,
+} from '@portolan/domain'
+import {
+  getAcademicIntelligenceStorage,
+  getActiveProfileDataRoot,
+  getDocumentIngestionService,
+} from '../academicServices.js'
+import {
+  discoverLocalResources,
+  discoverRemoteEducationalResource,
+} from '../../academic/resourceDiscovery.js'
+
+export interface AcademicIpcDeps {
+  handle: (
+    channel: string,
+    listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<unknown> | unknown
+  ) => void
+  validateSender: (
+    event: IpcMainInvokeEvent,
+    targetWindow: BrowserWindow,
+    companionWindow?: BrowserWindow
+  ) => { valid: true } | { valid: false; code: string; message: string }
+  winGetter: () => BrowserWindow | null
+  companionWinGetter: () => BrowserWindow | null
+  storageGetter?: () => ReturnType<typeof getAcademicIntelligenceStorage>
+  activeDataRootGetter?: () => string
+}
+
+const VALID_RESOURCE_SOURCE_KINDS = new Set<ResourceSourceKind>([
+  'LOCAL_FILE',
+  'LOCAL_DIR',
+  'DIRECT_PDF_URL',
+  'EDUCATIONAL_WEBPAGE',
+  'GOOGLE_DRIVE_LINK',
+  'SHARED_DIRECTORY',
+  'UNIVERSITY_PORTAL',
+  'DEVNOTE_CANDIDATE',
+])
+
+const activeDiscoveries = new Map<string, AbortController>()
+
+export function registerAcademicIpcHandlers(deps: AcademicIpcDeps): void {
+  const { handle, validateSender, winGetter, companionWinGetter } = deps
+  const resolveStorage = deps.storageGetter ?? (() => getAcademicIntelligenceStorage())
+  const resolveDataRoot = deps.activeDataRootGetter ?? (() => getActiveProfileDataRoot())
+
+  const assertSender = (event: IpcMainInvokeEvent) => {
+    const win = winGetter()
+    if (!win) {
+      throw new Error('NO_MAIN_WINDOW')
+    }
+    const check = validateSender(event, win, companionWinGetter() ?? undefined)
+    if (check.valid === false) {
+      throw new Error(check.code)
+    }
+  }
+
+  handle('portolan:academic:parse-syllabus-preview', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      rawText?: unknown
+      courseCode?: unknown
+      courseName?: unknown
+      university?: unknown
+      programme?: unknown
+      semester?: unknown
+    } | undefined
+    if (!p || typeof p.rawText !== 'string' || !p.rawText.trim()) {
+      throw new Error('INVALID_PAYLOAD: rawText is required')
+    }
+    return parseSyllabusDocument(p.rawText, {
+      courseCode: typeof p.courseCode === 'string' ? p.courseCode : undefined,
+      courseTitle: typeof p.courseName === 'string' ? p.courseName : undefined,
+      university: typeof p.university === 'string' ? p.university : undefined,
+      programme: typeof p.programme === 'string' ? p.programme : undefined,
+      semester: typeof p.semester === 'string' ? p.semester : undefined,
+    })
+  })
+
+  handle('portolan:academic:save-syllabus', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as UniversitySyllabus | undefined
+    if (!p || typeof p.id !== 'string' || typeof p.courseTitle !== 'string') {
+      throw new Error('INVALID_PAYLOAD: Valid UniversitySyllabus is required')
+    }
+    return resolveStorage().saveSyllabus(p)
+  })
+
+  handle('portolan:academic:list-syllabi', async (event) => {
+    assertSender(event)
+    return resolveStorage().listSyllabi()
+  })
+
+  handle('portolan:academic:delete-syllabus', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { id?: unknown } | undefined
+    if (!p || typeof p.id !== 'string' || !p.id) {
+      throw new Error('INVALID_PAYLOAD: id is required')
+    }
+    return { deleted: resolveStorage().deleteSyllabus(p.id) }
+  })
+
+  handle('portolan:academic:build-unit-plan', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { syllabusId?: unknown; unitNumber?: unknown } | undefined
+    if (!p || typeof p.syllabusId !== 'string' || typeof p.unitNumber !== 'number') {
+      throw new Error('INVALID_PAYLOAD: syllabusId and unitNumber are required')
+    }
+    const syl = resolveStorage().getSyllabus(p.syllabusId)
+    if (!syl) {
+      throw new Error('NOT_FOUND: Syllabus not found')
+    }
+    const unit = syl.units.find((u) => u.unitNumber === p.unitNumber)
+    if (!unit) {
+      throw new Error('NOT_FOUND: Syllabus unit not found')
+    }
+    return buildUnitStudySequence({ unit })
+  })
+
+  handle('portolan:academic:discover-resources', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      discoveryId?: unknown
+      sourceKind?: unknown
+      target?: unknown
+      allowedLocalRoot?: unknown
+    } | undefined
+    if (
+      !p ||
+      typeof p.sourceKind !== 'string' ||
+      !VALID_RESOURCE_SOURCE_KINDS.has(p.sourceKind as ResourceSourceKind) ||
+      typeof p.target !== 'string' ||
+      !p.target.trim()
+    ) {
+      throw new Error('INVALID_PAYLOAD: valid sourceKind and target are required')
+    }
+
+    const discoveryId =
+      typeof p.discoveryId === 'string' && p.discoveryId.trim()
+        ? p.discoveryId.trim()
+        : 'default'
+    const controller = new AbortController()
+    activeDiscoveries.set(discoveryId, controller)
+
+    try {
+      const kind = p.sourceKind as ResourceSourceKind
+      if (kind === 'LOCAL_FILE' || kind === 'LOCAL_DIR' || kind === 'SHARED_DIRECTORY') {
+        const allowedRoot =
+          typeof p.allowedLocalRoot === 'string' && p.allowedLocalRoot.trim()
+            ? p.allowedLocalRoot.trim()
+            : resolveDataRoot()
+        return discoverLocalResources({
+          targetPath: p.target.trim(),
+          allowedRoot,
+          signal: controller.signal,
+        })
+      }
+      return await discoverRemoteEducationalResource({
+        url: p.target.trim(),
+        sourceKind: kind,
+        signal: controller.signal,
+      })
+    } finally {
+      activeDiscoveries.delete(discoveryId)
+    }
+  })
+
+  handle('portolan:academic:cancel-discovery', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { discoveryId?: unknown } | undefined
+    const discoveryId =
+      typeof p?.discoveryId === 'string' && p.discoveryId.trim()
+        ? p.discoveryId.trim()
+        : 'default'
+    const controller = activeDiscoveries.get(discoveryId)
+    if (!controller) {
+      return { cancelled: false }
+    }
+    controller.abort()
+    activeDiscoveries.delete(discoveryId)
+    return { cancelled: true }
+  })
+
+  handle('portolan:academic:approve-resources', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      items?: unknown
+      courseId?: unknown
+      indexLocalFiles?: unknown
+    } | undefined
+    if (!p || !Array.isArray(p.items)) {
+      throw new Error('INVALID_PAYLOAD: items array is required')
+    }
+    const store = resolveStorage()
+    const existing = store.listResources()
+    const incoming = p.items as DiscoveredResourceItem[]
+    const deduped = deduplicateDiscoveredResources([...existing, ...incoming])
+    const existingIds = new Set(existing.map((e) => e.id))
+    const newUnique = deduped.unique.filter((item) => !existingIds.has(item.id))
+    const courseId = typeof p.courseId === 'string' && p.courseId.trim() ? p.courseId.trim() : undefined
+
+    const saved: DiscoveredResourceItem[] = []
+    for (const item of newUnique) {
+      const updated: DiscoveredResourceItem = {
+        ...item,
+        courseId: courseId ?? item.courseId,
+      }
+      saved.push(store.saveResource(updated))
+
+      if (
+        p.indexLocalFiles === true &&
+        courseId &&
+        (updated.sourceKind === 'LOCAL_FILE' || updated.sourceKind === 'LOCAL_DIR') &&
+        (updated.fileExtension === '.pdf' ||
+          updated.fileExtension === '.md' ||
+          updated.fileExtension === '.txt')
+      ) {
+        try {
+          await getDocumentIngestionService().ingestDocument({
+            filePath: updated.location,
+            courseId,
+          })
+        } catch {}
+      }
+    }
+
+    return {
+      saved,
+      duplicateCount: deduped.duplicateCount,
+    }
+  })
+
+  handle('portolan:academic:list-resources', async (event) => {
+    assertSender(event)
+    return resolveStorage().listResources()
+  })
+
+  handle('portolan:academic:delete-resource', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { id?: unknown } | undefined
+    if (!p || typeof p.id !== 'string' || !p.id) {
+      throw new Error('INVALID_PAYLOAD: id is required')
+    }
+    return { deleted: resolveStorage().deleteResource(p.id) }
+  })
+
+  handle('portolan:academic:gdrive-status', async (event) => {
+    assertSender(event)
+    return resolveStorage().getGoogleDriveStatus()
+  })
+
+  handle('portolan:academic:gdrive-connect', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { accountHint?: unknown; liveAuthorized?: unknown } | undefined
+    return resolveStorage().saveGoogleDriveStatus({
+      connected: true,
+      scope: 'https://www.googleapis.com/auth/drive.readonly',
+      accountHint: typeof p?.accountHint === 'string' ? p.accountHint.trim() : undefined,
+      connectedAt: new Date().toISOString(),
+      liveAuthorized: Boolean(p?.liveAuthorized),
+    })
+  })
+
+  handle('portolan:academic:gdrive-revoke', async (event) => {
+    assertSender(event)
+    return resolveStorage().revokeGoogleDrive()
+  })
+}

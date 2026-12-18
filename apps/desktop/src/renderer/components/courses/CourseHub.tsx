@@ -7,6 +7,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { CourseWithStats, CourseRecord, DiscoveredAcademicSubject } from '../../../types.js'
 import { getDesktopBridge } from '../../bridge.js'
+import { AcademicIntelligencePanel } from './AcademicIntelligencePanel.js'
 import {
   GraduationCap,
   Plus,
@@ -381,6 +382,9 @@ export const CourseHub: React.FC<CourseHubProps> = ({ tokens, onOpenCourse }) =>
             <span>{errorMessage}</span>
           </div>
         )}
+
+        {/* ── ACADEMIC INTELLIGENCE & RESOURCE NAVIGATOR (PHASE 8) ── */}
+        <AcademicIntelligencePanel tokens={tokens} courses={courses} />
 
         {/* ── DISCOVERED ACADEMIC COURSEWORK TRAY ── */}
         {unimportedDiscoveredSubjects.length > 0 && (
