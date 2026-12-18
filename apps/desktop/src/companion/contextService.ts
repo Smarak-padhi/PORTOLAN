@@ -439,7 +439,74 @@ export class CompanionContextService {
     const maxItems = input.maxItems ?? 10
     const maxChars = input.maxChars ?? 3600
 
-    const searchRes = this.deps.searchService.search(query, 6)
+    let searchRes = this.deps.searchService.search(query, 6)
+    const queryKeywords = query
+      .toLowerCase()
+      .split(/[^a-z0-9_+#.-]+/)
+      .filter(
+        (t) =>
+          t.length >= 3 &&
+          !new Set([
+            'what',
+            'which',
+            'where',
+            'when',
+            'why',
+            'how',
+            'who',
+            'are',
+            'was',
+            'were',
+            'have',
+            'has',
+            'had',
+            'for',
+            'and',
+            'the',
+            'this',
+            'that',
+            'with',
+            'from',
+            'into',
+            'about',
+            'does',
+            'did',
+            'can',
+            'could',
+            'should',
+            'would',
+            'evidence',
+            'show',
+            'tell',
+            'list',
+            'find',
+          ]).has(t)
+      )
+    if (searchRes.items.length === 0 && queryKeywords.length > 0) {
+      const mergedItems: typeof searchRes.items[number][] = []
+      const seenRefs = new Set<string>()
+      const probes = [
+        ...(queryKeywords.length >= 2 ? [`${queryKeywords[0]} ${queryKeywords[1]}`] : []),
+        ...queryKeywords.slice(0, 4),
+      ]
+      for (const probe of probes) {
+        const sub = this.deps.searchService.search(probe, 4)
+        for (const it of sub.items) {
+          const key = it.entityRef ?? `${it.type}:${it.id}`
+          if (!seenRefs.has(key)) {
+            seenRefs.add(key)
+            mergedItems.push(it)
+          }
+        }
+      }
+      if (mergedItems.length > 0) {
+        searchRes = {
+          ...searchRes,
+          items: mergedItems.slice(0, 8),
+          totalMatches: mergedItems.length,
+        }
+      }
+    }
     const activeMemories = this.deps.memoryStorage.listActiveMemories()
     const disabledCategories = this.deps.memoryStorage.getDisabledCategories()
     const memorySelection = selectMemoriesForPrompt(activeMemories, {
@@ -482,9 +549,11 @@ export class CompanionContextService {
 
     for (const skill of knowledgeState) {
       const lowerQ = query.toLowerCase()
+      const skillText = `${skill.skillName} ${skill.domain}`.toLowerCase()
       const matches =
         skill.skillName.toLowerCase().includes(lowerQ) ||
         skill.domain.toLowerCase().includes(lowerQ) ||
+        queryKeywords.some((kw) => skillText.includes(kw)) ||
         skill.contradictoryEvidence ||
         skill.crutchVelocityDetected
       if (matches) {
