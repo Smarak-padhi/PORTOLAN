@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" fill="none">
+  <rect width="420" height="96" rx="12" fill="#0B101B"/>
+  <g transform="translate(18, 12) scale(0.56)">
+    <path d="M40 10 L49 52 L40 118 L31 52 Z" fill="#E8B86D"/>
+    <circle cx="40" cy="52" r="5" fill="#0B101B"/>
+    <path d="M46 22 C74 22 96 34 102 52 C82 54 62 56 49 62 C50 48 49 34 46 22 Z" fill="#F4F1EA"/>
+    <path d="M49 68 C67 60 85 57 101 56 C91 74 71 84 44 86 C46 79 48 73 49 68 Z" fill="#F4F1EA" opacity="0.94"/>
+  </g>
+  <text x="100" y="54" fill="#F4F1EA" font-family="Cinzel, Georgia, serif" font-size="30" font-weight="600" letter-spacing="6">PORTOLAN</text>
+  <text x="102" y="74" fill="#E8B86D" font-family="Newsreader, Georgia, serif" font-size="13" font-style="italic">Chart your own course.</text>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Light theme Sail-and-Compass P (Copper needle + Deep Ink sails) -->
+  <path d="M40 10 L49 52 L40 118 L31 52 Z" fill="#8F4B18"/>
+  <circle cx="40" cy="52" r="5" fill="#FAF6EC"/>
+  <path d="M46 22 C74 22 96 34 102 52 C82 54 62 56 49 62 C50 48 49 34 46 22 Z" fill="#171512"/>
+  <path d="M49 68 C67 60 85 57 101 56 C91 74 71 84 44 86 C46 79 48 73 49 68 Z" fill="#171512" opacity="0.9"/>
+</svg>
