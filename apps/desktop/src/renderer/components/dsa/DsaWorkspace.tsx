@@ -577,7 +577,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                     <span>Enable Trusted Local Code execution (audit hooks are best-effort, not an OS sandbox)</span>
                   </label>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => void handleSaveDraft(selectedProblem.starterCodePython)}
@@ -589,7 +589,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                     type="button"
                     disabled={running}
                     onClick={() => void handleRun()}
-                    style={{ ...btnStyle, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600 }}
+                    style={{ ...btnStyle, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600, whiteSpace: 'nowrap' }}
                   >
                     {running ? 'Running...' : 'Run Tests'}
                   </button>
@@ -626,7 +626,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                     type="button"
                     disabled={running}
                     onClick={() => void handleSubmit()}
-                    style={{ ...btnStyle, borderColor: '#22c55e', color: '#4ade80', fontWeight: 600 }}
+                    style={{ ...btnStyle, borderColor: tokens.accentSuccess, color: tokens.accentSuccess, fontWeight: 600, whiteSpace: 'nowrap' }}
                   >
                     Submit & Record Evidence
                   </button>
