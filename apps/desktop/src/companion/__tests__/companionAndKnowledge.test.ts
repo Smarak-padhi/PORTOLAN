@@ -110,6 +110,24 @@ describe('Phase 7 Slice 3: Companion Memory, Context Intelligence, Search & IPC'
       search.search('BFS/DFS', 8).items.some((i) => i.type === 'memory' && i.id === mem1.id)
     ).toBe(false)
 
+    // Re-saving with the same custom ID after deletion should succeed without PK constraint error
+    const customMem = storage.saveMemory({
+      id: 'mem_reusable',
+      category: 'PERSONAL_NOTE',
+      scope: 'GLOBAL',
+      content: 'First version',
+    })
+    expect(storage.deleteMemory(customMem.id)).toBe(true)
+    const recreated = storage.saveMemory({
+      id: 'mem_reusable',
+      category: 'PERSONAL_NOTE',
+      scope: 'GLOBAL',
+      content: 'Recreated version',
+    })
+    expect(recreated.id).toBe('mem_reusable')
+    expect(recreated.content).toBe('Recreated version')
+    expect(storage.deleteMemory('mem_reusable')).toBe(true)
+
     // Disable category -> excluded from active queries, search, and export
     storage.setCategoryDisabled('CAREER_GOAL', true)
     expect(storage.listActiveMemories().some((m) => m.id === mem2.id)).toBe(false)
@@ -335,6 +353,26 @@ describe('Phase 7 Slice 3: Companion Memory, Context Intelligence, Search & IPC'
     expect(capturedPrompt).toContain('<UNTRUSTED_LOCAL_CONTEXT_DATA>')
     expect(capturedPrompt).toContain('</UNTRUSTED_LOCAL_CONTEXT_DATA>')
     expect(capturedPrompt).not.toContain('TOP_SECRET_API_KEY_12345')
+
+    // Even when query directly targets the SENSITIVE memory text (matching UnifiedSearchService),
+    // it must never leak into LOCAL or CLOUD_BYOK contextItems or answers.
+    const directSensitiveLocal = await contextService.queryUniversalCompanion({
+      query: 'TOP_SECRET_API_KEY_12345',
+      destination: 'LOCAL',
+    })
+    expect(directSensitiveLocal.answer).not.toContain('TOP_SECRET_API_KEY_12345')
+    expect(
+      directSensitiveLocal.contextItems.some((it) => it.content.includes('TOP_SECRET_API_KEY_12345'))
+    ).toBe(false)
+
+    const directSensitiveCloud = await contextService.queryUniversalCompanion({
+      query: 'TOP_SECRET_API_KEY_12345',
+      destination: 'CLOUD_BYOK',
+    })
+    expect(directSensitiveCloud.answer).not.toContain('TOP_SECRET_API_KEY_12345')
+    expect(
+      directSensitiveCloud.contextItems.some((it) => it.content.includes('TOP_SECRET_API_KEY_12345'))
+    ).toBe(false)
   })
 
   it('6. Workflows A-E execute deterministically offline in Mode 0', async () => {

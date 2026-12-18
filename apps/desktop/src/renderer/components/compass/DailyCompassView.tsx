@@ -19,6 +19,7 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
   const [summary, setSummary] = useState<DailyCompassSummary | null>(null)
   const [domainLabel, setDomainLabel] = useState<string | null>(null)
   const [availableMinutesInput, setAvailableMinutesInput] = useState<string>('')
+  const [appliedMinutes, setAppliedMinutes] = useState<number | undefined>(undefined)
   const [loading, setLoading] = useState(true)
 
   const loadCompass = useCallback(async (overrideMinutes?: number) => {
@@ -29,12 +30,7 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
     }
     try {
       if (bridge.getDailyCompass) {
-        const mins =
-          overrideMinutes !== undefined
-            ? overrideMinutes
-            : availableMinutesInput.trim()
-            ? Number(availableMinutesInput)
-            : undefined
+        const mins = overrideMinutes !== undefined ? overrideMinutes : appliedMinutes
         setSummary(
           await bridge.getDailyCompass(
             mins !== undefined && Number.isFinite(mins) && mins >= 0
@@ -50,7 +46,21 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
     } finally {
       setLoading(false)
     }
-  }, [availableMinutesInput])
+  }, [appliedMinutes])
+
+  const handleApplyMinutes = () => {
+    const trimmed = availableMinutesInput.trim()
+    if (!trimmed) {
+      setAppliedMinutes(undefined)
+      void loadCompass(undefined)
+      return
+    }
+    const parsed = Number(trimmed)
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      setAppliedMinutes(parsed)
+      void loadCompass(parsed)
+    }
+  }
 
   useEffect(() => {
     void loadCompass()
@@ -176,7 +186,7 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
               />
               <button
                 type="button"
-                onClick={() => void loadCompass()}
+                onClick={handleApplyMinutes}
                 style={{
                   padding: '3px 8px',
                   borderRadius: '4px',

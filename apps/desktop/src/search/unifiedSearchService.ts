@@ -35,6 +35,7 @@ export interface UnifiedSearchItem {
   readonly subtitle?: string
   readonly snippet?: string
   readonly entityRef?: string
+  readonly sensitivity?: 'PUBLIC_SAFE' | 'LOCAL_ONLY' | 'SENSITIVE'
   readonly courseId?: string
   readonly courseCode?: string
   readonly documentId?: string
@@ -617,10 +618,11 @@ export class UnifiedSearchService {
 
       const memRows = this.db
         .prepare(`
-          SELECT id, category, content, scope, retention_policy, expires_at, updated_at
+          SELECT id, category, content, scope, sensitivity, verification_status, retention_policy, expires_at, updated_at
           FROM personal_memories
           WHERE deleted = 0
             AND disabled = 0
+            AND verification_status != 'DISPUTED'
             AND (content LIKE ? OR category LIKE ? OR scope LIKE ?)
           ORDER BY updated_at DESC
           LIMIT ?;
@@ -640,6 +642,10 @@ export class UnifiedSearchService {
           continue
         }
         const content = String(r.content || '')
+        const sensitivity =
+          r.sensitivity === 'PUBLIC_SAFE' || r.sensitivity === 'SENSITIVE'
+            ? (r.sensitivity as 'PUBLIC_SAFE' | 'SENSITIVE')
+            : 'LOCAL_ONLY'
         items.push({
           id: String(r.id),
           type: 'memory',
@@ -647,6 +653,7 @@ export class UnifiedSearchService {
           subtitle: `Personal Memory • Scope: ${r.scope}`,
           snippet: content.slice(0, 140),
           entityRef: `memory:${String(r.id)}`,
+          sensitivity,
           score: 0.86,
         })
         memAdded += 1

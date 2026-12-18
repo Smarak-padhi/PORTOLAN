@@ -36,6 +36,7 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
 
   const [stateData, setStateData] = useState<any | null>(null)
   const [stateLoading, setStateLoading] = useState(true)
+  const [stateError, setStateError] = useState<string | null>(null)
 
   // Personal Memory form state
   const [memCategory, setMemCategory] = useState<PersonalMemoryCategory>('LEARNING_PREFERENCE')
@@ -57,8 +58,11 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
     }
     try {
       setStateLoading(true)
+      setStateError(null)
       const res = await bridge.companionGetState({ maxNodes: 50, maxDepth: 2 })
       setStateData(res)
+    } catch (err) {
+      setStateError(err instanceof Error ? err.message : 'Failed to load companion state.')
     } finally {
       setStateLoading(false)
     }
@@ -101,6 +105,22 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
       sourceRef: memSessionOnly ? 'TEMPORARY_SESSION_CONTEXT' : undefined,
     })
     setMemContent('')
+    await loadState()
+  }
+
+  const handleToggleMemoryDisabled = async (mem: PersonalMemoryRecord) => {
+    const bridge = getDesktopBridge()
+    if (!bridge?.companionSaveMemory) return
+    await bridge.companionSaveMemory({
+      id: mem.id,
+      category: mem.category,
+      scope: mem.scope,
+      content: mem.content,
+      sensitivity: mem.sensitivity,
+      retentionPolicy: mem.retentionPolicy,
+      sourceRef: mem.sourceRef,
+      disabled: !mem.disabled,
+    })
     await loadState()
   }
 
@@ -210,6 +230,12 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
             </button>
           </div>
         </div>
+
+        {stateError && (
+          <div style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #E06C75', color: '#E06C75', fontSize: '12px' }}>
+            {stateError}
+          </div>
+        )}
 
         {/* TAB 1: ASK COMPANION */}
         {activeTab === 'ASK' && (
@@ -647,26 +673,44 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
+                    <div style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: mem.disabled ? '#E06C75' : tokens.accentBrass }}>
                       {mem.category} • {mem.scope} • {mem.retentionPolicy}
+                      {mem.disabled ? ' • [DISABLED]' : ''}
                     </div>
-                    <div style={{ fontSize: '12.5px', marginTop: '3px' }}>{mem.content}</div>
+                    <div style={{ fontSize: '12.5px', marginTop: '3px', opacity: mem.disabled ? 0.65 : 1 }}>{mem.content}</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteMemory(mem.id)}
-                    style={{
-                      padding: '4px 8px',
-                      borderRadius: '4px',
-                      border: `1px solid ${tokens.borderMuted}`,
-                      backgroundColor: tokens.bgMain,
-                      color: '#E06C75',
-                      fontSize: '11px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Delete
-                  </button>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleMemoryDisabled(mem)}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: tokens.textSecondary,
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {mem.disabled ? 'Enable' : 'Disable'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteMemory(mem.id)}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: '#E06C75',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               ))
             )}

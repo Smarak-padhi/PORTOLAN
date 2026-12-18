@@ -461,7 +461,7 @@ export class CompanionContextService {
         content: [item.subtitle, item.snippet].filter(Boolean).join(' — ') || item.title,
         sourceRef: item.entityRef ?? `${item.type}:${item.id}`,
         relevanceHint: Math.round(item.score * 20),
-        sensitivity: item.type === 'memory' ? 'LOCAL_ONLY' : 'PUBLIC_SAFE',
+        sensitivity: item.sensitivity ?? (item.type === 'memory' ? 'LOCAL_ONLY' : 'PUBLIC_SAFE'),
       })
     }
 

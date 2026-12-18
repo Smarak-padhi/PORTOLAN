@@ -198,7 +198,7 @@ export class SqliteMemoryAndKnowledgeStorage {
     const id = input.id?.trim() || `mem_${crypto.randomUUID().slice(0, 12)}`
 
     const existing = this.db
-      .prepare(`SELECT * FROM personal_memories WHERE id = ? AND deleted = 0`)
+      .prepare(`SELECT * FROM personal_memories WHERE id = ?`)
       .get(id) as Record<string, unknown> | undefined
 
     if (existing) {
@@ -207,8 +207,8 @@ export class SqliteMemoryAndKnowledgeStorage {
           `UPDATE personal_memories
            SET category = ?, content = ?, origin = ?, scope = ?, updated_at = ?,
                source_ref = ?, verification_status = ?, sensitivity = ?,
-               retention_policy = ?, expires_at = ?, disabled = ?
-           WHERE id = ? AND deleted = 0`
+               retention_policy = ?, expires_at = ?, disabled = ?, deleted = 0
+           WHERE id = ?`
         )
         .run(
           input.category,
@@ -221,7 +221,7 @@ export class SqliteMemoryAndKnowledgeStorage {
           input.sensitivity ?? String(existing.sensitivity),
           input.retentionPolicy ?? String(existing.retention_policy),
           input.expiresAt ?? (existing.expires_at != null ? String(existing.expires_at) : null),
-          input.disabled !== undefined ? (input.disabled ? 1 : 0) : Number(existing.disabled),
+          input.disabled !== undefined ? (input.disabled ? 1 : 0) : Number(existing.deleted) === 1 ? 0 : Number(existing.disabled),
           id
         )
     } else {
@@ -305,14 +305,9 @@ export class SqliteMemoryAndKnowledgeStorage {
   }
 
   public deleteMemory(id: string): boolean {
-    const now = new Date().toISOString()
     const result = this.db
-      .prepare(
-        `UPDATE personal_memories
-         SET deleted = 1, disabled = 1, updated_at = ?
-         WHERE id = ? AND deleted = 0`
-      )
-      .run(now, id)
+      .prepare(`DELETE FROM personal_memories WHERE id = ?`)
+      .run(id)
     return Number(result.changes ?? 0) > 0
   }
 
@@ -422,15 +417,12 @@ export class SqliteMemoryAndKnowledgeStorage {
   }
 
   public clearTemporarySessionContext(): number {
-    const now = new Date().toISOString()
     const result = this.db
       .prepare(
-        `UPDATE personal_memories
-         SET deleted = 1, disabled = 1, updated_at = ?
-         WHERE deleted = 0
-           AND (retention_policy = 'SESSION_ONLY' OR source_ref = 'TEMPORARY_SESSION_CONTEXT')`
+        `DELETE FROM personal_memories
+         WHERE retention_policy = 'SESSION_ONLY' OR source_ref = 'TEMPORARY_SESSION_CONTEXT'`
       )
-      .run(now)
+      .run()
     return Number(result.changes ?? 0)
   }
 
