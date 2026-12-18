@@ -8,7 +8,13 @@
 
 import type { SkillEvidenceSummary } from './types.js'
 
-export type CompassDisposition = 'PENDING' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED'
+export type CompassDisposition =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'COMPLETED'
+  | 'DISMISSED'
+  | 'POSTPONED'
+  | 'PRIORITIZED'
 
 export type DailyCompassItemKind =
   | 'FLASHCARD_REVISION'
@@ -31,6 +37,22 @@ export interface DailyCompassRecommendation {
   readonly targetSurface: 'ADA_FOLIO' | 'SESSIONS' | 'COURSES' | 'COMPASS' | 'DSA' | 'PROJECTS' | 'RADAR' | 'CAREER'
   readonly priorityScore: number
   readonly disposition: CompassDisposition
+  readonly estimatedMinutes: number
+  readonly fitsInBudget?: boolean
+}
+
+export interface DailyCommitment {
+  readonly id: string
+  readonly title: string
+  readonly startIso: string
+  readonly endIso: string
+}
+
+export interface DailyCompassTimeConflict {
+  readonly kind: 'OVERLAPPING_COMMITMENTS' | 'BUDGET_EXCEEDED'
+  readonly message: string
+  readonly involvedIds: readonly string[]
+  readonly autoRescheduled: false
 }
 
 export interface DailyCompassInput {
@@ -66,6 +88,8 @@ export interface DailyCompassInput {
     readonly title: string
     readonly nextStep: string
   }[]
+  readonly availableMinutesToday?: number
+  readonly commitments?: readonly DailyCommitment[]
   readonly activeCareerMilestones?: readonly {
     readonly milestoneId: string
     readonly roadmapId: string
@@ -83,6 +107,15 @@ export interface DailyCompassSummary {
     readonly retainedCount: number
     readonly totalTrackedSkills: number
   }
+  readonly timeBudget: {
+    readonly availableMinutesToday: number | null
+    readonly allocatedMinutes: number
+    readonly totalRecommendedMinutes: number
+    readonly allocatedItemIds: readonly string[]
+    readonly deferredItemIds: readonly string[]
+    readonly withinBudget: boolean
+  }
+  readonly timeConflicts: readonly DailyCompassTimeConflict[]
 }
 
 export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary {
@@ -101,6 +134,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'ADA_FOLIO',
       priorityScore: 90,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: Math.min(30, Math.max(10, input.dueFlashcardsCount * 2)),
     })
   }
 
@@ -122,6 +156,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'SESSIONS',
       priorityScore: skill.crutchVelocityDetected ? 88 : 72,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 25,
     })
   }
 
@@ -139,6 +174,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'DSA',
       priorityScore: 86,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: Math.min(45, Math.max(20, input.dueDsaReviews.length * 15)),
     })
   }
 
@@ -153,6 +189,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'DSA',
       priorityScore: 84,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 25,
     })
   }
 
@@ -166,6 +203,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'SESSIONS',
       priorityScore: 65,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 20,
     })
   }
 
@@ -179,6 +217,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'COURSES',
       priorityScore: 78,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 30,
     })
   }
 
@@ -192,6 +231,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'COMPASS',
       priorityScore: 80,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 20,
     })
   }
 
@@ -205,6 +245,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'PROJECTS',
       priorityScore: 82,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 25,
     })
   }
 
@@ -218,6 +259,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'PROJECTS',
       priorityScore: 83,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 30,
     })
   }
 
@@ -231,6 +273,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'RADAR',
       priorityScore: radar.daysRemaining <= 3 ? 89 : 79,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 20,
     })
   }
 
@@ -244,6 +287,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'RADAR',
       priorityScore: 76,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 20,
     })
   }
 
@@ -257,6 +301,7 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       targetSurface: 'CAREER',
       priorityScore: milestone.priority === 'HIGH' ? 81 : milestone.priority === 'MEDIUM' ? 75 : 68,
       disposition: input.dispositions[id] ?? 'PENDING',
+      estimatedMinutes: 25,
     })
   }
 
@@ -267,11 +312,80 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
       priorityScore:
         item.disposition === 'PRIORITIZED'
           ? item.priorityScore + 100
+          : item.disposition === 'ACCEPTED'
+          ? item.priorityScore + 40
           : item.disposition === 'POSTPONED'
           ? item.priorityScore - 50
+          : item.disposition === 'COMPLETED'
+          ? item.priorityScore - 1000
           : item.priorityScore,
     }))
     .sort((a, b) => b.priorityScore - a.priorityScore)
+
+  const timeConflicts: DailyCompassTimeConflict[] = []
+  const commitments = input.commitments ?? []
+  const sortedCommitments = [...commitments].sort((a, b) =>
+    a.startIso.localeCompare(b.startIso)
+  )
+  for (let i = 0; i < sortedCommitments.length - 1; i++) {
+    const current = sortedCommitments[i]!
+    const next = sortedCommitments[i + 1]!
+    if (next.startIso < current.endIso) {
+      timeConflicts.push({
+        kind: 'OVERLAPPING_COMMITMENTS',
+        message: `Commitments "${current.title}" and "${next.title}" overlap; commitments are never auto-rescheduled.`,
+        involvedIds: [current.id, next.id],
+        autoRescheduled: false,
+      })
+    }
+  }
+
+  const availableMinutesToday =
+    input.availableMinutesToday !== undefined && Number.isFinite(input.availableMinutesToday)
+      ? Math.max(0, Math.floor(input.availableMinutesToday))
+      : null
+
+  const activeItems = adjusted.filter((item) => item.disposition !== 'COMPLETED')
+  const totalRecommendedMinutes = activeItems.reduce(
+    (sum, item) => sum + item.estimatedMinutes,
+    0
+  )
+
+  let remainingMinutes = availableMinutesToday ?? Number.POSITIVE_INFINITY
+  let allocatedMinutes = 0
+  const allocatedItemIds: string[] = []
+  const deferredItemIds: string[] = []
+
+  const budgetedRecommendations: DailyCompassRecommendation[] = adjusted.map((item) => {
+    if (item.disposition === 'COMPLETED') {
+      return { ...item, fitsInBudget: true }
+    }
+    if (availableMinutesToday === null) {
+      allocatedMinutes += item.estimatedMinutes
+      allocatedItemIds.push(item.id)
+      return { ...item, fitsInBudget: true }
+    }
+    if (item.estimatedMinutes <= remainingMinutes) {
+      remainingMinutes -= item.estimatedMinutes
+      allocatedMinutes += item.estimatedMinutes
+      allocatedItemIds.push(item.id)
+      return { ...item, fitsInBudget: true }
+    }
+    deferredItemIds.push(item.id)
+    return { ...item, fitsInBudget: false }
+  })
+
+  const withinBudget =
+    availableMinutesToday === null || totalRecommendedMinutes <= availableMinutesToday
+
+  if (availableMinutesToday !== null && totalRecommendedMinutes > availableMinutesToday) {
+    timeConflicts.push({
+      kind: 'BUDGET_EXCEEDED',
+      message: `Recommended items require ${totalRecommendedMinutes}m, exceeding today's ${availableMinutesToday}m budget; ${deferredItemIds.length} item(s) deferred.`,
+      involvedIds: deferredItemIds,
+      autoRescheduled: false,
+    })
+  }
 
   const independentLevels = new Set([
     'INDEPENDENTLY_DEMONSTRATED',
@@ -288,11 +402,20 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
   ).length
 
   return {
-    recommendations: adjusted,
+    recommendations: budgetedRecommendations,
     genuineProgress: {
       independentOrHigherCount,
       retainedCount,
       totalTrackedSkills: input.evidenceSummaries.length,
     },
+    timeBudget: {
+      availableMinutesToday,
+      allocatedMinutes,
+      totalRecommendedMinutes,
+      allocatedItemIds,
+      deferredItemIds,
+      withinBudget,
+    },
+    timeConflicts,
   }
 }
