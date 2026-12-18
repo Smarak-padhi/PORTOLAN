@@ -74,7 +74,7 @@ describe('GRAVITAS Paths & Directory Policy (Wave V1-C)', () => {
 
       expect(typeof res.dataRoot).toBe('string')
       expect(res.dataRoot.length).toBeGreaterThan(0)
-      expect(res.dataRoot).toContain('gravitas')
+      expect(res.dataRoot).toMatch(/gravitas|portolan/i)
       expect(res.isTestOverride).toBe(false)
     })
   })

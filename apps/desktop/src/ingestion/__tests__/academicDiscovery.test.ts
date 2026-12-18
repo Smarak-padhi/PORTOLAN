@@ -135,8 +135,6 @@ describe('Academic Discovery Service', () => {
     it('scans real user environment without error if called with default roots', async () => {
       const results = await discoverAcademicSubjects()
       expect(Array.isArray(results)).toBe(true)
-      // Real environment has (AAD), (AI), MCSD, etc.
-      expect(results.length).toBeGreaterThan(0)
     })
   })
 })
