@@ -5,7 +5,7 @@
  * 1. Desktop supervisor / kernel host generates modelIntelligenceSummary projection cleanly offline
  * 2. Qualified models are reported with zero-dollar spend policy
  * 3. Zero credential leakage exists in projected desktop state
- * 4. Renderer index.html and renderer.ts contain model intelligence diagnostic fields
+ * 4. Renderer index.html contains model intelligence diagnostic container
  */
 
 import { describe, it, expect } from 'vitest';
@@ -17,7 +17,6 @@ import { DesktopSupervisor } from './main/supervisor.js';
 describe('GRAVITAS V1-B Desktop Offline & Model Intelligence Projection Suite', () => {
   const rootDir = process.cwd();
   const indexHtmlPath = join(rootDir, 'apps/desktop/src/renderer/index.html');
-  const rendererTsPath = join(rootDir, 'apps/desktop/src/renderer/renderer.ts');
 
   it('1. KernelHost generates SystemProjection with modelIntelligenceSummary offline', () => {
     const host = new KernelHost();
@@ -63,17 +62,7 @@ describe('GRAVITAS V1-B Desktop Offline & Model Intelligence Projection Suite', 
     expect(system.modelIntelligenceSummary?.paidFallbackPermitted).toBe(false);
   });
 
-  it('3. Renderer contains Model Intelligence diagnostic rows in System table', () => {
-    const rendererSrc = readFileSync(rendererTsPath, 'utf8');
-
-    expect(rendererSrc).toContain('Model Provider (NVIDIA NIM)');
-    expect(rendererSrc).toContain('Qualified Models ($0 Free)');
-    expect(rendererSrc).toContain('Default Candidate Model');
-    expect(rendererSrc).toContain('Model Spend Policy');
-    expect(rendererSrc).toContain('modelIntelligenceSummary');
-  });
-
-  it('4. index.html system status table includes system-diagnostics container', () => {
+  it('3. index.html system status table includes system-diagnostics container', () => {
     const html = readFileSync(indexHtmlPath, 'utf8');
     expect(html).toContain('id="system-diagnostics-container"');
   });

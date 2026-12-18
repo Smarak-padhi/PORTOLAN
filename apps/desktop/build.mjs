@@ -2,6 +2,7 @@ import { build } from 'esbuild'
 import { copyFileSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { checkBundleBudget } from '../../scripts/check-bundle-budget.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -22,6 +23,7 @@ async function run() {
     build({
       entryPoints: [join(__dirname, 'src/kernel-host/index.ts')],
       bundle: true,
+      minify: true,
       platform: 'node',
       format: 'esm',
       outfile: join(__dirname, 'dist/kernel-host/index.mjs'),
@@ -31,6 +33,7 @@ async function run() {
     build({
       entryPoints: [join(__dirname, 'src/preload/index.ts')],
       bundle: true,
+      minify: true,
       platform: 'node',
       format: 'cjs',
       outfile: join(__dirname, 'dist/preload/index.cjs'),
@@ -40,9 +43,12 @@ async function run() {
     build({
       entryPoints: [join(__dirname, 'src/renderer/main.tsx')],
       bundle: true,
+      minify: true,
+      splitting: true,
       platform: 'browser',
       format: 'esm',
-      outfile: join(__dirname, 'dist/renderer/renderer.js'),
+      outdir: join(__dirname, 'dist/renderer'),
+      entryNames: 'renderer',
       define: {
         'process.env.NODE_ENV': '"production"',
       },
@@ -51,6 +57,7 @@ async function run() {
     build({
       entryPoints: [join(__dirname, 'src/renderer/companion.ts')],
       bundle: true,
+      minify: true,
       platform: 'browser',
       format: 'esm',
       outfile: join(__dirname, 'dist/renderer/companion.js'),
@@ -59,36 +66,10 @@ async function run() {
     build({
       entryPoints: [join(__dirname, 'src/main/index.ts')],
       bundle: true,
+      minify: true,
       platform: 'node',
       format: 'esm',
       outfile: join(__dirname, 'dist/main/index.js'),
-      external: ['node:*', 'electron'],
-      alias: sharedAliases,
-    }),
-    build({
-      entryPoints: [join(__dirname, 'src/main/supervisor.ts')],
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      outfile: join(__dirname, 'dist/main/supervisor.js'),
-      external: ['node:*', 'electron'],
-      alias: sharedAliases,
-    }),
-    build({
-      entryPoints: [join(__dirname, 'src/index.ts')],
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      outfile: join(__dirname, 'dist/index.js'),
-      external: ['node:*', 'electron'],
-      alias: sharedAliases,
-    }),
-    build({
-      entryPoints: [join(__dirname, 'src/types.ts')],
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      outfile: join(__dirname, 'dist/types.js'),
       external: ['node:*', 'electron'],
       alias: sharedAliases,
     }),
@@ -134,6 +115,7 @@ async function run() {
   }
 
   console.log('Desktop package bundled successfully.')
+  checkBundleBudget({ checkPackage: false })
 }
 
 run().catch((err) => {

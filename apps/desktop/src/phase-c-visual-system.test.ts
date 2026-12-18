@@ -163,7 +163,6 @@ describe('Phase C: Consistent Desktop Visual System & Design Tokens', () => {
 })
 
 describe('Phase C: Theme Synchronization Controller', async () => {
-  const { applyTheme, toggleTheme, initTheme } = await import('./renderer/renderer.js')
   const { applyCompanionTheme, toggleCompanionTheme } = await import('./renderer/companion.js')
 
   beforeEach(() => {
@@ -172,41 +171,7 @@ describe('Phase C: Theme Synchronization Controller', async () => {
     localStorage.clear()
   })
 
-  it('1. applyTheme switches DOM class and writes to localStorage', () => {
-    applyTheme('light')
-    expect(document.body.classList.contains('light-theme')).toBe(true)
-    expect(localStorage.getItem('gravitas_theme')).toBe('light')
-    expect(document.getElementById('btn-header-theme')?.textContent).toBe('Theme: Light')
-
-    applyTheme('dark')
-    expect(document.body.classList.contains('light-theme')).toBe(false)
-    expect(localStorage.getItem('gravitas_theme')).toBe('dark')
-    expect(document.getElementById('btn-header-theme')?.textContent).toBe('Theme: Dark')
-  })
-
-  it('2. toggleTheme alternates between light and dark themes', () => {
-    expect(document.body.classList.contains('light-theme')).toBe(false)
-
-    toggleTheme()
-    expect(document.body.classList.contains('light-theme')).toBe(true)
-    expect(localStorage.getItem('gravitas_theme')).toBe('light')
-
-    toggleTheme()
-    expect(document.body.classList.contains('light-theme')).toBe(false)
-    expect(localStorage.getItem('gravitas_theme')).toBe('dark')
-  })
-
-  it('3. initTheme restores persisted theme from localStorage', () => {
-    localStorage.setItem('gravitas_theme', 'light')
-    initTheme()
-    expect(document.body.classList.contains('light-theme')).toBe(true)
-
-    localStorage.setItem('gravitas_theme', 'dark')
-    initTheme()
-    expect(document.body.classList.contains('light-theme')).toBe(false)
-  })
-
-  it('4. Floating Companion theme controller coordinates identically', () => {
+  it('1. Floating Companion theme controller coordinates identically', () => {
     applyCompanionTheme('light')
     expect(document.body.classList.contains('light-theme')).toBe(true)
     expect(localStorage.getItem('gravitas_theme')).toBe('light')

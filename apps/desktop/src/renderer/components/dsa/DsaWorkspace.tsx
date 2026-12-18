@@ -12,7 +12,6 @@ import type {
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { AlgorithmVisualizer, pickVisualizerForTopic } from './AlgorithmVisualizer.js'
 import { PrimmParsonsPanel } from './PrimmParsonsPanel.js'
-import { PYODIDE_DISK_ESTIMATE_MB } from '../../../dsa/pyodideWorkerAdapter.js'
 
 interface DsaWorkspaceProps {
   tokens: FolioThemeTokens
@@ -78,7 +77,6 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
   const [extError, setExtError] = useState('')
   const [cfHandle, setCfHandle] = useState('')
   const [cfResults, setCfResults] = useState<Array<{ id: number; name: string; verdict?: string; url: string }>>([])
-  const [pyodideOptIn, setPyodideOptIn] = useState(false)
   const [trustedLocalCodeOptIn, setTrustedLocalCodeOptIn] = useState(false)
 
   const api = (window as any).portolanDesktop
@@ -453,15 +451,6 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
               </button>
             ))}
           </div>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: tokens.textSecondary }}>
-            <input
-              type="checkbox"
-              checked={pyodideOptIn}
-              onChange={(e) => setPyodideOptIn(e.target.checked)}
-            />
-            Optional Pyodide WASM (~{PYODIDE_DISK_ESTIMATE_MB} MB on demand)
-          </label>
         </header>
 
         {activeTab === 'PRACTICE' && selectedProblem && (

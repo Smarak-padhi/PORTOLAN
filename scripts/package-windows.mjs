@@ -3,6 +3,7 @@ import { join, resolve, relative } from 'node:path'
 import { createHash } from 'node:crypto'
 import { execFileSync, execSync } from 'node:child_process'
 import * as zlib from 'node:zlib'
+import { checkBundleBudget } from './check-bundle-budget.mjs'
 
 const ROOT_DIR = resolve(process.cwd())
 const APP_DIST_DIR = join(ROOT_DIR, 'apps/desktop/dist')
@@ -171,6 +172,19 @@ export async function packageWindows() {
   // 3. Copy Electron runtime files
   console.log('[PACKAGE] Copying Electron runtime from:', ELECTRON_DIST_DIR)
   cpSync(ELECTRON_DIST_DIR, PACKAGE_DIR, { recursive: true })
+
+  // Prune Electron locales to en-US.pak only (~47 MB unpacked savings)
+  const localesDir = join(PACKAGE_DIR, 'locales')
+  if (existsSync(localesDir)) {
+    let prunedCount = 0
+    for (const file of readdirSync(localesDir)) {
+      if (file !== 'en-US.pak') {
+        rmSync(join(localesDir, file), { force: true })
+        prunedCount++
+      }
+    }
+    console.log(`[PACKAGE] Pruned ${prunedCount} non-en-US locale packs.`)
+  }
 
   // Rename electron.exe to Portolan.exe
   const origExe = join(PACKAGE_DIR, 'electron.exe')
@@ -619,7 +633,7 @@ Write-Host "User data preserved at: %APPDATA%\\portolan"
   writeFileSync(join(OUTPUT_BASE, 'Install-Portolan.ps1'), installPs1Content)
 
   // 9. Build Deterministic ZIP Archive
-  const zipName = 'Portolan-0.0.1-win32-x64.zip'
+  const zipName = 'Portolan-Portable-x64.zip'
   const zipPath = join(OUTPUT_BASE, zipName)
   if (existsSync(zipPath)) {
     rmSync(zipPath, { force: true })
@@ -638,9 +652,9 @@ Write-Host "User data preserved at: %APPDATA%\\portolan"
 
   createDeterministicZip(zipEntries, zipPath, epochDate)
 
-  // 10. Build Standalone Portolan-Setup.exe Installer if csc.exe is available
+  // 10. Build Standalone Portolan-Setup-x64.exe Installer if csc.exe is available
   const setupCsPath = join(ROOT_DIR, 'scripts/installer/Setup.cs')
-  const setupExeName = 'Portolan-Setup.exe'
+  const setupExeName = 'Portolan-Setup-x64.exe'
   const setupExePath = join(OUTPUT_BASE, setupExeName)
   const cscPath = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe'
   let setupBuilt = false
@@ -711,6 +725,7 @@ Write-Host "User data preserved at: %APPDATA%\\portolan"
   cpSync(OUTPUT_BASE, DIST_WINDOWS, { recursive: true })
 
   console.log('[PACKAGE] Packaging completed successfully. Manifest generated at dist/windows/manifest.json.')
+  checkBundleBudget({ checkPackage: true })
   return manifest
 }
 

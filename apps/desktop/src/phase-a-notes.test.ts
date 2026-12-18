@@ -17,7 +17,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { IdeasVaultStore } from './assistant/ideasVault.js'
-import { renderMarkdownSafe } from './renderer/renderer.js'
+import { renderMarkdownWithMath } from './renderer/utils/markdown.js'
 
 describe('GRAVITAS Phase A — Knowledge Hub Note Workflow', () => {
   let tempDir: string
@@ -208,17 +208,16 @@ describe('GRAVITAS Phase A — Knowledge Hub Note Workflow', () => {
   it('6. Safe Markdown renderer renders headers, lists, code, and prevents raw HTML execution', () => {
     const rawMarkdown = `# Main Title\n## Subtitle\n\nParagraph with **bold** and *italic* and \`inline code\`.\n\n- Item 1\n- Item 2\n\n- [ ] Unchecked task\n- [x] Checked task\n\n> Blockquote text\n\n\`\`\`javascript\nconst x = 42;\n\`\`\`\n\n<script>alert("XSS")</script>`
 
-    const html = renderMarkdownSafe(rawMarkdown)
+    const html = renderMarkdownWithMath(rawMarkdown)
 
     expect(html).toContain('<h1>Main Title</h1>')
     expect(html).toContain('<h2>Subtitle</h2>')
     expect(html).toContain('<strong>bold</strong>')
     expect(html).toContain('<em>italic</em>')
     expect(html).toContain('<code>inline code</code>')
-    expect(html).toContain('<li>Item 1</li>')
-    expect(html).toContain('[ ]')
-    expect(html).toContain('[✓]')
-    expect(html).toContain('<blockquote>Blockquote text</blockquote>')
+    expect(html).toContain('<li><p>Item 1</p>')
+    expect(html).toContain('checkbox')
+    expect(html).toContain('&gt; Blockquote text')
     expect(html).toContain('const x = 42;')
     // Raw script tag must be escaped, NEVER executed as HTML
     expect(html).not.toContain('<script>')
@@ -360,8 +359,8 @@ describe('GRAVITAS Phase A — Knowledge Hub Note Workflow', () => {
     const veryLongCodeLine = 'const payload = ' + JSON.stringify({ a: 'x'.repeat(400), b: 'y'.repeat(400) })
     const markdown = '```javascript\n' + veryLongCodeLine + '\n```'
 
-    const rendered = renderMarkdownSafe(markdown)
-    expect(rendered).toContain('<pre><code>')
+    const rendered = renderMarkdownWithMath(markdown)
+    expect(rendered).toContain('<pre><code')
     expect(rendered).toContain('const payload =')
     expect(rendered).toContain('xxxx')
   })

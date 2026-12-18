@@ -4,8 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import {
   SafeTextContent,
   sanitizeUrl,
-  OllamaStreamChat,
-} from '../renderer/components/companion/OllamaStreamChat.js'
+} from '../renderer/utils/safeText.js'
 
 describe('Renderer Security & Output Containment Suite', () => {
   it('REQ-SEC-REN-01: model output rendered strictly as text nodes, prohibiting dangerouslySetInnerHTML', () => {

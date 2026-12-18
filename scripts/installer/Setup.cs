@@ -118,6 +118,8 @@ namespace Portolan.Setup
                             throw new Exception("Embedded payload resource 'PortolanPayload.zip' not found.");
                         }
 
+                        string fullTargetDir = Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
                         using (ZipArchive archive = new ZipArchive(stream, ZipArchiveMode.Read))
                         {
                             int total = archive.Entries.Count;
@@ -132,7 +134,17 @@ namespace Portolan.Setup
                                 }
                                 if (string.IsNullOrEmpty(entryPath)) continue;
 
-                                string destPath = Path.Combine(targetDir, entryPath);
+                                if (Path.IsPathRooted(entryPath))
+                                {
+                                    throw new InvalidOperationException("Zip-Slip rooted archive entry rejected: " + entry.FullName);
+                                }
+
+                                string destPath = Path.GetFullPath(Path.Combine(targetDir, entryPath));
+                                if (!destPath.StartsWith(fullTargetDir, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    throw new InvalidOperationException("Zip-Slip path traversal detected in archive entry: " + entry.FullName);
+                                }
+
                                 if (entryPath.EndsWith("\\") || entry.Name == "")
                                 {
                                     Directory.CreateDirectory(destPath);
@@ -165,27 +177,79 @@ namespace Portolan.Setup
                     CreateShortcut(Path.Combine(desktopPath, "Portolan.lnk"), exePath, targetDir, "Portolan — A map for navigating what you know");
                     CreateShortcut(Path.Combine(startMenuPath, "Portolan.lnk"), exePath, targetDir, "Portolan — A map for navigating what you know");
 
-                    // Write standalone uninstaller command
+                    // Write hardened manifest-allowlist PowerShell uninstaller & cmd wrapper
+                    string uninstallerPs1 = Path.Combine(targetDir, "Uninstall-Portolan.ps1");
+                    File.WriteAllText(uninstallerPs1,
+                        "$ErrorActionPreference = 'Stop'\r\n" +
+                        "$ScriptDir = [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\\')\r\n" +
+                        "$AppDataPortolan = [System.IO.Path]::GetFullPath((Join-Path $env:APPDATA 'portolan')).TrimEnd('\\')\r\n" +
+                        "$AppDataGravitas = [System.IO.Path]::GetFullPath((Join-Path $env:APPDATA 'gravitas')).TrimEnd('\\')\r\n" +
+                        "$WindowsDir = [System.IO.Path]::GetFullPath($env:SystemRoot).TrimEnd('\\')\r\n" +
+                        "$pathRoot = [System.IO.Path]::GetPathRoot($ScriptDir)\r\n" +
+                        "if ($pathRoot -eq $ScriptDir -or $ScriptDir -eq '\\' -or $ScriptDir.StartsWith($AppDataPortolan, [System.StringComparison]::OrdinalIgnoreCase) -or $ScriptDir.StartsWith($AppDataGravitas, [System.StringComparison]::OrdinalIgnoreCase) -or $ScriptDir.StartsWith($WindowsDir, [System.StringComparison]::OrdinalIgnoreCase)) {\r\n" +
+                        "    Write-Error \"Uninstall refused: protected path ($ScriptDir).\"\r\n" +
+                        "    exit 1\r\n" +
+                        "}\r\n" +
+                        "$targetItem = Get-Item -LiteralPath $ScriptDir -Force\r\n" +
+                        "if ($targetItem.Attributes.HasFlag([System.IO.FileAttributes]::ReparsePoint)) {\r\n" +
+                        "    Write-Error \"Uninstall refused: reparse point ($ScriptDir).\"\r\n" +
+                        "    exit 1\r\n" +
+                        "}\r\n" +
+                        "Get-Process -Name 'Portolan' -ErrorAction SilentlyContinue | ForEach-Object {\r\n" +
+                        "    try {\r\n" +
+                        "        if ($_.MainModule.FileName.StartsWith($ScriptDir + '\\', [System.StringComparison]::OrdinalIgnoreCase)) {\r\n" +
+                        "            Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue\r\n" +
+                        "            $_.WaitForExit(3000) | Out-Null\r\n" +
+                        "        }\r\n" +
+                        "    } catch {}\r\n" +
+                        "}\r\n" +
+                        "Start-Sleep -Milliseconds 500\r\n" +
+                        "$DesktopPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Desktop)\r\n" +
+                        "$StartMenuPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::Programs)\r\n" +
+                        "Remove-Item -LiteralPath (Join-Path $DesktopPath 'Portolan.lnk') -Force -ErrorAction SilentlyContinue\r\n" +
+                        "Remove-Item -LiteralPath (Join-Path $StartMenuPath 'Portolan.lnk') -Force -ErrorAction SilentlyContinue\r\n" +
+                        "reg delete 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portolan' /f 2>$null | Out-Null\r\n" +
+                        "$prefix = $ScriptDir + '\\'\r\n" +
+                        "$invPath = Join-Path $ScriptDir 'resources\\app\\payload-inventory.json'\r\n" +
+                        "$ownedDirs = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)\r\n" +
+                        "if (Test-Path -LiteralPath $invPath -PathType Leaf) {\r\n" +
+                        "    $inv = Get-Content -LiteralPath $invPath -Raw | ConvertFrom-Json\r\n" +
+                        "    foreach ($entry in $inv.files) {\r\n" +
+                        "        $rel = $entry.path.Replace('/', '\\')\r\n" +
+                        "        if ($rel.Contains('..') -or $rel.Contains(':') -or $rel.StartsWith('\\') -or [string]::IsNullOrWhiteSpace($rel)) { continue }\r\n" +
+                        "        $full = [System.IO.Path]::GetFullPath((Join-Path $ScriptDir $rel))\r\n" +
+                        "        if (-not $full.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }\r\n" +
+                        "        if (Test-Path -LiteralPath $full -PathType Leaf) {\r\n" +
+                        "            $item = Get-Item -LiteralPath $full -Force\r\n" +
+                        "            if (-not $item.Attributes.HasFlag([System.IO.FileAttributes]::ReparsePoint)) {\r\n" +
+                        "                Remove-Item -LiteralPath $full -Force -ErrorAction SilentlyContinue\r\n" +
+                        "            }\r\n" +
+                        "        }\r\n" +
+                        "        $dir = [System.IO.Path]::GetDirectoryName($full)\r\n" +
+                        "        while ($dir -and $dir.Length -gt $ScriptDir.Length -and $dir.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {\r\n" +
+                        "            [void]$ownedDirs.Add($dir)\r\n" +
+                        "            $dir = [System.IO.Path]::GetDirectoryName($dir)\r\n" +
+                        "        }\r\n" +
+                        "    }\r\n" +
+                        "    Remove-Item -LiteralPath $invPath -Force -ErrorAction SilentlyContinue\r\n" +
+                        "}\r\n" +
+                        "Remove-Item -LiteralPath (Join-Path $ScriptDir 'Uninstall.cmd') -Force -ErrorAction SilentlyContinue\r\n" +
+                        "foreach ($d in ($ownedDirs | Sort-Object Length -Descending)) {\r\n" +
+                        "    if ((Test-Path -LiteralPath $d -PathType Container) -and (Get-ChildItem -LiteralPath $d -Force).Count -eq 0) {\r\n" +
+                        "        Remove-Item -LiteralPath $d -Force -ErrorAction SilentlyContinue\r\n" +
+                        "    }\r\n" +
+                        "}\r\n" +
+                        "Remove-Item -LiteralPath (Join-Path $ScriptDir 'Uninstall-Portolan.ps1') -Force -ErrorAction SilentlyContinue\r\n" +
+                        "if ((Get-ChildItem -LiteralPath $ScriptDir -Force).Count -eq 0) {\r\n" +
+                        "    Remove-Item -LiteralPath $ScriptDir -Force -ErrorAction SilentlyContinue\r\n" +
+                        "}\r\n" +
+                        "Write-Host 'Portolan binaries removed. Personal workspace data in %APPDATA%\\portolan has been preserved.'\r\n"
+                    );
+
                     string uninstallerCmd = Path.Combine(targetDir, "Uninstall.cmd");
                     File.WriteAllText(uninstallerCmd,
                         "@echo off\r\n" +
-                        "echo ===================================================\r\n" +
-                        "echo          Portolan Desktop Uninstaller\r\n" +
-                        "echo ===================================================\r\n" +
-                        "echo Closing running Portolan instances...\r\n" +
-                        "taskkill /f /im Portolan.exe 2>nul\r\n" +
-                        "echo Removing shortcuts...\r\n" +
-                        "del /f /q \"" + Path.Combine(desktopPath, "Portolan.lnk") + "\" 2>nul\r\n" +
-                        "del /f /q \"" + Path.Combine(startMenuPath, "Portolan.lnk") + "\" 2>nul\r\n" +
-                        "echo Removing Add/Remove Programs entry...\r\n" +
-                        "reg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portolan\" /f 2>nul\r\n" +
-                        "timeout /t 1 /nobreak >nul\r\n" +
-                        "echo Removing binaries from: " + targetDir + "...\r\n" +
-                        "rd /s /q \"" + targetDir + "\" 2>nul\r\n" +
-                        "echo.\r\n" +
-                        "echo Portolan binaries removed successfully.\r\n" +
-                        "echo Personal workspace data in %APPDATA%\\portolan has been preserved.\r\n" +
-                        "pause\r\n"
+                        "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%~dp0Uninstall-Portolan.ps1\" %*\r\n"
                     );
 
                     // Register in Windows Add/Remove Programs (Registry HKCU)

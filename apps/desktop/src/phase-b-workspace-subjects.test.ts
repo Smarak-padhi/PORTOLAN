@@ -2,9 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
-import { isSemesterCourse } from './renderer/renderer.js'
 import { KnowledgeHubStore } from './assistant/ideasVault.js'
 import { ICloudAssignmentInbox } from './assistant/icloudInbox.js'
+
+const isSemesterCourse = (code?: string): boolean => /^(CSE|MTH|CHM|GET)\s+\d{4}$/i.test((code ?? '').trim())
 
 describe('GRAVITAS Desktop V1 — Gate 2 (Phase B: Workspace and Subjects)', () => {
   let tempDir: string

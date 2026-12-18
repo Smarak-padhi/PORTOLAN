@@ -37,7 +37,6 @@ import type {
   D1GetWorkHierarchyResponse,
   KernelToMainMessage,
 } from './types.js'
-import { initModelDispatch } from './renderer/renderer.js'
 
 /**
  * Labeled Mock Fetch Helper.
@@ -661,78 +660,6 @@ describe('Wave V1-E-01 — NVIDIA Model Router Recovery & Production Dispatch', 
     expect(dispRes.actualModel).toBe('meta/llama-3.1-8b-instruct')
     expect(dispRes.outputContent).toContain('Supervisor to KernelHost round-trip succeeded')
     expect(dispRes.tokenUsage?.totalTokens).toBe(64)
-  })
-
-  it('9. UI Controller Wiring: DOM interactions bind to bridge without raw HTML injection', async () => {
-    // Setup lightweight mock DOM environment in pure node
-    const listeners: Record<string, Function> = {}
-    const elements: Record<string, any> = {
-      'btn-dispatch-model': {
-        addEventListener: (event: string, fn: Function) => {
-          listeners[event] = fn
-        },
-        setAttribute: vi.fn(),
-        removeAttribute: vi.fn(),
-      },
-      'select-dispatch-model': { value: 'meta/llama-3.1-8b-instruct' },
-      'input-dispatch-prompt': { value: 'Explain zero-knowledge proofs.' },
-      'dispatch-status-indicator': { textContent: 'Ready', style: {} },
-      'dispatch-result-container': { style: { display: 'none' } },
-      'dispatch-result-meta': { textContent: '' },
-      'dispatch-result-output': { textContent: '', children: [] },
-      'status-announcer': { textContent: '' },
-    }
-
-    const origDocument = (globalThis as any).document
-    ;(globalThis as any).document = {
-      getElementById: (id: string) => elements[id] ?? null,
-    }
-
-    try {
-      const mockBridge = {
-        dispatchModel: vi.fn().mockResolvedValue({
-          success: true,
-          workSessionId: 'ws_ui_01',
-          runId: 'run_ui_01',
-          taskId: 'task_ui_01',
-          executionId: 'exec_ui_01',
-          provider: 'nvidia-nim',
-          requestedModel: 'meta/llama-3.1-8b-instruct',
-          actualModel: 'meta/llama-3.1-8b-instruct',
-          terminationStatus: 'COMPLETED',
-          outputContent: '<script>alert("xss")</script>Zero knowledge proofs allow verification without secret exposure.',
-          tokenUsage: { promptTokens: 10, completionTokens: 20, totalTokens: 30 },
-        }),
-        getHealth: vi.fn().mockResolvedValue({ status: 'READY', mainPid: 100, kernelPid: 101, protocolVersion: 'd1.0' }),
-        getOverview: vi.fn().mockResolvedValue({ activeWorkSessionsCount: 1, activeRunsCount: 1, activeTasksCount: 1, waitingApprovalCount: 0, failedOrRecoveryCount: 0, canonicalRevision: 1, recentActivitySummary: [] }),
-        getWorkHierarchy: vi.fn().mockResolvedValue({ workSessions: [], runs: [], tasks: [] }),
-        getExecution: vi.fn().mockResolvedValue({ executions: [] }),
-        getVerification: vi.fn().mockResolvedValue(null),
-        getApprovalQueue: vi.fn().mockResolvedValue({ items: [] }),
-        getSystem: vi.fn().mockResolvedValue({ supervisorStatus: 'READY', kernelStatus: 'READY', mainPid: 100, kernelPid: 101, protocolVersion: 'd1.0', nodeVersion: 'v20', electronVersion: '30', dataRootSanitized: 'data', activeHarnessCount: 1, costPolicySummary: { defaultTier: 'FREE', paidFallbackPermitted: false, autonomousPaymentAuthority: false } }),
-        getActivity: vi.fn().mockResolvedValue({ events: [] }),
-      } as any
-
-      initModelDispatch(mockBridge)
-
-      // Trigger button click
-      await listeners['click']()
-
-      expect(mockBridge.dispatchModel).toHaveBeenCalledWith({
-        modelId: 'meta/llama-3.1-8b-instruct',
-        prompt: 'Explain zero-knowledge proofs.',
-      })
-
-      const statusEl = elements['dispatch-status-indicator']
-      expect(statusEl.textContent).toContain('Succeeded (nvidia-nim) — Task task_ui_01')
-
-      const outputEl = elements['dispatch-result-output']
-      // Invariant check: untrusted output string was rendered safely
-      expect(outputEl.textContent).toContain('<script>alert("xss")</script>')
-      expect(outputEl.children.length).toBe(0)
-    } finally {
-      (globalThis as any).document = origDocument
-    }
   })
 
   it('10. Boundary Invariants: Live egress blocked ($0 spend) and mocks explicitly labeled', () => {

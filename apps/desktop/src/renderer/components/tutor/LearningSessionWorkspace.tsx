@@ -11,7 +11,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
-import { renderMarkdownWithMath } from '../studio/FloatingPanels.js'
+import { renderMarkdownWithMath } from '../../utils/markdown.js'
 import { getDesktopBridge } from '../../bridge.js'
 import type {
   LearningSessionRecord,

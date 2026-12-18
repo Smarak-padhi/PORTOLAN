@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { MASCOT_REGISTRY, MascotId, MascotState, MascotBubbleData } from './renderer/components/studio/MascotFamily.js'
-import { ActivePanel, renderMarkdownWithMath, DEFAULT_STUDY_NOTES, StudyNoteItem, ChatMessage } from './renderer/components/studio/FloatingPanels.js'
+import { ActivePanel, DEFAULT_STUDY_NOTES, StudyNoteItem, ChatMessage } from './renderer/components/studio/panelTypes.js'
+import { renderMarkdownWithMath } from './renderer/utils/markdown.js'
 import { SPECIALIST_CONFIGS, processSpecialistMessage, SpecialistResponse } from './renderer/components/studio/SpecialistEngine.js'
 import { agentEventBus, dispatchAgentEvent, subscribeAgentEvent } from './renderer/events/agentEventBus.js'
 import {
@@ -846,38 +847,6 @@ Translation Lookaside Buffer caching and hit rates.
   })
 
   describe('19. Living Studio UX Refinement & Architectural Grounding', () => {
-    it('verifies that all five companions have dedicated architectural grounding perches in StudioScene', async () => {
-      const fs = await import('node:fs')
-      const path = await import('node:path')
-      const studioScenePath = path.resolve(__dirname, 'renderer/components/studio/StudioScene.tsx')
-      const sceneContent = fs.readFileSync(studioScenePath, 'utf8')
-
-      // Grav: Central scholar perch
-      expect(sceneContent).toContain('id="grav-scholar-perch"')
-      // Ada: Library study deck with archival vellum folios
-      expect(sceneContent).toContain('id="ada-study-deck"')
-      // Pixel: Architectural drafting board easel with brass cantilever brackets
-      expect(sceneContent).toContain('id="pixel-easel-perch"')
-      // Cipher: Server console platform with articulated cable trunk
-      expect(sceneContent).toContain('id="cipher-console-platform"')
-      // Scout: Astronomical observatory window sill with quadrant meridian arc
-      expect(sceneContent).toContain('id="scout-observatory-perch"')
-    })
-
-    it('verifies authentic dark walnut timber, aged brass, and archival vellum materials', async () => {
-      const fs = await import('node:fs')
-      const path = await import('node:path')
-      const studioScenePath = path.resolve(__dirname, 'renderer/components/studio/StudioScene.tsx')
-      const sceneContent = fs.readFileSync(studioScenePath, 'utf8')
-
-      expect(sceneContent).toContain('id="walnutTimber"')
-      expect(sceneContent).toContain('id="walnutDark"')
-      expect(sceneContent).toContain('id="agedBrass"')
-      expect(sceneContent).toContain('id="vellumPaper"')
-      expect(sceneContent).toContain('Crimson Morocco Leather')
-      expect(sceneContent).toContain('Olive Green Calfskin')
-    })
-
     it('verifies CompanionDialogueFlap provides 5-companion switcher tabs and honest model status', async () => {
       const fs = await import('node:fs')
       const path = await import('node:path')

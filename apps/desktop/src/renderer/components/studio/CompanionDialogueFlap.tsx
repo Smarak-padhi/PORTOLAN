@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { FolioThemeTokens, CODEX_LAYOUT } from './telemetryCodexTokens.js'
-import { renderMarkdownWithMath, ChatMessage } from './FloatingPanels.js'
+import { renderMarkdownWithMath } from '../../utils/markdown.js'
+import type { ChatMessage } from './panelTypes.js'
 import { MascotId } from './MascotFamily.js'
 import { SPECIALIST_CONFIGS, RichContentPayload } from './SpecialistEngine.js'
 

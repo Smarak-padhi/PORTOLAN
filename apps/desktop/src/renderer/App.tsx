@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react'
-import { FloatingPanels, ActivePanel, ChatMessage } from './components/studio/FloatingPanels.js'
+import type { ActivePanel, ChatMessage } from './components/studio/panelTypes.js'
 import { MascotId, MascotState, MascotBubbleData } from './components/studio/MascotFamily.js'
 import { parseAssistantCommand } from '../assistant/commandParser.js'
 import {
@@ -20,10 +20,7 @@ import {
 } from './components/studio/telemetryCodexTokens.js'
 import { AdaStudyFolio } from './components/studio/AdaStudyFolio.js'
 import { CompanionDialogueFlap } from './components/studio/CompanionDialogueFlap.js'
-import { WorkspaceExpandedFolio } from './components/studio/WorkspaceExpandedFolio.js'
-import { WorkspaceExplorer } from './components/studio/WorkspaceExplorer.js'
 import type { WorkspaceContextInfo } from './components/studio/CompanionDialogueFlap.js'
-import type { RichContentPayload } from './components/studio/SpecialistEngine.js'
 import {
   CourseHub,
   CourseWorkspace,
@@ -91,7 +88,6 @@ export const App: React.FC = () => {
   const [folioTheme, setFolioTheme] = useState<FolioTheme>('slate')
   const [isDialogueFlapOpen, setIsDialogueFlapOpen] = useState<boolean>(false)
   const [activeFolioNoteId, setActiveFolioNoteId] = useState<string | undefined>('note_algorithms_core')
-  const [activeRichDocument, setActiveRichDocument] = useState<RichContentPayload | null>(null)
   const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<WorkspaceContextInfo | null>(null)
   const [courseFlow, setCourseFlow] = useState<CourseFlowView>({ mode: 'HUB' })
   const [activeLearningSessionId, setActiveLearningSessionId] = useState<string | null>(null)
@@ -476,7 +472,6 @@ export const App: React.FC = () => {
         }
         if (destMap[e.key]) {
           e.preventDefault()
-          setActiveRichDocument(null)
           setPdfOverlayTarget(null)
           setActiveSurface(destMap[e.key])
         } else if (e.code === 'Space') {
@@ -946,7 +941,6 @@ export const App: React.FC = () => {
         isWalActive={isWalActive}
         isIpcConnected={isIpcConnected}
         onSelectSurface={(surface) => {
-          setActiveRichDocument(null)
           setPdfOverlayTarget(null)
           setActiveSurface(surface)
         }}
@@ -1129,14 +1123,6 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {activeRichDocument ? (
-          <WorkspaceExpandedFolio
-            document={activeRichDocument}
-            tokens={currentTokens}
-            onClose={() => setActiveRichDocument(null)}
-          />
-        ) : (
-          <>
             {activeSurface === 'COMPASS' && (
               <DailyCompassView
                 tokens={currentTokens}
@@ -1348,8 +1334,6 @@ export const App: React.FC = () => {
                 />
               </Suspense>
             )}
-          </>
-        )}
         {/* ── PDF EVIDENCE OVERLAY (FROM DISCOVERY / SESSIONS) ── */}
         {pdfNavigationError && (
           <div
@@ -1432,54 +1416,7 @@ export const App: React.FC = () => {
         onSendMessage={handleSendMessage}
         onCloseFlap={() => setIsDialogueFlapOpen(false)}
         onOpenAdaFolio={() => setActiveSurface('ADA_FOLIO')}
-        onOpenRichContent={(content) => setActiveRichDocument(content)}
         activeWorkspaceContext={activeWorkspaceContext}
-      />
-
-      {/* ── FLOATING ON-DEMAND SPATIAL WORK SURFACES (PHASE 04 & 05 MODALS) ── */}
-      <FloatingPanels
-        activePanel={activePanel}
-        minimizedPanel={minimizedPanel}
-        activeSpecialist={activeSpecialist}
-        onSelectSpecialist={(id) => {
-          setActiveSpecialist(id)
-          setActiveAgent(id)
-        }}
-        messages={messagesByAgent[activeSpecialist] || []}
-        dueTasks={dueTasks}
-        dueAssignments={dueAssignments}
-        activeNote={activeNote}
-        isListening={isListening}
-        isExecuting={isExecuting}
-        isReducedMotion={isReducedMotion}
-        onClose={() => {
-          setActivePanel('NONE')
-          setActiveAgent(null)
-        }}
-        onMinimize={handleMinimize}
-        onRestore={handleRestore}
-        onSendMessage={handleSendMessage}
-        onVoiceToggle={handleVoiceToggle}
-        onSaveNote={handleSaveNote}
-        onTaskCompleted={handleTaskCompleted}
-        onClearHistory={handleClearHistory}
-        focusTimer={focusTimer}
-        onStopFocusTimer={() => setFocusTimer(null)}
-        onOpenAdaNotes={() => {
-          setActivePanel('ADA_NOTES')
-          setActiveAgent('ada')
-        }}
-        onOpenCipherTasks={() => {
-          setActivePanel('CIPHER_TASKS')
-          setActiveAgent('cipher')
-        }}
-        onOpenExternal={async (url) => {
-          await getDesktopBridge()?.openApprovedExternal?.(url)
-        }}
-        onAddTask={handleAddTask}
-        onReviewFlashcard={handleReviewFlashcard}
-        onExportMarkdown={handleExportMarkdown}
-        onImportMarkdown={handleImportMarkdown}
       />
 
       {/* ── UNIFIED OFFLINE SEARCH MODAL (Phase 4) ── */}

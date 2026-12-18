@@ -8,7 +8,7 @@
  * - Engineering project tracker models and status metrics
  */
 
-import type { StudyNoteItem } from './FloatingPanels.js'
+import type { StudyNoteItem } from './panelTypes.js'
 
 export interface StudyFlashcard {
   readonly id: string
