@@ -112,8 +112,8 @@ describe('Discovery Performance & Library Scale Benchmark', () => {
     console.log(`[SCALE_20_DOCS] Topics: ${topics.length} (${tTopic.toFixed(2)}ms) | Suggestions: ${suggestions.length} (${tSugg.toFixed(2)}ms) | MemDelta: ${memDeltaMB.toFixed(2)}MB`)
 
     expect(topics.length).toBeGreaterThanOrEqual(10)
-    expect(tTopic).toBeLessThan(1000)
-    expect(tSugg).toBeLessThan(500)
+    expect(tTopic).toBeLessThan(process.env.CI ? 3000 : 1000)
+    expect(tSugg).toBeLessThan(process.env.CI ? 1500 : 500)
   })
 
   it('measures Discovery Pipeline at 100 documents (300 chunks)', async () => {

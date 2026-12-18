@@ -38,7 +38,7 @@ jobs:
         run: npm run typecheck
 
       - name: Run main test suite
-        run: npm test
+        run: npm test -- --maxWorkers=2
 
       - name: Run kernel test suite
         run: npm run test:kernel
