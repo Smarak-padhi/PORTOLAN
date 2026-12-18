@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { FolioThemeTokens, CODEX_LAYOUT } from './telemetryCodexTokens.js'
 import { renderMarkdownWithMath } from '../../utils/markdown.js'
 import type { ChatMessage } from './panelTypes.js'
-import { MascotId } from './MascotFamily.js'
+import { MascotId, CompanionEmblem } from './MascotFamily.js'
 import { SPECIALIST_CONFIGS, RichContentPayload } from './SpecialistEngine.js'
 
 export interface WorkspaceContextInfo {
@@ -34,7 +34,6 @@ interface CompanionMeta {
   readonly title: string
   readonly roleTagline: string
   readonly accentColor: string
-  readonly iconPath: string
 }
 
 const COMPANIONS: readonly CompanionMeta[] = [
@@ -44,7 +43,6 @@ const COMPANIONS: readonly CompanionMeta[] = [
     title: 'Astrolabe Lynx',
     roleTagline: 'Companion & Coordinator',
     accentColor: '#F4A261',
-    iconPath: 'assets/grav/grav-head-icon-24.png',
   },
   {
     id: 'ada',
@@ -52,7 +50,6 @@ const COMPANIONS: readonly CompanionMeta[] = [
     title: 'Origami Owl',
     roleTagline: 'Study & Coursework Specialist',
     accentColor: '#81B29A',
-    iconPath: 'assets/ada/ada-head-icon-24.png',
   },
   {
     id: 'pixel',
@@ -60,7 +57,6 @@ const COMPANIONS: readonly CompanionMeta[] = [
     title: 'Prismatic Chameleon',
     roleTagline: 'Visual & UI Design Specialist',
     accentColor: '#FF7B72',
-    iconPath: 'assets/pixel/pixel-head-icon-24.png',
   },
   {
     id: 'cipher',
@@ -68,7 +64,6 @@ const COMPANIONS: readonly CompanionMeta[] = [
     title: 'Mechanical Beetle',
     roleTagline: 'Backend, Systems & DB Specialist',
     accentColor: '#4A89C8',
-    iconPath: 'assets/cipher/cipher-head-icon-24.png',
   },
   {
     id: 'scout',
@@ -76,7 +71,6 @@ const COMPANIONS: readonly CompanionMeta[] = [
     title: 'Explorer Jerboa',
     roleTagline: 'Research & Source Specialist',
     accentColor: '#E9C46A',
-    iconPath: 'assets/scout/scout-head-icon-24.png',
   },
 ]
 
@@ -351,15 +345,11 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                 transition: 'all 0.15s ease',
               }}
             >
-              <img
-                src={companion.iconPath}
-                width={isCompact ? 18 : 20}
-                height={isCompact ? 18 : 20}
-                alt={companion.name}
-                style={{
-                  objectFit: 'contain',
-                  filter: isActive ? `drop-shadow(0 0 3px ${companion.accentColor}66)` : 'grayscale(30%)',
-                }}
+              <CompanionEmblem
+                id={companion.id}
+                size={isCompact ? 18 : 20}
+                color={companion.accentColor}
+                isSelected={isActive}
               />
               <span style={{ fontSize: '10px', letterSpacing: '0.02em' }}>{companion.name}</span>
             </button>
@@ -420,12 +410,11 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
               flexShrink: 0,
             }}
           >
-            <img
-              src={currentMeta.iconPath}
-              width={isCompact ? 22 : 24}
-              height={isCompact ? 22 : 24}
-              alt={currentMeta.name}
-              style={{ objectFit: 'contain' }}
+            <CompanionEmblem
+              id={currentMeta.id}
+              size={isCompact ? 22 : 24}
+              color={currentMeta.accentColor}
+              isSelected
             />
           </div>
           <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>

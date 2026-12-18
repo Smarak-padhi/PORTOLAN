@@ -688,7 +688,33 @@ export const App: React.FC = () => {
   const handleSaveNote = async (note: { id?: string; title: string; content: string; subject: string }) => {
     const bridge = getDesktopBridge()
     setActiveNote(note)
-    if (bridge?.saveIdea) {
+    if (note.id && bridge?.updateIdea) {
+      try {
+        await bridge.updateIdea({
+          id: note.id,
+          title: note.title,
+          originalText: note.content,
+          subject: note.subject,
+          category: 'study',
+          collection: 'STUDY_NOTE',
+        })
+      } catch {
+        if (bridge?.saveIdea) {
+          try {
+            await bridge.saveIdea({
+              id: note.id,
+              title: note.title,
+              originalText: note.content,
+              subject: note.subject,
+              category: 'study',
+              collection: 'STUDY_NOTE',
+            })
+          } catch (err) {
+            console.warn('Failed to save note to bridge:', err)
+          }
+        }
+      }
+    } else if (bridge?.saveIdea) {
       try {
         await bridge.saveIdea({
           id: note.id,
@@ -773,30 +799,23 @@ export const App: React.FC = () => {
   }
 
   // Handle reviewing a flashcard with real FSRS spaced repetition persisted in SQLite
-  const handleReviewFlashcard = async (cardId: string, rating: 'again' | 'good' | 'easy') => {
+  const handleReviewFlashcard = async (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy') => {
     const bridge = getDesktopBridge()
-    if (bridge?.reviewFlashcard && !cardId.startsWith('fc_')) {
-      // Static template card ID fallback
-      const intervalMap = { again: '1d', good: '3d', easy: '7d' }
-      triggerBubble('ada', `Card reviewed (${rating.toUpperCase()}): interval updated to ${intervalMap[rating]}`, 'success', 'work')
+    if (!bridge?.reviewFlashcard) {
+      triggerBubble('ada', 'Flashcard review unavailable: desktop bridge not connected.', 'error', 'work')
       return
     }
-    if (bridge?.reviewFlashcard) {
-      try {
-        const res = await bridge.reviewFlashcard(cardId, rating)
-        triggerBubble(
-          'ada',
-          `FSRS scheduled (${rating.toUpperCase()}): next review in ${res.scheduledDays} day(s)`,
-          'success',
-          'work'
-        )
-        return
-      } catch {
-        // Fallback to toast if card not in SQLite
-      }
+    try {
+      const res = await bridge.reviewFlashcard(cardId, rating)
+      triggerBubble(
+        'ada',
+        `FSRS scheduled (${rating.toUpperCase()}): next review in ${res.scheduledDays} day(s)`,
+        'success',
+        'work'
+      )
+    } catch {
+      triggerBubble('ada', 'Failed to persist flashcard review to SQLite.', 'error', 'work')
     }
-    const intervalMap = { again: '1d', good: '3d', easy: '7d' }
-    triggerBubble('ada', `Card reviewed (${rating.toUpperCase()}): interval updated to ${intervalMap[rating]}`, 'success', 'work')
   }
 
   // Handle Markdown export/import with real persistence
@@ -962,7 +981,7 @@ export const App: React.FC = () => {
         }}
       >
         {/* ── GLOBAL UTILITY & RESUME HEADER BAR ── */}
-        {((resumeContext && !isResumeBannerDismissed) || true) && (
+        {resumeContext && !isResumeBannerDismissed && (
           <div
             id="portolan-resume-learning-banner"
             style={{

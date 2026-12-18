@@ -125,7 +125,7 @@ export function computeSpecificationHash(projectRoot: string, projectSlug: strin
 
 export class DeepDiscoveryEngine {
   private readonly defaultGlobalPrefs: GlobalPreferences = {
-    author: 'Smarak Padhi <smarakpadhi58@gmail.com>',
+    author: 'Portolan Workspace Owner',
     preferredStack: ['TypeScript', 'React', 'Node.js', 'SQLite WAL', 'Vitest'],
     localFirst: true,
     strictVerification: true,

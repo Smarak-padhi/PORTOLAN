@@ -5,9 +5,13 @@
  * Extracted from main/index.ts to keep dependency composition separate from Electron lifecycle.
  */
 
+import fs from 'node:fs'
+import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { resolvePortolanDataRoot, LocalProfileRegistry } from '@gravitas/core'
+import { IdeasVaultStore } from '../assistant/ideasVault.js'
 import { PersonalCompassStorage } from '../compass/personalCompassStorage.js'
-import { DocumentIngestionService } from '../ingestion/index.js'
+import { DocumentIngestionService, IngestionStorage } from '../ingestion/index.js'
 import { AssignmentBreakerEngine, type AssignmentAnalysisLlmClient } from '../analyzer/index.js'
 import { SocraticTutorEngine } from '../tutor/index.js'
 import { LibraryService, LibraryStorage } from '../library/index.js'
@@ -45,6 +49,9 @@ export function getActiveProfileDataRoot(): string {
   }
 }
 
+let activeSharedDatabase: DatabaseSync | null = null
+let activeSharedDatabaseRoot: string | null = null
+let activeIdeasVaultStore: IdeasVaultStore | null = null
 let activePersonalCompassStorage: PersonalCompassStorage | null = null
 let activeDocumentIngestionService: DocumentIngestionService | null = null
 let activeAssignmentBreakerEngine: AssignmentBreakerEngine | null = null
@@ -83,6 +90,15 @@ export function resetAllAcademicProfileServices(onResetExtra?: () => void): void
   try {
     activeLibraryService?.getStorage().close()
   } catch {}
+  try {
+    activeIdeasVaultStore?.close()
+  } catch {}
+  try {
+    activeSharedDatabase?.close()
+  } catch {}
+  activeSharedDatabase = null
+  activeSharedDatabaseRoot = null
+  activeIdeasVaultStore = null
   activeDocumentIngestionService = null
   activeAssignmentBreakerEngine = null
   activeSocraticTutorEngine = null
@@ -105,6 +121,39 @@ export function resetAllAcademicProfileServices(onResetExtra?: () => void): void
   onResetExtra?.()
 }
 
+export function getSharedProfileDatabase(customDataRoot?: string): DatabaseSync {
+  const dataRoot = path.resolve(customDataRoot || getActiveProfileDataRoot())
+  if (!customDataRoot && activeSharedDatabase && activeSharedDatabaseRoot === dataRoot) {
+    return activeSharedDatabase
+  }
+  if (!fs.existsSync(dataRoot)) {
+    fs.mkdirSync(dataRoot, { recursive: true })
+  }
+  const dbPath = path.join(dataRoot, 'ideas-vault.db')
+  const db = new DatabaseSync(dbPath)
+  db.exec('PRAGMA journal_mode = WAL;')
+  db.exec('PRAGMA synchronous = NORMAL;')
+  db.exec('PRAGMA foreign_keys = ON;')
+  db.exec('PRAGMA busy_timeout = 5000;')
+  if (!customDataRoot) {
+    activeSharedDatabase = db
+    activeSharedDatabaseRoot = dataRoot
+  }
+  return db
+}
+
+export function getIdeasVaultStore(customDataRoot?: string): IdeasVaultStore {
+  if (activeIdeasVaultStore && !customDataRoot) {
+    return activeIdeasVaultStore
+  }
+  const dataRoot = path.resolve(customDataRoot || getActiveProfileDataRoot())
+  const store = new IdeasVaultStore(dataRoot, getSharedProfileDatabase(customDataRoot))
+  if (!customDataRoot) {
+    activeIdeasVaultStore = store
+  }
+  return store
+}
+
 export function getPersonalCompassStorage(customDataRoot?: string): PersonalCompassStorage {
   if (activePersonalCompassStorage && !customDataRoot) {
     return activePersonalCompassStorage
@@ -118,12 +167,15 @@ export function getPersonalCompassStorage(customDataRoot?: string): PersonalComp
 }
 
 export function getDocumentIngestionService(customDataRoot?: string): DocumentIngestionService {
-  if (activeDocumentIngestionService) {
+  if (activeDocumentIngestionService && !customDataRoot) {
     return activeDocumentIngestionService
   }
-  const dataRoot = customDataRoot || getActiveProfileDataRoot()
-  activeDocumentIngestionService = new DocumentIngestionService(dataRoot)
-  return activeDocumentIngestionService
+  const db = getSharedProfileDatabase(customDataRoot)
+  const svc = new DocumentIngestionService(new IngestionStorage(db))
+  if (!customDataRoot) {
+    activeDocumentIngestionService = svc
+  }
+  return svc
 }
 
 export function resetDocumentIngestionService(service?: DocumentIngestionService | null): void {
@@ -163,13 +215,16 @@ export function resetSocraticTutorEngine(engine?: SocraticTutorEngine | null): v
 }
 
 export function getLibraryService(customDataRoot?: string): LibraryService {
-  if (activeLibraryService) {
+  if (activeLibraryService && !customDataRoot) {
     return activeLibraryService
   }
-  const dataRoot = customDataRoot || getActiveProfileDataRoot()
-  const storage = new LibraryStorage(dataRoot)
-  activeLibraryService = new LibraryService(storage)
-  return activeLibraryService
+  const db = getSharedProfileDatabase(customDataRoot)
+  const storage = new LibraryStorage(db)
+  const svc = new LibraryService(storage)
+  if (!customDataRoot) {
+    activeLibraryService = svc
+  }
+  return svc
 }
 
 export function resetLibraryService(service?: LibraryService | null): void {
@@ -177,12 +232,15 @@ export function resetLibraryService(service?: LibraryService | null): void {
 }
 
 export function getUnifiedSearchService(customDataRoot?: string): UnifiedSearchService {
-  if (activeUnifiedSearchService) {
+  if (!customDataRoot && activeUnifiedSearchService) {
     return activeUnifiedSearchService
   }
   const libSvc = getLibraryService(customDataRoot)
-  activeUnifiedSearchService = new UnifiedSearchService(libSvc.getStorage().getDatabase())
-  return activeUnifiedSearchService
+  const svc = new UnifiedSearchService(libSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activeUnifiedSearchService = svc
+  }
+  return svc
 }
 
 export function resetUnifiedSearchService(service?: UnifiedSearchService | null): void {
@@ -190,12 +248,15 @@ export function resetUnifiedSearchService(service?: UnifiedSearchService | null)
 }
 
 export function getRecentActivityService(customDataRoot?: string): RecentActivityService {
-  if (activeRecentActivityService) {
+  if (!customDataRoot && activeRecentActivityService) {
     return activeRecentActivityService
   }
   const libSvc = getLibraryService(customDataRoot)
-  activeRecentActivityService = new RecentActivityService(libSvc.getStorage().getDatabase())
-  return activeRecentActivityService
+  const svc = new RecentActivityService(libSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activeRecentActivityService = svc
+  }
+  return svc
 }
 
 export function resetRecentActivityService(service?: RecentActivityService | null): void {
@@ -203,12 +264,15 @@ export function resetRecentActivityService(service?: RecentActivityService | nul
 }
 
 export function getFlashcardService(customDataRoot?: string): FlashcardService {
-  if (activeFlashcardService) {
+  if (!customDataRoot && activeFlashcardService) {
     return activeFlashcardService
   }
   const libSvc = getLibraryService(customDataRoot)
-  activeFlashcardService = new FlashcardService(libSvc.getStorage().getDatabase())
-  return activeFlashcardService
+  const svc = new FlashcardService(libSvc.getStorage().getDatabase())
+  if (!customDataRoot) {
+    activeFlashcardService = svc
+  }
+  return svc
 }
 
 export function getEvidenceStorage(customDataRoot?: string): SqliteEvidenceStorage {

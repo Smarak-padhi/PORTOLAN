@@ -96,6 +96,15 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     return result
   })
 
+  handle('gravitas:flashcards-edit', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { id?: string; updates?: { front?: string; back?: string; subject?: string } } | undefined
+    if (!p?.id || typeof p.id !== 'string' || !p.updates || typeof p.updates !== 'object') {
+      throw new Error('INVALID_ARGUMENT: id and updates are required')
+    }
+    return getFlashcardService().editFlashcard(p.id, p.updates)
+  })
+
   handle('gravitas:flashcards-delete', async (event, id: unknown) => {
     assertSender(event)
     if (typeof id !== 'string' || !id) throw new Error('INVALID_ARGUMENT: id is required')

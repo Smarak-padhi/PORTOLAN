@@ -32,6 +32,7 @@ import {
   getPersonalCompassStorage,
   resetAllAcademicProfileServices,
   getDocumentIngestionService,
+  getIdeasVaultStore,
   resetDocumentIngestionService,
   getAssignmentBreakerEngine,
   resetAssignmentBreakerEngine,
@@ -272,6 +273,7 @@ export {
   getActiveProfileDataRoot,
   getPersonalCompassStorage,
   getDocumentIngestionService,
+  getIdeasVaultStore,
   resetDocumentIngestionService,
   getAssignmentBreakerEngine,
   resetAssignmentBreakerEngine,
@@ -1728,57 +1730,87 @@ export function initMainIpc(
   })
 
   handle('gravitas:vault-save-idea', async (_event, input) => {
-    return sup.saveIdea(input)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.saveIdea(input)
+    }
+    return getIdeasVaultStore().saveIdea(input)
   })
 
   handle('gravitas:vault-list-ideas', async (_event, filter) => {
-    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1') {
-      return []
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.listIdeas(filter)
     }
-    return sup.listIdeas(filter)
+    return getIdeasVaultStore().listItems(filter)
   })
 
   handle('gravitas:vault-search-ideas', async (_event, query: string) => {
-    return sup.searchIdeas(query)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.searchIdeas(query)
+    }
+    return getIdeasVaultStore().searchIdeas(query)
   })
 
   handle('gravitas:vault-get-idea', async (_event, id: string) => {
-    return sup.getIdea(id)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.getIdea(id)
+    }
+    return getIdeasVaultStore().getIdea(id)
   })
 
   handle('gravitas:vault-update-idea', async (_event, input) => {
-    return sup.updateIdea(input)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.updateIdea(input)
+    }
+    return getIdeasVaultStore().updateIdea(input)
   })
 
   handle('gravitas:vault-delete-idea', async (_event, payload: { id: string; confirmed: boolean }) => {
-    return sup.deleteIdea(payload?.id, payload?.confirmed)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.deleteIdea(payload?.id, payload?.confirmed)
+    }
+    return getIdeasVaultStore().deleteIdea(payload?.id, payload?.confirmed)
   })
 
   handle('gravitas:vault-complete-task', async (_event, payload: { id: string; completed: boolean }) => {
-    return sup.completeTask(payload?.id, payload?.completed ?? true)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.completeTask(payload?.id, payload?.completed ?? true)
+    }
+    return getIdeasVaultStore().updateIdea({ id: payload?.id, completed: payload?.completed ?? true })
   })
 
   handle('gravitas:vault-link-items', async (_event, payload: { sourceId: string; targetId: string; relationship?: string }) => {
-    return sup.linkKnowledgeItems(payload?.sourceId, payload?.targetId, payload?.relationship)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.linkKnowledgeItems(payload?.sourceId, payload?.targetId, payload?.relationship)
+    }
+    return getIdeasVaultStore().linkItems(payload?.sourceId, payload?.targetId, payload?.relationship)
   })
 
   handle('gravitas:vault-unlink-items', async (_event, payload: { sourceId: string; targetId: string }) => {
-    return sup.unlinkKnowledgeItems(payload?.sourceId, payload?.targetId)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.unlinkKnowledgeItems(payload?.sourceId, payload?.targetId)
+    }
+    return getIdeasVaultStore().unlinkItems(payload?.sourceId, payload?.targetId)
   })
 
   handle('gravitas:vault-list-subjects', async () => {
-    if (process.env['PORTOLAN_ENABLE_KERNEL'] !== '1') {
-      return []
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.listStudySubjects()
     }
-    return sup.listStudySubjects()
+    return getIdeasVaultStore().listSubjects()
   })
 
   handle('gravitas:vault-export-markdown', async (_event, targetDir?: string) => {
-    return sup.exportKnowledgeMarkdown(targetDir)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.exportKnowledgeMarkdown(targetDir)
+    }
+    return getIdeasVaultStore().exportAllToMarkdownDirectory(targetDir)
   })
 
   handle('gravitas:vault-import-markdown', async (_event, markdown: string) => {
-    return sup.importKnowledgeMarkdown(markdown)
+    if (process.env['PORTOLAN_ENABLE_KERNEL'] === '1') {
+      return sup.importKnowledgeMarkdown(markdown)
+    }
+    return getIdeasVaultStore().importFromMarkdown(markdown)
   })
 
   // Project Memory Vault (M1-A3) IPC Channels

@@ -1229,7 +1229,7 @@ export class DesktopSupervisor {
         const discussionInterview = {
           topic,
           vision,
-          references: answers.references || ['Living Studio Design Tokens', 'Lenovo IdeaPad Gaming 3 profile'],
+          references: answers.references || ['Living Studio Design Tokens', 'Portolan local workspace profile'],
           typography: { bodyFont, headingFont },
           colors: { background: bgColor, text: textColor, accent: accentCopper, contrastRatio: 13.8 },
           layout: { mode: answers.layout?.mode || 'responsive flex grid', maxContentWidth: '960px' },
@@ -1246,7 +1246,7 @@ export class DesktopSupervisor {
             { question: 'Colors & Contrast', answer: `Background ${bgColor}, Text ${textColor}, Accent ${accentCopper} (WCAG AAA >= 7:1)`, clarifiedAt: new Date().toISOString() },
             { question: 'Layout Geometry', answer: 'Responsive flex container with max-width 960px and 24px padding', clarifiedAt: new Date().toISOString() },
             { question: 'Motion & Accessibility', answer: 'Smooth CSS transitions with full prefers-reduced-motion flattening', clarifiedAt: new Date().toISOString() },
-            { question: 'Core Features', answer: 'Semantic header with author name Smarak Padhi, projects grid, skills section', clarifiedAt: new Date().toISOString() },
+            { question: 'Core Features', answer: 'Semantic header with author name Workspace Owner, projects grid, skills section', clarifiedAt: new Date().toISOString() },
             { question: 'System Architecture', answer: 'Scout reconnaissance -> Ada/Pixel specification -> Cipher scoped edit -> Grav test verification', clarifiedAt: new Date().toISOString() },
             { question: 'Automated Validation', answer: verificationCmd, clarifiedAt: new Date().toISOString() },
           ],
@@ -1273,7 +1273,7 @@ export class DesktopSupervisor {
               phase: 'Phase 2: Scoped Execution',
               tasks: [
                 'Update styles.css with approved color variables, typography stack, and reduced-motion guard.',
-                'Update index.html with semantic header containing author Smarak Padhi, project cards, and skills.',
+                'Update index.html with semantic header containing author Workspace Owner, project cards, and skills.',
               ],
             },
             {
@@ -1318,7 +1318,7 @@ export class DesktopSupervisor {
 
       if (payload.action === 'APPROVE') {
         const revisionHash = payload.approval?.revisionHash || computeSpecificationHash(projectRoot, projectSlug)
-        const reviewer = payload.approval?.reviewer || 'Smarak Padhi <smarakpadhi58@gmail.com>'
+        const reviewer = payload.approval?.reviewer || 'Workspace Owner <owner@local.portolan>'
         const notes = payload.approval?.notes || 'Owner specification sign-off granted for disposable portfolio.'
         const fixtureDir = path.resolve(projectRoot, 'test-fixtures', 'disposable-portfolio')
 
@@ -1379,7 +1379,7 @@ export class DesktopSupervisor {
           allowedPaths: [stylesPath, indexPath],
           allowedTools: ['fs.writeFile', 'testRunner'],
           validationCriteria: [
-            'Author name Smarak Padhi present in index.html',
+            'Author name Workspace Owner present in index.html',
             'CSS custom properties --bg-color defined in styles.css',
             'External validator node test.mjs exits code 0',
           ],
@@ -1475,7 +1475,7 @@ nav a:hover, nav a:focus {
             },
           },
           {
-            description: 'Update index.html with author name Smarak Padhi and semantic portfolio sections',
+            description: 'Update index.html with author name Workspace Owner and semantic portfolio sections',
             targetPath: indexPath,
             toolName: 'fs.writeFile',
             action: async () => {
@@ -1484,13 +1484,13 @@ nav a:hover, nav a:focus {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Smarak Padhi — Living Studio Engineering Portfolio</title>
+  <title>Workspace Owner — Living Studio Engineering Portfolio</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>Smarak Padhi</h1>
+      <h1>Workspace Owner</h1>
       <p class="tagline">Personal Engineering Studio & Living Workspace</p>
       <nav>
         <a href="#projects">Projects</a>
@@ -1522,7 +1522,7 @@ nav a:hover, nav a:focus {
 </html>
 `
               fs.writeFileSync(indexPath, updatedHtml, 'utf-8')
-              return 'index.html updated with author name Smarak Padhi and semantic sections'
+              return 'index.html updated with author name Workspace Owner and semantic sections'
             },
           },
         ]
@@ -1532,11 +1532,11 @@ nav a:hover, nav a:focus {
 
           // Check 1: Author name present
           const htmlContent = fs.readFileSync(indexPath, 'utf-8')
-          const hasAuthor = htmlContent.includes('Smarak Padhi')
+          const hasAuthor = htmlContent.includes('Workspace Owner')
           checks.push({
-            checkName: 'Author name Smarak Padhi present in index.html',
+            checkName: 'Author name Workspace Owner present in index.html',
             passed: hasAuthor,
-            outputEvidence: hasAuthor ? 'Found "Smarak Padhi" in index.html' : 'Missing author name',
+            outputEvidence: hasAuthor ? 'Found "Workspace Owner" in index.html' : 'Missing author name',
           })
 
           // Check 2: CSS variable --bg-color present

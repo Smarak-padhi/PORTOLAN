@@ -375,7 +375,7 @@ describe('Security Closure (Phase 05.6 Requirement 3: Mutation Boundary Authoriz
     const file2 = path.join(tempDir, 'file2.txt')
     fs.writeFileSync(file1, 'initial content 1\n')
 
-    engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi', 'Approved for execution', {
+    engine.recordApproval(tempDir, projectSlug, 'Workspace Owner', 'Approved for execution', {
       allowedPaths: [file1, file2],
       allowedTools: ['fs.writeFile'],
       operation: 'EXECUTE_PLAN',
@@ -450,7 +450,7 @@ describe('Security Closure (Phase 05.6 Requirement 3: Mutation Boundary Authoriz
     const file2 = path.join(tempDir, 'file2.txt')
     fs.writeFileSync(file1, 'original content 1\n')
 
-    engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi', 'Approved for execution', {
+    engine.recordApproval(tempDir, projectSlug, 'Workspace Owner', 'Approved for execution', {
       allowedPaths: [file1, file2],
       allowedTools: ['fs.writeFile'],
       operation: 'EXECUTE_PLAN',

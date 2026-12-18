@@ -36,14 +36,14 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
   it('saves and loads global developer preferences in .gravitas/preferences.json', () => {
     const saved = engine.saveGlobalPreferences(
       {
-        author: 'Smarak Padhi <smarakpadhi58@gmail.com>',
+        author: 'Workspace Owner <owner@local.portolan>',
         strictVerification: true,
         localFirst: true,
       },
       tempDir
     )
 
-    expect(saved.author).toContain('Smarak')
+    expect(saved.author).toContain('Workspace Owner')
 
     const loaded = engine.loadGlobalPreferences(tempDir)
     expect(loaded.author).toBe(saved.author)
@@ -110,7 +110,7 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
     }).toThrow(ApprovalGateBlockedError)
 
     // User signs off
-    engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi <smarakpadhi58@gmail.com>', 'Approved for execution')
+    engine.recordApproval(tempDir, projectSlug, 'Workspace Owner <owner@local.portolan>', 'Approved for execution')
 
     // Now assertion must pass cleanly
     expect(() => {
@@ -119,7 +119,7 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
 
     const status = engine.checkApprovalStatus(tempDir, projectSlug)
     expect(status.approved).toBe(true)
-    expect(status.reviewer).toContain('Smarak')
+    expect(status.reviewer).toContain('Workspace Owner')
     expect(status.grant).toBeDefined()
     expect(status.grant?.revisionHash).toBe(status.revisionHash)
     expect(status.hashMatches).toBe(true)
@@ -136,7 +136,7 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
     })
 
     // User approves
-    engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi <smarakpadhi58@gmail.com>', 'Approved')
+    engine.recordApproval(tempDir, projectSlug, 'Workspace Owner <owner@local.portolan>', 'Approved')
     expect(() => engine.assertApprovalGranted(tempDir, projectSlug)).not.toThrow()
 
     // Malicious or accidental modification to PLAN.md post-approval
@@ -188,7 +188,7 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
       phasedPlan: [{ phase: 'Phase 1', tasks: ['Task 1'] }],
     })
 
-    const grant = engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi', 'Approved')
+    const grant = engine.recordApproval(tempDir, projectSlug, 'Workspace Owner', 'Approved')
 
     // Tamper with grant signature in secure registry
     const regPath = path.join(tempDir, '.gravitas', 'secure', 'approval-registry.json')
@@ -216,7 +216,7 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
     })
 
     // Grant created with past expiration timestamp
-    engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi', 'Approved', {
+    engine.recordApproval(tempDir, projectSlug, 'Workspace Owner', 'Approved', {
       expiresAt: new Date(Date.now() - 60000).toISOString(),
     })
 
@@ -242,7 +242,7 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
     const allowedPath = path.join(tempDir, 'src', 'components')
     const evilPath = path.join(tempDir, 'evil', 'payload.js')
 
-    engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi', 'Approved', {
+    engine.recordApproval(tempDir, projectSlug, 'Workspace Owner', 'Approved', {
       allowedPaths: [allowedPath],
       allowedTools: ['fs.writeFile', 'testRunner'],
       operation: 'EXECUTE_PLAN',
@@ -301,7 +301,7 @@ describe('Gate 05.4: Deep Discovery Engine & Strict Approval Gate', () => {
 
     // Grant issuance must be completely disabled (fail closed)
     expect(() => {
-      engine.recordApproval(tempDir, projectSlug, 'Smarak Padhi', 'Approved')
+      engine.recordApproval(tempDir, projectSlug, 'Workspace Owner', 'Approved')
     }).toThrow(AuthorityProtectionError)
 
     // Approval check must report unapproved with clear diagnostic

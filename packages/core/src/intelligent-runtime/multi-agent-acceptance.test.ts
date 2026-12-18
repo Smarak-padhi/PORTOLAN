@@ -126,7 +126,7 @@ describe('Gate 05.4: Multi-Agent Acceptance Scenario on Disposable Fixture', () 
     deepDiscovery.recordApproval(
       workDir,
       projectSlug,
-      'Smarak Padhi <smarakpadhi58@gmail.com>',
+      'Workspace Owner <owner@local.portolan>',
       'Approved: Proceed with scoped implementation of high-contrast theme toggle.'
     )
 
@@ -137,7 +137,7 @@ describe('Gate 05.4: Multi-Agent Acceptance Scenario on Disposable Fixture', () 
 
     const approvalStatus = deepDiscovery.checkApprovalStatus(workDir, projectSlug)
     expect(approvalStatus.approved).toBe(true)
-    expect(approvalStatus.reviewer).toContain('Smarak')
+    expect(approvalStatus.reviewer).toContain('Workspace Owner')
 
     // ─────────────────────────────────────────────────────────────
     // STEP 6: CIPHER (SCOPED IMPLEMENTATION VIA RELIABILITY LOOP)

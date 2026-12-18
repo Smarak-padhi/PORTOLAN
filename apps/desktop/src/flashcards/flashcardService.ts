@@ -41,6 +41,12 @@ export interface CreateFlashcardInput {
   readonly sourcePage?: number | null
 }
 
+export interface EditFlashcardInput {
+  readonly front?: string
+  readonly back?: string
+  readonly subject?: string
+}
+
 export interface FlashcardReviewResult {
   readonly card: FlashcardRecord
   readonly scheduledDays: number
@@ -230,6 +236,33 @@ export class FlashcardService {
       scheduledDays: Number(nextCard.scheduled_days ?? 0),
       nextDueAt: nextDueIso,
     }
+  }
+
+  public editFlashcard(id: string, input: EditFlashcardInput): FlashcardRecord {
+    const existing = this.getFlashcard(id)
+    if (!existing) {
+      throw new Error(`Flashcard not found: ${id}`)
+    }
+    const front = input.front !== undefined ? input.front.trim() : existing.front
+    const back = input.back !== undefined ? input.back.trim() : existing.back
+    if (!front || !back) {
+      throw new Error('Flashcard front and back are required.')
+    }
+    const subject =
+      input.subject !== undefined
+        ? input.subject.trim() || 'General'
+        : existing.subject
+    const nowIso = new Date().toISOString()
+
+    this.db
+      .prepare(
+        `UPDATE flashcards
+         SET front = ?, back = ?, subject = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(front, back, subject, nowIso, id)
+
+    return this.getFlashcard(id)!
   }
 
   public deleteFlashcard(id: string): boolean {

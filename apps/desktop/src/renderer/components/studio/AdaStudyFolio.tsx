@@ -21,7 +21,7 @@ export interface AdaStudyFolioProps {
   readonly tokens: FolioThemeTokens
   readonly activeNoteId?: string
   readonly onSaveNote: (note: { id: string; title: string; content: string; subject: string }) => Promise<void>
-  readonly onReviewFlashcard?: (cardId: string, rating: 'again' | 'good' | 'easy') => void
+  readonly onReviewFlashcard?: (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy') => Promise<void> | void
   readonly onExportObsidian?: (markdown: string) => void
 }
 
@@ -41,12 +41,48 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   const [flashcardIndex, setFlashcardIndex] = useState<number>(0)
   const [isAnswerRevealed, setIsAnswerRevealed] = useState<boolean>(false)
   const [dbFlashcards, setDbFlashcards] = useState<StudyFlashcard[] | null>(null)
+  const [flashcardFilter, setFlashcardFilter] = useState<'all' | 'due'>('all')
+  const [isCreatingCard, setIsCreatingCard] = useState<boolean>(false)
+  const [newCardSubject, setNewCardSubject] = useState<string>('General')
+  const [newCardFront, setNewCardFront] = useState<string>('')
+  const [newCardBack, setNewCardBack] = useState<string>('')
+  const [isEditingCard, setIsEditingCard] = useState<boolean>(false)
+  const [editCardSubject, setEditCardSubject] = useState<string>('')
+  const [editCardFront, setEditCardFront] = useState<string>('')
+  const [editCardBack, setEditCardBack] = useState<string>('')
+  const [flashcardStatus, setFlashcardStatus] = useState<string>('')
 
   // Current note being inspected (null when user has no notes yet)
   const currentNote: StudyNote | null = notes.find((n) => n.id === selectedNoteId) || notes[0] || null
   const [editTitle, setEditTitle] = useState<string>(currentNote?.title || '')
   const [editContent, setEditContent] = useState<string>(currentNote?.content || '')
   const [saveStatus, setSaveStatus] = useState<string>('Saved locally')
+
+  const refreshFlashcards = async (mode: 'all' | 'due' = flashcardFilter) => {
+    const bridge = getDesktopBridge()
+    const loader = mode === 'due' ? bridge?.listDueFlashcards : bridge?.listFlashcards
+    if (!loader) return
+    try {
+      const cards = await loader()
+      setDbFlashcards(
+        (cards || []).map((c) => ({
+          id: c.id,
+          subject: c.subject,
+          topic: c.subject,
+          question: c.front,
+          solution: c.back,
+          front: c.front,
+          back: c.back,
+          intervalDays: Math.max(1, c.scheduledDays || 1),
+          easeFactor: Math.max(1.3, 2.5 - c.difficulty * 0.1),
+          reviewCount: c.reps,
+          nextReviewAt: c.dueAt,
+        }))
+      )
+    } catch {
+      setDbFlashcards([])
+    }
+  }
 
   // Load persisted study notes strictly from SQLite on mount (never mix synthetic defaults)
   useEffect(() => {
@@ -79,30 +115,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
       setNotesLoaded(true)
     }
 
-    if (bridge?.listFlashcards) {
-      bridge
-        .listFlashcards()
-        .then((cards) => {
-          if (cards && cards.length > 0) {
-            setDbFlashcards(
-              cards.map((c) => ({
-                id: c.id,
-                subject: c.subject,
-                topic: c.subject,
-                question: c.front,
-                solution: c.back,
-                front: c.front,
-                back: c.back,
-                intervalDays: Math.max(1, c.scheduledDays || 1),
-                easeFactor: Math.max(1.3, 2.5 - c.difficulty * 0.1),
-                reviewCount: c.reps,
-                nextReviewAt: c.dueAt,
-              }))
-            )
-          }
-        })
-        .catch(() => {})
-    }
+    refreshFlashcards('all')
   }, [])
 
   useEffect(() => {
@@ -188,15 +201,20 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
 
     const bridge = getDesktopBridge()
     if (bridge?.saveIdea) {
-      await bridge
-        .saveIdea({
+      try {
+        const saved = await bridge.saveIdea({
+          id: newId,
           title: newNote.title,
           originalText: newNote.content,
           collection: 'STUDY_NOTE',
           subject: newNote.subject,
           tags: ['study-note'],
         })
-        .catch(() => {})
+        if (saved?.id && saved.id !== newId) {
+          setNotes((prev) => prev.map((n) => (n.id === newId ? { ...n, id: saved.id } : n)))
+          setSelectedNoteId(saved.id)
+        }
+      } catch {}
     }
   }
 
@@ -225,7 +243,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
         subject: currentNote.subject,
         content: editContent,
       },
-      ['Algorithms Review', 'WAL Durable Storage']
+      [...currentNote.tags]
     )
     if (onExportObsidian) {
       onExportObsidian(rawMarkdown)
@@ -240,15 +258,70 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     dbFlashcards && dbFlashcards.length > 0 ? dbFlashcards : []
   const currentCard = activeDeck[flashcardIndex] || activeDeck[0]
 
-  const handleCardRating = (rating: 'again' | 'good' | 'easy') => {
+  const handleCardRating = async (rating: 'again' | 'hard' | 'good' | 'easy') => {
+    if (!currentCard) return
+    const bridge = getDesktopBridge()
     if (onReviewFlashcard) {
-      onReviewFlashcard(currentCard.id, rating)
+      await onReviewFlashcard(currentCard.id, rating)
+    } else if (bridge?.reviewFlashcard) {
+      await bridge.reviewFlashcard(currentCard.id, rating).catch(() => {})
     }
+    await refreshFlashcards(flashcardFilter)
     setIsAnswerRevealed(false)
     if (flashcardIndex + 1 < activeDeck.length) {
       setFlashcardIndex(flashcardIndex + 1)
     } else {
-      setIsStudyingFlashcards(false)
+      setFlashcardIndex(0)
+    }
+  }
+
+  const handleCreateFlashcard = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const front = newCardFront.trim()
+    const back = newCardBack.trim()
+    if (!front || !back) return
+    const bridge = getDesktopBridge()
+    if (bridge?.createFlashcard) {
+      await bridge.createFlashcard({
+        front,
+        back,
+        subject: newCardSubject.trim() || currentNote?.subject || 'General',
+      })
+      setNewCardFront('')
+      setNewCardBack('')
+      setIsCreatingCard(false)
+      setFlashcardStatus('Flashcard created')
+      await refreshFlashcards(flashcardFilter)
+      setFlashcardIndex(0)
+    }
+  }
+
+  const handleSaveCardEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!currentCard) return
+    const bridge = getDesktopBridge()
+    if (bridge?.editFlashcard) {
+      await bridge.editFlashcard(currentCard.id, {
+        front: editCardFront.trim(),
+        back: editCardBack.trim(),
+        subject: editCardSubject.trim() || 'General',
+      })
+      setIsEditingCard(false)
+      setFlashcardStatus('Flashcard updated')
+      await refreshFlashcards(flashcardFilter)
+    }
+  }
+
+  const handleDeleteCurrentCard = async () => {
+    if (!currentCard) return
+    if (!window.confirm('Delete this flashcard?')) return
+    const bridge = getDesktopBridge()
+    if (bridge?.deleteFlashcard) {
+      await bridge.deleteFlashcard(currentCard.id)
+      setIsEditingCard(false)
+      setIsAnswerRevealed(false)
+      setFlashcardStatus('Flashcard deleted')
+      await refreshFlashcards(flashcardFilter)
       setFlashcardIndex(0)
     }
   }
@@ -505,14 +578,188 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
             id="ada-flashcard-stage"
             style={{
               flex: 1,
-              padding: '40px',
+              padding: '32px 40px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '20px',
+              gap: '16px',
+              overflowY: 'auto',
             }}
           >
+            {/* Deck Filter & CRUD Toolbar */}
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '680px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  id="ada-flashcards-all-btn"
+                  onClick={() => {
+                    setFlashcardFilter('all')
+                    setFlashcardIndex(0)
+                    setIsAnswerRevealed(false)
+                    refreshFlashcards('all')
+                  }}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: flashcardFilter === 'all' ? tokens.accentBrass : tokens.bgSurface,
+                    color: flashcardFilter === 'all' ? (tokens.name === 'slate' ? '#101214' : '#FFFFFF') : tokens.textSecondary,
+                    fontSize: '11px',
+                    fontFamily: tokens.fontMono,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  All Cards
+                </button>
+                <button
+                  id="ada-flashcards-due-btn"
+                  onClick={() => {
+                    setFlashcardFilter('due')
+                    setFlashcardIndex(0)
+                    setIsAnswerRevealed(false)
+                    refreshFlashcards('due')
+                  }}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: flashcardFilter === 'due' ? tokens.accentBrass : tokens.bgSurface,
+                    color: flashcardFilter === 'due' ? (tokens.name === 'slate' ? '#101214' : '#FFFFFF') : tokens.textSecondary,
+                    fontSize: '11px',
+                    fontFamily: tokens.fontMono,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Due Now
+                </button>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {flashcardStatus && (
+                  <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.textMuted }}>
+                    {flashcardStatus}
+                  </span>
+                )}
+                <button
+                  id="ada-flashcards-new-btn"
+                  onClick={() => {
+                    setIsCreatingCard((v) => !v)
+                    setIsEditingCard(false)
+                    setNewCardSubject(currentNote?.subject || 'General')
+                  }}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgElevated,
+                    color: tokens.accentBrass,
+                    fontSize: '11.5px',
+                    fontFamily: tokens.fontMono,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isCreatingCard ? 'Cancel' : '+ New Card'}
+                </button>
+              </div>
+            </div>
+
+            {isCreatingCard && (
+              <form
+                id="ada-flashcard-create-form"
+                onSubmit={handleCreateFlashcard}
+                style={{
+                  width: '100%',
+                  maxWidth: '680px',
+                  backgroundColor: tokens.bgSurface,
+                  border: `1px solid ${tokens.borderHairline}`,
+                  borderRadius: '12px',
+                  padding: '20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  boxSizing: 'border-box',
+                }}
+              >
+                <div style={{ fontSize: '12px', fontFamily: tokens.fontMono, fontWeight: 700, color: tokens.accentBrass }}>
+                  NEW FLASHCARD
+                </div>
+                <input
+                  type="text"
+                  placeholder="Subject (e.g., Algorithms)"
+                  value={newCardSubject}
+                  onChange={(e) => setNewCardSubject(e.target.value)}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12.5px',
+                  }}
+                />
+                <textarea
+                  placeholder="Front / Question (supports Markdown & KaTeX)"
+                  value={newCardFront}
+                  onChange={(e) => setNewCardFront(e.target.value)}
+                  rows={2}
+                  required
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12.5px',
+                    resize: 'vertical',
+                  }}
+                />
+                <textarea
+                  placeholder="Back / Solution"
+                  value={newCardBack}
+                  onChange={(e) => setNewCardBack(e.target.value)}
+                  rows={3}
+                  required
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12.5px',
+                    resize: 'vertical',
+                  }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button
+                    type="submit"
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      backgroundColor: tokens.accentBrass,
+                      color: tokens.name === 'slate' ? '#101214' : '#FFFFFF',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Save Flashcard
+                  </button>
+                </div>
+              </form>
+            )}
+
             <div
               style={{
                 width: '100%',
@@ -525,26 +772,151 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '18px',
+                boxSizing: 'border-box',
               }}
             >
             {activeDeck.length === 0 || !currentCard ? (
               <div style={{ textAlign: 'center', padding: '16px 0', color: tokens.textSecondary }}>
                 <div style={{ fontSize: '14px', fontWeight: 600, color: tokens.textPrimary, marginBottom: '6px' }}>
-                  No flashcards in your deck yet
+                  {flashcardFilter === 'due' ? 'No flashcards due right now' : 'No flashcards in your deck yet'}
                 </div>
                 <div style={{ fontSize: '12px', color: tokens.textMuted }}>
-                  Create flashcards from your courses or study notes to begin spaced-repetition review.
+                  {flashcardFilter === 'due'
+                    ? 'Switch to All Cards or create a new card to continue studying.'
+                    : 'Create flashcards from your courses or study notes to begin spaced-repetition review.'}
                 </div>
               </div>
+            ) : isEditingCard ? (
+              <form
+                id="ada-flashcard-edit-form"
+                onSubmit={handleSaveCardEdit}
+                style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
+              >
+                <div style={{ fontSize: '12px', fontFamily: tokens.fontMono, fontWeight: 700, color: tokens.accentBrass }}>
+                  EDIT FLASHCARD
+                </div>
+                <input
+                  type="text"
+                  value={editCardSubject}
+                  onChange={(e) => setEditCardSubject(e.target.value)}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12.5px',
+                  }}
+                />
+                <textarea
+                  value={editCardFront}
+                  onChange={(e) => setEditCardFront(e.target.value)}
+                  rows={2}
+                  required
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12.5px',
+                  }}
+                />
+                <textarea
+                  value={editCardBack}
+                  onChange={(e) => setEditCardBack(e.target.value)}
+                  rows={3}
+                  required
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${tokens.borderHairline}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '12.5px',
+                  }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingCard(false)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: `1px solid ${tokens.borderHairline}`,
+                      backgroundColor: 'transparent',
+                      color: tokens.textSecondary,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      backgroundColor: tokens.accentBrass,
+                      color: tokens.name === 'slate' ? '#101214' : '#FFFFFF',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Save Changes
+                  </button>
+                </div>
+              </form>
             ) : (
               <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                 <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass, fontWeight: 700 }}>
                   ACTIVE RECALL • CARD {flashcardIndex + 1} OF {activeDeck.length} ({currentCard.subject})
                 </span>
-                <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.textMuted }}>
-                  Interval: {currentCard.intervalDays}d
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.textMuted }}>
+                    Interval: {currentCard.intervalDays}d
+                  </span>
+                  <button
+                    id="ada-flashcard-edit-btn"
+                    onClick={() => {
+                      setEditCardSubject(currentCard.subject)
+                      setEditCardFront(currentCard.question)
+                      setEditCardBack(currentCard.solution)
+                      setIsEditingCard(true)
+                    }}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      border: `1px solid ${tokens.borderHairline}`,
+                      backgroundColor: tokens.bgElevated,
+                      color: tokens.textSecondary,
+                      fontSize: '10.5px',
+                      fontFamily: tokens.fontMono,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    id="ada-flashcard-delete-btn"
+                    onClick={handleDeleteCurrentCard}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                      color: '#EF4444',
+                      fontSize: '10.5px',
+                      fontFamily: tokens.fontMono,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
 
               {/* Question with KaTeX Math Rendering */}
@@ -584,12 +956,12 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                     }}
                   />
 
-                  {/* SM-2 Spaced Repetition Buttons */}
+                  {/* FSRS Spaced Repetition Buttons */}
                   <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
                     <button
                       onClick={() => handleCardRating('again')}
                       style={{
-                        padding: '8px 16px',
+                        padding: '8px 14px',
                         borderRadius: '6px',
                         border: '1px solid #E76F51',
                         backgroundColor: 'rgba(231, 111, 81, 0.12)',
@@ -600,12 +972,28 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      Again (1d)
+                      Again
+                    </button>
+                    <button
+                      onClick={() => handleCardRating('hard')}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: '6px',
+                        border: '1px solid #F4A261',
+                        backgroundColor: 'rgba(244, 162, 97, 0.12)',
+                        color: '#F4A261',
+                        fontFamily: tokens.fontMono,
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Hard
                     </button>
                     <button
                       onClick={() => handleCardRating('good')}
                       style={{
-                        padding: '8px 16px',
+                        padding: '8px 14px',
                         borderRadius: '6px',
                         border: '1px solid #56B6C2',
                         backgroundColor: 'rgba(86, 182, 194, 0.12)',
@@ -616,12 +1004,12 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      Good (3d)
+                      Good
                     </button>
                     <button
                       onClick={() => handleCardRating('easy')}
                       style={{
-                        padding: '8px 16px',
+                        padding: '8px 14px',
                         borderRadius: '6px',
                         border: '1px solid #81B29A',
                         backgroundColor: 'rgba(129, 178, 154, 0.12)',
@@ -632,7 +1020,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      Easy (7d)
+                      Easy
                     </button>
                   </div>
                 </div>

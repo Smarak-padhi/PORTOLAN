@@ -726,6 +726,9 @@ const bridge: GravitasDesktopBridge = {
   createFlashcard: async (input: any) => {
     return ipcRenderer.invoke('gravitas:flashcards-create', input)
   },
+  editFlashcard: async (id: string, updates: { front?: string; back?: string; subject?: string }) => {
+    return ipcRenderer.invoke('gravitas:flashcards-edit', { id, updates })
+  },
   reviewFlashcard: async (id: string, rating: 'again' | 'hard' | 'good' | 'easy') => {
     return ipcRenderer.invoke('gravitas:flashcards-review', { id, rating })
   },

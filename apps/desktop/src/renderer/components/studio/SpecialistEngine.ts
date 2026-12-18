@@ -111,7 +111,7 @@ export const SPECIALIST_CONFIGS: Record<MascotId, SpecialistPersonaConfig> = {
     accentColor: '#F4A261',
     badgeBg: 'rgba(244, 162, 97, 0.15)',
     welcomeMessage:
-      "Hello Smarak! I'm Grav, your studio coordinator. What are we engineering today? I can pull up your due tasks, start a focus sprint, or launch desktop tools.",
+      "Hello! I'm Grav, your studio coordinator. What are we engineering today? I can pull up your due tasks, start a focus sprint, or launch desktop tools.",
     placeholder: "Ask Grav about your schedule, timers, or desktop actions...",
     quickPrompts: [
       { label: "Due Today", prompt: "What is due today?" },
@@ -290,7 +290,7 @@ export async function processSpecialistMessage(
     if (lower.includes('briefing') || lower.includes('morning') || lower.includes('status')) {
       const taskCount = context.dueTasks.length
       return {
-        text: `### 🌅 Good Day, Smarak — Studio Morning Briefing\n- **Environment**: Lenovo IdeaPad Gaming 3 (Hardware Telemetry: Healthy)\n- **Tasks Due**: ${taskCount} active items in local SQLite\n- **Current Subject Focus**: Algorithms & Operating Systems\n- **System Audio**: Chill Lo-Fi Lounge standby\n- **Active Agents**: Grav, Ada, Pixel, Cipher, Scout ready.`,
+        text: `### 🌅 Studio Morning Briefing\n- **Environment**: Portolan Local Workspace (Hardware Telemetry: Healthy)\n- **Tasks Due**: ${taskCount} active items in local SQLite\n- **Current Subject Focus**: Algorithms & Operating Systems\n- **System Audio**: Chill Lo-Fi Lounge standby\n- **Active Agents**: Grav, Ada, Pixel, Cipher, Scout ready.`,
         actionReceipt: {
           title: 'Daily Briefing Compiled',
           details: `${taskCount} active tasks, 5 specialist agents online`,
@@ -391,14 +391,14 @@ export async function processSpecialistMessage(
             projectSlug: 'disposable-portfolio',
             approval: {
               revisionHash,
-              reviewer: 'Smarak Padhi <smarakpadhi58@gmail.com>',
+              reviewer: 'Workspace Owner <owner@local.portolan>',
               notes: 'Owner specification sign-off granted for disposable portfolio',
             },
           })
           if (res.success) {
             activeDiscoverySession.round = 'APPROVED'
             return {
-              text: `### ✅ Specification Approved & Cryptographic Grant Issued\n\n- **Approved By**: Smarak Padhi <smarakpadhi58@gmail.com>\n- **Status**: Authorization unlocked in application-owned secure store.\n- **Permitted Scope**: \`test-fixtures/disposable-portfolio/*\` via \`fs.writeFile\` and \`node test.mjs\`.\n\n<details style="margin: 10px 0; padding: 8px 12px; background: #13171B; border: 1px solid #282F37; border-radius: 8px;">\n<summary style="cursor: pointer; color: #81B29A; font-weight: 600;">Cryptographic Verification Evidence</summary>\n<div style="margin-top: 6px; font-size: 11.5px; color: #8E949B;">\n<div><strong>Revision Digest:</strong> <code>${res.revisionHash}</code></div>\n<div><strong>HMAC-SHA256 Signature:</strong> Verified against application authority key in <code>.gravitas/secure/</code></div>\n</div>\n</details>\n\nReady to proceed with execution. Click **Execute Portfolio Changes** or command *"Execute portfolio changes"*.`,
+              text: `### ✅ Specification Approved & Cryptographic Grant Issued\n\n- **Approved By**: Workspace Owner\n- **Status**: Authorization unlocked in application-owned secure store.\n- **Permitted Scope**: \`test-fixtures/disposable-portfolio/*\` via \`fs.writeFile\` and \`node test.mjs\`.\n\n<details style="margin: 10px 0; padding: 8px 12px; background: #13171B; border: 1px solid #282F37; border-radius: 8px;">\n<summary style="cursor: pointer; color: #81B29A; font-weight: 600;">Cryptographic Verification Evidence</summary>\n<div style="margin-top: 6px; font-size: 11.5px; color: #8E949B;">\n<div><strong>Revision Digest:</strong> <code>${res.revisionHash}</code></div>\n<div><strong>HMAC-SHA256 Signature:</strong> Verified against application authority key in <code>.gravitas/secure/</code></div>\n</div>\n</details>\n\nReady to proceed with execution. Click **Execute Portfolio Changes** or command *"Execute portfolio changes"*.`,
               actionButton: {
                 label: 'Execute Portfolio Changes',
                 actionPrompt: 'Execute portfolio changes',
@@ -448,7 +448,7 @@ export async function processSpecialistMessage(
             const r = res.receipt
             activeDiscoverySession.round = 'EXECUTED'
             return {
-              text: `### 🏆 Task Execution Verified & Completed\n\n- **Status**: \`VERIFIED\` (100% criteria passed)\n- **Files Updated**: \`styles.css\` and \`index.html\` in \`test-fixtures/disposable-portfolio\`\n- **External Validator**: \`node test.mjs\` (Exit Code 0 — Clean Pass)\n- **Execution Time**: ${r.elapsedMs}ms • Budget: ${r.budgetUsed.toolCallsCount} tool calls\n\n<details style="margin: 12px 0; padding: 10px 14px; background: #13171B; border: 1px solid #282F37; border-radius: 8px;">\n<summary style="cursor: pointer; color: #81B29A; font-weight: 600;">🔍 Expand Task Inspector & Machine-Checkable Evidence</summary>\n<div style="margin-top: 10px; font-size: 12px; line-height: 1.6; color: #EDEAE3;">\n<div><strong>Contract ID:</strong> <code>${r.contractId}</code></div>\n<div><strong>Reconnaissance:</strong> ${r.reconnaissance.status} (${r.reconnaissance.details || 'Scoped reconnaissance completed'})</div>\n<div><strong>Path Containment:</strong> Strictly verified within <code>test-fixtures/disposable-portfolio/*</code></div>\n<div><strong>Tool Allowlist:</strong> <code>fs.writeFile</code>, <code>testRunner</code></div>\n<div><strong>Validation Checks:</strong></div>\n<ul style="margin: 4px 0 8px 16px; padding: 0;">\n  <li>✅ <strong>Author name Smarak Padhi present in index.html</strong>: Found "Smarak Padhi" in index.html (exit code 0)</li>\n  <li>✅ <strong>CSS custom properties --bg-color defined in styles.css</strong>: Found "--bg-color: #101214" in styles.css (exit code 0)</li>\n  <li>✅ <strong>External validator node test.mjs exits code 0</strong>: Portfolio structural validation passed cleanly! (exit code 0)</li>\n</ul>\n<div><strong>Rollback Safety:</strong> Real snapshot active, rollback not required.</div>\n</div>\n</details>\n\nAll portfolio artifacts have been successfully implemented and verified!`,
+              text: `### 🏆 Task Execution Verified & Completed\n\n- **Status**: \`VERIFIED\` (100% criteria passed)\n- **Files Updated**: \`styles.css\` and \`index.html\` in \`test-fixtures/disposable-portfolio\`\n- **External Validator**: \`node test.mjs\` (Exit Code 0 — Clean Pass)\n- **Execution Time**: ${r.elapsedMs}ms • Budget: ${r.budgetUsed.toolCallsCount} tool calls\n\n<details style="margin: 12px 0; padding: 10px 14px; background: #13171B; border: 1px solid #282F37; border-radius: 8px;">\n<summary style="cursor: pointer; color: #81B29A; font-weight: 600;">🔍 Expand Task Inspector & Machine-Checkable Evidence</summary>\n<div style="margin-top: 10px; font-size: 12px; line-height: 1.6; color: #EDEAE3;">\n<div><strong>Contract ID:</strong> <code>${r.contractId}</code></div>\n<div><strong>Reconnaissance:</strong> ${r.reconnaissance.status} (${r.reconnaissance.details || 'Scoped reconnaissance completed'})</div>\n<div><strong>Path Containment:</strong> Strictly verified within <code>test-fixtures/disposable-portfolio/*</code></div>\n<div><strong>Tool Allowlist:</strong> <code>fs.writeFile</code>, <code>testRunner</code></div>\n<div><strong>Validation Checks:</strong></div>\n<ul style="margin: 4px 0 8px 16px; padding: 0;">\n  <li>✅ <strong>Author name Workspace Owner present in index.html</strong>: Found "Workspace Owner" in index.html (exit code 0)</li>\n  <li>✅ <strong>CSS custom properties --bg-color defined in styles.css</strong>: Found "--bg-color: #101214" in styles.css (exit code 0)</li>\n  <li>✅ <strong>External validator node test.mjs exits code 0</strong>: Portfolio structural validation passed cleanly! (exit code 0)</li>\n</ul>\n<div><strong>Rollback Safety:</strong> Real snapshot active, rollback not required.</div>\n</div>\n</details>\n\nAll portfolio artifacts have been successfully implemented and verified!`,
               actionReceipt: {
                 title: 'Task Verified: Disposable Portfolio',
                 details: 'Status: VERIFIED • Exit Code 0 • 3/3 criteria passed',
@@ -1045,10 +1045,10 @@ WAL mode permits concurrent readers without locking the writer, preventing UI st
     // Hardware Telemetry
     if (lower.includes('telemetry') || lower.includes('hardware') || lower.includes('ram') || lower.includes('cpu') || lower.includes('specs')) {
       return {
-        text: `**Hardware Platform Target (IdeaPad Gaming 3)**:\n- **Processor**: Intel Core i5-12450H (8 cores / 12 threads)\n- **Memory**: 16 GB DDR4\n- **GPU**: NVIDIA GeForce RTX 3050 Laptop GPU\n- **Execution Mode**: Local-first deterministic processing`,
+        text: `**Runtime Environment**:\n- **Architecture**: Local-first deterministic processing\n- **Storage**: Profile-scoped SQLite (WAL + FTS5)\n- **AI Mode**: Mode 0 (Deterministic default, optional loopback Ollama)`,
         actionReceipt: {
           title: 'Hardware Platform Target',
-          details: 'Target environment: IdeaPad Gaming 3, local-first execution',
+          details: 'Target environment: Portolan local-first execution',
           status: 'info',
         },
         bubbleText: 'Hardware target documented',

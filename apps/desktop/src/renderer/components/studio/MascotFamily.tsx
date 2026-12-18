@@ -115,14 +115,65 @@ export const ActivityBubble: React.FC<{
   )
 }
 
-const GRAV_EXPRESSION_MAP: Record<MascotState, string> = {
-  idle: 'assets/grav/grav-expr-idle.png',
-  attentive: 'assets/grav/grav-expr-attentive.png',
-  working: 'assets/grav/grav-expr-thinking.png',
-  waiting_permission: 'assets/grav/grav-expr-concerned.png',
-  success: 'assets/grav/grav-expr-delighted.png',
-  error: 'assets/grav/grav-expr-concerned.png',
-  speaking: 'assets/grav/grav-expr-attentive.png',
+/**
+ * Cartographic SVG Emblem for each Portolan Specialist Companion.
+ * Replaces legacy deleted bitmap mascot assets with crisp vector geometry.
+ */
+export const CompanionEmblem: React.FC<{
+  readonly id: MascotId
+  readonly size?: number
+  readonly color?: string
+  readonly isSelected?: boolean
+}> = ({ id, size = 24, color, isSelected = false }) => {
+  const accent = color || MASCOT_REGISTRY[id].color
+  const glowFilter = isSelected
+    ? `drop-shadow(0 0 10px ${accent}99)`
+    : `drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35))`
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      style={{ display: 'block', filter: glowFilter }}
+    >
+      <circle cx="24" cy="24" r="21" stroke={accent} strokeWidth="2" strokeOpacity="0.85" fill={`${accent}14`} />
+      <circle cx="24" cy="24" r="16" stroke={accent} strokeWidth="1" strokeDasharray="3 3" strokeOpacity="0.45" />
+      {id === 'grav' && (
+        <>
+          <polygon points="24,8 28,20 40,24 28,28 24,40 20,28 8,24 20,20" stroke={accent} strokeWidth="2" fill={`${accent}33`} />
+          <circle cx="24" cy="24" r="3.5" fill={accent} />
+        </>
+      )}
+      {id === 'ada' && (
+        <>
+          <path d="M13 15c3-2 7-2 11 1 4-3 8-3 11-1v18c-3-2-7-2-11 1-4-3-8-3-11-1V15z" stroke={accent} strokeWidth="2" fill={`${accent}28`} />
+          <line x1="24" y1="16" x2="24" y2="34" stroke={accent} strokeWidth="1.8" />
+        </>
+      )}
+      {id === 'pixel' && (
+        <>
+          <polygon points="24,9 39,24 24,39 9,24" stroke={accent} strokeWidth="2" fill={`${accent}2A`} />
+          <polygon points="24,16 32,24 24,32 16,24" stroke={accent} strokeWidth="1.5" fill={`${accent}55`} />
+        </>
+      )}
+      {id === 'cipher' && (
+        <>
+          <polygon points="24,9 37,16.5 37,31.5 24,39 11,31.5 11,16.5" stroke={accent} strokeWidth="2" fill={`${accent}28`} />
+          <circle cx="24" cy="24" r="4.5" stroke={accent} strokeWidth="2" />
+        </>
+      )}
+      {id === 'scout' && (
+        <>
+          <circle cx="24" cy="24" r="10" stroke={accent} strokeWidth="2" fill={`${accent}22`} />
+          <polygon points="24,14 27,24 24,34 21,24" fill={accent} />
+        </>
+      )}
+    </svg>
+  )
 }
 
 /**
@@ -240,38 +291,37 @@ export const GravMascot: React.FC<MascotProps> = ({
             alignItems: 'flex-start',
           }}
         >
-          <img
-            src="assets/grav/grav-fullbody.png"
-            alt="Grav Astrolabe Lynx"
+          <div
+            role="img"
+            aria-label="Grav Astrolabe Lynx"
             style={{
               width: bodyW,
               height: bodyH,
-              objectFit: 'contain',
-              display: 'block',
-              filter: isSelected
-                ? 'drop-shadow(0 0 10px rgba(244, 162, 97, 0.5))'
-                : 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.4))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
+          >
+            <CompanionEmblem id="grav" size={isStudio ? 84 : 56} isSelected={isSelected} />
+          </div>
 
-          {/* Dynamic Expression Head Overlay for Non-Idle States */}
+          {/* Dynamic State Pulse Indicator */}
           {state !== 'idle' && (
-            <motion.img
+            <motion.div
               key={state}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              src={GRAV_EXPRESSION_MAP[state]}
-              alt={`Grav expression: ${state}`}
               style={{
                 position: 'absolute',
-                top: 0,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                width: headW,
-                height: 'auto',
-                objectFit: 'contain',
+                top: isStudio ? '14px' : '10px',
+                right: isStudio ? '12px' : '8px',
+                width: isStudio ? '10px' : '8px',
+                height: isStudio ? '10px' : '8px',
+                borderRadius: '50%',
+                backgroundColor: state === 'error' ? '#E76F51' : '#F4A261',
+                boxShadow: '0 0 8px rgba(244, 162, 97, 0.8)',
                 pointerEvents: 'none',
                 zIndex: 6,
               }}
@@ -442,19 +492,19 @@ export const AdaMascot: React.FC<MascotProps> = ({
             alignItems: 'flex-start',
           }}
         >
-          <img
-            src="assets/ada/ada-fullbody.png"
-            alt="Ada Origami Scholar Owl"
+          <div
+            role="img"
+            aria-label="Ada Origami Scholar Owl"
             style={{
               width: bodyW,
               height: bodyH,
-              objectFit: 'contain',
-              display: 'block',
-              filter: isSelected
-                ? 'drop-shadow(0 0 10px rgba(129, 178, 154, 0.6))'
-                : 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
+          >
+            <CompanionEmblem id="ada" size={isStudio ? 84 : 56} isSelected={isSelected} />
+          </div>
 
           {/* State Indicator Accent Badge */}
           {state !== 'idle' && (
@@ -619,19 +669,19 @@ export const PixelMascot: React.FC<MascotProps> = ({
             alignItems: 'flex-start',
           }}
         >
-          <img
-            src="assets/pixel/pixel-fullbody.png"
-            alt="Pixel Prismatic Chameleon"
+          <div
+            role="img"
+            aria-label="Pixel Prismatic Chameleon"
             style={{
               width: bodyW,
               height: bodyH,
-              objectFit: 'contain',
-              display: 'block',
-              filter: isSelected
-                ? 'drop-shadow(0 0 10px rgba(255, 123, 114, 0.6))'
-                : 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
+          >
+            <CompanionEmblem id="pixel" size={isStudio ? 84 : 56} isSelected={isSelected} />
+          </div>
 
           {/* State Indicator Accent Badge */}
           {state !== 'idle' && (
@@ -796,19 +846,19 @@ export const CipherMascot: React.FC<MascotProps> = ({
             alignItems: 'flex-start',
           }}
         >
-          <img
-            src="assets/cipher/cipher-fullbody.png"
-            alt="Cipher Mechanical Beetle"
+          <div
+            role="img"
+            aria-label="Cipher Mechanical Beetle"
             style={{
               width: bodyW,
               height: bodyH,
-              objectFit: 'contain',
-              display: 'block',
-              filter: isSelected
-                ? 'drop-shadow(0 0 10px rgba(74, 137, 200, 0.6))'
-                : 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
+          >
+            <CompanionEmblem id="cipher" size={isStudio ? 84 : 56} isSelected={isSelected} />
+          </div>
 
           {/* Optical Eye Telemetry & State Indicator Accent */}
           {state !== 'idle' && (
@@ -973,19 +1023,19 @@ export const ScoutMascot: React.FC<MascotProps> = ({
             alignItems: 'flex-start',
           }}
         >
-          <img
-            src="assets/scout/scout-fullbody.png"
-            alt="Scout Field Explorer Jerboa"
+          <div
+            role="img"
+            aria-label="Scout Field Explorer Jerboa"
             style={{
               width: bodyW,
               height: bodyH,
-              objectFit: 'contain',
-              display: 'block',
-              filter: isSelected
-                ? 'drop-shadow(0 0 10px rgba(233, 196, 106, 0.6))'
-                : 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
+          >
+            <CompanionEmblem id="scout" size={isStudio ? 84 : 56} isSelected={isSelected} />
+          </div>
 
           {/* Monocular Gleam & State Indicator Accent */}
           {state !== 'idle' && (

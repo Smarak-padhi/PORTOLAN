@@ -619,15 +619,14 @@ describe('GRAVITAS 2.0 — Living Studio Alpha Renderer Foundation', () => {
       expect(res.richContent).toBeDefined()
     })
 
-    it('Cipher: verifies target hardware telemetry (Lenovo IdeaPad Gaming 3)', async () => {
+    it('Cipher: verifies runtime environment telemetry', async () => {
       const res = await processSpecialistMessage('cipher', 'Report system telemetry', {
         dueTasks: [],
         dueAssignments: [],
       })
 
-      expect(res.text).toContain('IdeaPad Gaming 3')
-      expect(res.text).toContain('Intel Core i5-12450H')
-      expect(res.text).toContain('16 GB DDR4')
+      expect(res.text).toContain('Local-first deterministic processing')
+      expect(res.text).toContain('SQLite')
       expect(res.actionReceipt?.title).toBe('Hardware Platform Target')
     })
 

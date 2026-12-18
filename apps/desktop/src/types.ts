@@ -1691,6 +1691,7 @@ export interface PortolanDesktopBridge {
   listFlashcards?(filter?: { subject?: string; courseId?: string }): Promise<import('./flashcards/flashcardService.js').FlashcardRecord[]>
   listDueFlashcards?(): Promise<import('./flashcards/flashcardService.js').FlashcardRecord[]>
   createFlashcard?(input: import('./flashcards/flashcardService.js').CreateFlashcardInput): Promise<import('./flashcards/flashcardService.js').FlashcardRecord>
+  editFlashcard?(id: string, updates: import('./flashcards/flashcardService.js').EditFlashcardInput): Promise<import('./flashcards/flashcardService.js').FlashcardRecord>
   reviewFlashcard?(id: string, rating: import('./flashcards/flashcardService.js').FlashcardRating): Promise<import('./flashcards/flashcardService.js').FlashcardReviewResult>
   deleteFlashcard?(id: string): Promise<boolean>
 

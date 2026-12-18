@@ -898,17 +898,24 @@ export class IdeasVaultStore {
   private readonly db: DatabaseSync
   private readonly dbPath: string
   private readonly dataRoot: string
+  private readonly isExternalDb: boolean
   private closed = false
   private readonly txRunner = new VaultTransactionRunner()
 
-  public constructor(dataRoot: string) {
+  public constructor(dataRoot: string, externalDb?: DatabaseSync) {
     this.dataRoot = path.resolve(dataRoot)
     if (!fs.existsSync(this.dataRoot)) {
       fs.mkdirSync(this.dataRoot, { recursive: true })
     }
     this.dbPath = path.join(this.dataRoot, 'ideas-vault.db')
-    this.db = new DatabaseSync(this.dbPath)
-    this.configurePragmas()
+    if (externalDb) {
+      this.db = externalDb
+      this.isExternalDb = true
+    } else {
+      this.db = new DatabaseSync(this.dbPath)
+      this.isExternalDb = false
+      this.configurePragmas()
+    }
     this.initializeSchema()
   }
 
@@ -2177,10 +2184,12 @@ export class IdeasVaultStore {
   public close(): void {
     if (!this.closed) {
       this.closed = true
-      try {
-        this.db.close()
-      } catch {
-        // Ignore close errors during shutdown
+      if (!this.isExternalDb) {
+        try {
+          this.db.close()
+        } catch {
+          // Ignore close errors during shutdown
+        }
       }
     }
   }
