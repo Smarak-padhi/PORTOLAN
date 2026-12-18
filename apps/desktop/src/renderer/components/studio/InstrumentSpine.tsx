@@ -76,6 +76,8 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
         minWidth: `${spineWidth}px`,
         maxWidth: `${spineWidth}px`,
         height: '100%',
+        overflowY: 'auto',
+        overflowX: 'hidden',
         backgroundColor: '#0B0D0F',
         borderRight: '1px solid #1F2429',
         display: 'flex',
@@ -372,9 +374,11 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
         {/* Universal Companion & Knowledge Map */}
         <button
           id="spine-nav-companion"
+          type="button"
           onClick={() => onSelectSurface('COMPANION')}
           title="Universal Companion — Knowledge Graph, Memory & Workflows"
           aria-label="Universal Companion"
+          aria-current={activeSurface === 'COMPANION' ? 'page' : undefined}
           style={navBtnStyle(activeSurface === 'COMPANION')}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0 }}>
@@ -464,6 +468,7 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
         {/* Slate / Vellum Folio Theme Toggle */}
         <button
           id="spine-toggle-folio-theme"
+          type="button"
           onClick={onToggleFolioTheme}
           title={`Switch Theme (Current: ${folioTheme.toUpperCase()})`}
           aria-label={`Switch Theme from ${folioTheme}`}
@@ -502,6 +507,7 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
         {/* 300px Companion Dialogue Flap Toggle */}
         <button
           id="spine-toggle-dialogue-flap"
+          type="button"
           onClick={onToggleDialogueFlap}
           title={isDialogueFlapOpen ? 'Fold Companion Dialogue Flap' : 'Open 300px Companion Dialogue Flap'}
           aria-label="Toggle Companion Dialogue Flap"
