@@ -12,13 +12,12 @@ Measured via CDP against `apps/desktop/dist/main/index.js` in isolated `PORTOLAN
 
 | Metric | Cold Launch | Warm Launch |
 | :--- | ---: | ---: |
-| CDP Ready | `585 ms` | `503 ms` |
-| Interactive (`#spine-nav-companion` + IPC ready) | `1,527 ms` | `1,289 ms` |
-| Idle Process-Tree Working Set (`5` processes) | `501.00 MB` | `493.74 MB` |
-| Universal Companion Query (`companionQuery`) | `57.70 ms` | `40.50 ms` |
-| Bounded Graph Traversal (`companionGetState`, `maxNodes: 50, maxDepth: 2`) | `9.60 ms` | `14.80 ms` |
-| FTS5 Search (`searchUnified`, DSA query) | `3.10 ms` | `4.10 ms` |
-| Cross-Workspace Search (`searchUnified`, `B-Tree`) | `3.10 ms` | `3.90 ms` |
-| Daily Compass Planning (`getDailyCompass`) | `32.90 ms` | `8.40 ms` |
-| `10x` Workspace Navigation | `1,517 ms` | `1,488 ms` |
-| Post-Navigation Settled Working Set (`5` processes) | `529.88 MB` (`+28.88 MB`) | `520.46 MB` (`+26.72 MB`) |
+| CDP Ready | `313 ms` | `—` |
+| Interactive (`#spine-nav-companion` + IPC ready) | `719 ms` | `665 ms` |
+| Idle Process-Tree Working Set (`5` processes) | `501.04 MB` | `499.38 MB` |
+| Universal Companion Query (`companionQuery`) | `25.50 ms` | `18.60 ms` |
+| Bounded Graph Traversal (`companionGetState`, `maxNodes: 50, maxDepth: 2`) | `5.00 ms` | `5.40 ms` |
+| FTS5 Search (`searchUnified`, DSA query) | `1.30 ms` | `1.20 ms` |
+| Daily Compass Planning (`getDailyCompass`) | `13.30 ms` | `2.80 ms` |
+| `10x` Workspace Navigation | `1,430 ms` | `—` |
+| Post-Navigation Settled Working Set (`5` processes) | `529.30 MB` (`+28.26 MB`) | `—` |
