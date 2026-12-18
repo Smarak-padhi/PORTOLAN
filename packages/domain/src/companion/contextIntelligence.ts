@@ -91,7 +91,7 @@ const INTENT_RULES: readonly IntentRule[] = [
   {
     intent: 'CAREER_RESUME_INTERVIEW',
     targetSurface: 'CAREER',
-    phrases: ['mock interview', 'resume claim', 'target role', 'job readiness', 'career roadmap'],
+    phrases: ['mock interview', 'system design interview', 'technical interview', 'coding interview', 'resume claim', 'target role', 'job readiness', 'career roadmap'],
     keywords: ['career', 'resume', 'cv', 'interview', 'job', 'internship', 'role', 'roadmap', 'behavioral'],
   },
 ]
@@ -269,12 +269,12 @@ export function assembleBoundedContext(
 
   const items: BoundedContextItem[] = []
   let totalChars = 0
-  let omittedCount = sensitivityOmitted
+  let budgetOmittedCount = 0
   let anyTruncated = false
 
   for (const { src, score } of scored) {
     if (items.length >= safeMaxItems || totalChars >= safeMaxChars) {
-      omittedCount += 1
+      budgetOmittedCount += 1
       anyTruncated = true
       continue
     }
@@ -306,10 +306,12 @@ export function assembleBoundedContext(
       totalChars += clipped.length
       anyTruncated = true
     } else {
-      omittedCount += 1
+      budgetOmittedCount += 1
       anyTruncated = true
     }
   }
+
+  const omittedCount = sensitivityOmitted + budgetOmittedCount
 
   const presentKinds = new Set(items.map((item) => item.kind))
   for (const expected of options.expectedKinds ?? []) {
@@ -318,9 +320,9 @@ export function assembleBoundedContext(
     }
   }
 
-  if (omittedCount > 0 && anyTruncated) {
+  if (budgetOmittedCount > 0) {
     missingContext.push(
-      `${omittedCount} additional context item(s) omitted by budget (${safeMaxItems} items / ${safeMaxChars} chars).`
+      `${budgetOmittedCount} additional context item(s) omitted by budget (${safeMaxItems} items / ${safeMaxChars} chars).`
     )
   }
 
@@ -340,6 +342,7 @@ export function assembleBoundedContext(
 export type KnowledgeCollisionPairKind =
   | 'ACADEMIC_DSA'
   | 'ACADEMIC_PROJECT'
+  | 'DSA_SKILL'
   | 'DSA_MISTAKE_SKILL'
   | 'PROJECT_SKILL'
   | 'SKILL_JOB'
@@ -480,7 +483,28 @@ export function discoverKnowledgeCollisions(
     }
   }
 
-  // 3. DSA Mistake <-> Skill
+  // 3. DSA Topic <-> Skill (explicit linkedSkillIds or shared tokens)
+  for (const dsa of input.dsaTopics ?? []) {
+    for (const skill of input.skills ?? []) {
+      const explicitLink = dsa.linkedSkillIds?.includes(skill.id) ?? false
+      const shared = findSharedTokens(dsa.title, skill.name)
+      if (explicitLink || shared.length > 0) {
+        addCollision(
+          'DSA_SKILL',
+          { kind: 'DSA_TOPIC', id: dsa.id, title: dsa.title },
+          { kind: 'SKILL', id: skill.id, title: skill.name },
+          'SUPPORTS_SKILL',
+          explicitLink
+            ? `DSA topic "${dsa.title}" explicitly supports skill "${skill.name}".`
+            : `DSA topic "${dsa.title}" aligns with skill "${skill.name}" (${shared.join(', ')}).`,
+          explicitLink ? 'VERIFIED_REFERENCE' : 'INFERRED_SUGGESTION',
+          shared
+        )
+      }
+    }
+  }
+
+  // 4. DSA Mistake <-> Skill
   for (const mistake of input.mistakes ?? []) {
     for (const skill of input.skills ?? []) {
       const explicitLink = mistake.conceptId === skill.id

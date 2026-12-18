@@ -495,7 +495,9 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       !p ||
       typeof p.itemId !== 'string' ||
       !p.itemId.trim() ||
-      !['PENDING', 'DISMISSED', 'POSTPONED', 'PRIORITIZED'].includes(String(p.disposition))
+      !['PENDING', 'ACCEPTED', 'COMPLETED', 'DISMISSED', 'POSTPONED', 'PRIORITIZED'].includes(
+        String(p.disposition)
+      )
     ) {
       throw new Error('INVALID_ARGUMENT: itemId and valid disposition are required')
     }

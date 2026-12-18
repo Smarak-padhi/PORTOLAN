@@ -301,6 +301,7 @@ describe('Phase 7 Companion Domain — Slice 2', () => {
       expect(classifyCompanionIntent('Draft an ADR for this project architecture decision').intent).toBe('PROJECT_ADR')
       expect(classifyCompanionIntent('Check hackathon deadline on opportunity radar').intent).toBe('OPPORTUNITY_RADAR')
       expect(classifyCompanionIntent('Review resume claims before my mock interview').intent).toBe('CAREER_RESUME_INTERVIEW')
+      expect(classifyCompanionIntent('How should I prepare for my system design interview?').intent).toBe('CAREER_RESUME_INTERVIEW')
       expect(classifyCompanionIntent('What do you remember in my personal memory preferences?').intent).toBe('MEMORY')
       expect(classifyCompanionIntent('Open daily compass: what should i do today?').intent).toBe('DAILY_COMPASS')
       expect(classifyCompanionIntent('Show my weekly reflection for this week').intent).toBe('WEEKLY_REFLECTION')
@@ -351,12 +352,13 @@ describe('Phase 7 Companion Domain — Slice 2', () => {
       expect(assembled.totalChars).toBeLessThanOrEqual(80)
       expect(assembled.missingContext.some((m) => m.includes('CLOUD_BYOK'))).toBe(true)
       expect(assembled.missingContext.some((m) => m.includes('ADR'))).toBe(true)
+      expect(assembled.missingContext.some((m) => m.includes('omitted by budget'))).toBe(false)
     })
 
     it('discovers cross-workspace knowledge collisions with provenance and accept/dismiss support', () => {
       const collisions = discoverKnowledgeCollisions({
         academicConcepts: [{ id: 'c1', title: 'Graph Shortest Paths' }],
-        dsaTopics: [{ id: 't1', title: 'Graph Algorithms & Dijkstra' }],
+        dsaTopics: [{ id: 't1', title: 'Graph Algorithms & Dijkstra', linkedSkillIds: ['sk_graph'] }],
         projects: [{ id: 'p1', title: 'Campus Graph Router', skillIds: ['sk_graph'] }],
         skills: [{ id: 'sk_graph', name: 'Graph Routing' }],
         jobs: [{ id: 'j1', title: 'Backend Graph Engineer', requiredSkillIds: ['sk_graph'] }],
@@ -368,6 +370,7 @@ describe('Phase 7 Companion Domain — Slice 2', () => {
 
       const pairKinds = new Set(collisions.map((c) => c.pairKind))
       expect(pairKinds.has('ACADEMIC_DSA')).toBe(true)
+      expect(pairKinds.has('DSA_SKILL')).toBe(true)
       expect(pairKinds.has('PROJECT_SKILL')).toBe(true)
       expect(pairKinds.has('SKILL_JOB')).toBe(true)
       expect(pairKinds.has('ADR_INTERVIEW')).toBe(true)
@@ -622,6 +625,58 @@ describe('Phase 7 Companion Domain — Slice 2', () => {
       expect(
         summary.recommendations.find((r) => r.id === 'compass_due_flashcards')?.disposition
       ).toBe('COMPLETED')
+    })
+
+    it('detects nested overlapping commitments and caps exam flashcard minutes to available budget', () => {
+      const nested = buildDailyCompass({
+        dueFlashcardsCount: 0,
+        dueSubjects: [],
+        evidenceSummaries: [],
+        recentSessions: [],
+        upcomingAssignments: [],
+        userPriorities: [],
+        dispositions: {},
+        commitments: [
+          { id: 'c1', title: 'Deep Work Block', startIso: '2026-12-18T09:00:00Z', endIso: '2026-12-18T12:00:00Z' },
+          { id: 'c2', title: 'Standup', startIso: '2026-12-18T09:30:00Z', endIso: '2026-12-18T10:00:00Z' },
+          { id: 'c3', title: 'Lab', startIso: '2026-12-18T10:30:00Z', endIso: '2026-12-18T11:00:00Z' },
+        ],
+      })
+      const overlaps = nested.timeConflicts.filter((c) => c.kind === 'OVERLAPPING_COMMITMENTS')
+      expect(overlaps).toHaveLength(2)
+      expect(overlaps.some((c) => c.involvedIds.includes('c3'))).toBe(true)
+
+      const tightExam = buildExamPreparationWorkflow({
+        examTitle: 'OS Quiz',
+        examDateIso: '2026-12-19',
+        daysRemaining: 1,
+        availableMinutesPerDay: 10,
+        syllabusConcepts: [{ conceptId: 'c1', title: 'Paging' }],
+        evidenceSummaries: [],
+        dueFlashcardsCount: 20,
+      })
+      expect(tightExam.flashcardReviewMinutes).toBe(10)
+
+      const nanBudget = selectMemoriesForPrompt(
+        [
+          {
+            id: 'm1',
+            category: 'STUDY_HABIT',
+            content: 'Morning study',
+            origin: 'USER_EXPLICIT',
+            scope: 'GLOBAL',
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:00:00Z',
+            verificationStatus: 'VERIFIED',
+            sensitivity: 'PUBLIC_SAFE',
+            retentionPolicy: 'PERSISTENT',
+            disabled: false,
+            deleted: false,
+          },
+        ],
+        { destination: 'LOCAL', maxItems: Number.NaN, maxChars: Number.NaN }
+      )
+      expect(nanBudget.selected).toHaveLength(1)
     })
   })
 })

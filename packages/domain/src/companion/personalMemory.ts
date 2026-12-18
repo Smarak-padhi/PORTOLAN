@@ -127,8 +127,12 @@ export function selectMemoriesForPrompt(
   memories: readonly PersonalMemoryRecord[],
   options: SelectMemoriesForPromptOptions
 ): PromptMemorySelectionResult {
-  const maxItems = Math.max(0, options.maxItems ?? 12)
-  const maxChars = Math.max(0, options.maxChars ?? 2400)
+  const rawMaxItems =
+    options.maxItems !== undefined && Number.isFinite(options.maxItems) ? options.maxItems : 12
+  const rawMaxChars =
+    options.maxChars !== undefined && Number.isFinite(options.maxChars) ? options.maxChars : 2400
+  const maxItems = Math.max(0, Math.floor(rawMaxItems))
+  const maxChars = Math.max(0, Math.floor(rawMaxChars))
   const active = filterActiveMemories(memories, {
     ...(options.nowIso !== undefined ? { nowIso: options.nowIso } : {}),
     ...(options.disabledCategories !== undefined

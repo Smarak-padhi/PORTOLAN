@@ -7,6 +7,7 @@
  */
 
 import type { DatabaseSync } from 'node:sqlite'
+import type { CompassDisposition } from '@portolan/domain'
 
 export type CompassGoalType =
   | 'GATE'
@@ -54,7 +55,7 @@ export interface PersonalCompassProfile {
   readonly programmingLanguages: readonly string[]
   readonly activeProjects: readonly string[]
   readonly weeklyAvailableHours: number | null
-  readonly compassDispositions: Record<string, 'PENDING' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED'>
+  readonly compassDispositions: Record<string, CompassDisposition>
   readonly academicInterests: readonly string[]
   readonly existingKnowledge: readonly string[]
   readonly learningInterests: readonly string[]

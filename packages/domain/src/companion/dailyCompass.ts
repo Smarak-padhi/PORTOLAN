@@ -327,16 +327,18 @@ export function buildDailyCompass(input: DailyCompassInput): DailyCompassSummary
   const sortedCommitments = [...commitments].sort((a, b) =>
     a.startIso.localeCompare(b.startIso)
   )
-  for (let i = 0; i < sortedCommitments.length - 1; i++) {
-    const current = sortedCommitments[i]!
-    const next = sortedCommitments[i + 1]!
-    if (next.startIso < current.endIso) {
+  let maxEndCommitment: DailyCommitment | null = null
+  for (const current of sortedCommitments) {
+    if (maxEndCommitment && current.startIso < maxEndCommitment.endIso) {
       timeConflicts.push({
         kind: 'OVERLAPPING_COMMITMENTS',
-        message: `Commitments "${current.title}" and "${next.title}" overlap; commitments are never auto-rescheduled.`,
-        involvedIds: [current.id, next.id],
+        message: `Commitments "${maxEndCommitment.title}" and "${current.title}" overlap; commitments are never auto-rescheduled.`,
+        involvedIds: [maxEndCommitment.id, current.id],
         autoRescheduled: false,
       })
+    }
+    if (!maxEndCommitment || current.endIso > maxEndCommitment.endIso) {
+      maxEndCommitment = current
     }
   }
 

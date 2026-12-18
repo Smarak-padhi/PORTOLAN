@@ -753,7 +753,10 @@ const bridge: GravitasDesktopBridge = {
   getDailyCompass: async () => {
     return ipcRenderer.invoke('gravitas:daily-compass-get')
   },
-  setDailyCompassDisposition: async (itemId: string, disposition: 'PENDING' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED') => {
+  setDailyCompassDisposition: async (
+    itemId: string,
+    disposition: 'PENDING' | 'ACCEPTED' | 'COMPLETED' | 'DISMISSED' | 'POSTPONED' | 'PRIORITIZED'
+  ) => {
     return ipcRenderer.invoke('gravitas:daily-compass-disposition', { itemId, disposition })
   },
   getByokAiStatus: async () => {

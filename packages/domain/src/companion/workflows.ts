@@ -163,7 +163,9 @@ export function buildExamPreparationWorkflow(
   candidateBlocks.sort((a, b) => b.score - a.score)
 
   const flashcardReviewMinutes =
-    input.dueFlashcardsCount > 0 ? Math.min(30, input.dueFlashcardsCount * 2) : 0
+    input.dueFlashcardsCount > 0
+      ? Math.min(totalAvailableMinutes, Math.min(30, input.dueFlashcardsCount * 2))
+      : 0
   let remainingBudget = Math.max(0, totalAvailableMinutes - flashcardReviewMinutes)
 
   const studyBlocks: ExamStudyBlock[] = []
