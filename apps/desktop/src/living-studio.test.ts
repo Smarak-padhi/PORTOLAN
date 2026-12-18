@@ -846,19 +846,15 @@ Translation Lookaside Buffer caching and hit rates.
   })
 
   describe('19. Living Studio UX Refinement & Architectural Grounding', () => {
-    it('verifies CompanionDialogueFlap provides 5-companion switcher tabs and honest model status', async () => {
+    it('verifies CompanionDialogueFlap uses Meridian as sole companion identity with honest model status', async () => {
       const fs = await import('node:fs')
       const path = await import('node:path')
       const flapPath = path.resolve(__dirname, 'renderer/components/studio/CompanionDialogueFlap.tsx')
       const flapContent = fs.readFileSync(flapPath, 'utf8')
 
-      // Tabs for all 5 companions
-      expect(flapContent).toContain('id={`flap-tab-${companion.id}`}')
-      expect(flapContent).toContain("id: 'grav'")
-      expect(flapContent).toContain("id: 'ada'")
-      expect(flapContent).toContain("id: 'pixel'")
-      expect(flapContent).toContain("id: 'cipher'")
-      expect(flapContent).toContain("id: 'scout'")
+      // Meridian sole companion identity (legacy 5-mascot switcher removed in Phase 12.5)
+      expect(flapContent).toContain("name: 'Meridian'")
+      expect(flapContent).not.toContain('id={`flap-tab-${companion.id}`}')
 
       // Honest model status indicator (never claiming fake live LLM)
       expect(flapContent).toContain('id="flap-model-status-pill"')

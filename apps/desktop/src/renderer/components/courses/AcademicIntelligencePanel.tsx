@@ -8,6 +8,7 @@ import type {
   UniversitySyllabus,
 } from '@portolan/domain'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
+import { PortolanCheckbox, ResizableSplitPane } from '../ui/index.js'
 
 interface AcademicIntelligencePanelProps {
   readonly tokens: FolioThemeTokens
@@ -250,8 +251,17 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
       )}
 
       {subTab === 'SYLLABUS' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '14px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ minHeight: '280px' }}>
+          <ResizableSplitPane
+            layoutId="academic-syllabus-split"
+            direction="horizontal"
+            defaultRatio={0.5}
+            minPrimaryPx={240}
+            minSecondaryPx={240}
+            primaryLabel="Syllabus Input"
+            secondaryLabel="Saved Syllabi"
+            primary={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '10px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '8px' }}>
               <input
                 type="text"
@@ -300,7 +310,7 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
               <button
                 type="button"
                 onClick={() => void handleParseSyllabus()}
-                style={{ ...btnStyle, borderColor: '#56B6C2', color: '#56B6C2', fontWeight: 600 }}
+                style={{ ...btnStyle, borderColor: tokens.accentTelemetry, color: tokens.accentTelemetry, fontWeight: 600 }}
               >
                 Preview Syllabus Extraction
               </button>
@@ -308,7 +318,7 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
                 <button
                   type="button"
                   onClick={() => void handleSaveSyllabus()}
-                  style={{ ...btnStyle, borderColor: '#98C379', color: '#98C379', fontWeight: 600 }}
+                  style={{ ...btnStyle, borderColor: tokens.accentSuccess, color: tokens.accentSuccess, fontWeight: 600 }}
                 >
                   Approve & Save Syllabus
                 </button>
@@ -321,7 +331,7 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
                   Preview: {syllabusPreview.syllabus.courseCode || 'COURSE'} — {syllabusPreview.syllabus.courseTitle} ({syllabusPreview.syllabus.units.length} units)
                 </div>
                 {syllabusPreview.warnings.map((w, i) => (
-                  <div key={i} style={{ fontSize: '11px', color: '#E5C07B' }}>
+                  <div key={i} style={{ fontSize: '11px', color: tokens.accentWarning }}>
                     {w}
                   </div>
                 ))}
@@ -333,9 +343,10 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
               </div>
             )}
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ fontWeight: 600 }}>Saved Syllabi & Unit Study Sequences</div>
+            }
+            secondary={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingLeft: '10px' }}>
+                <div style={{ fontWeight: 600 }}>Saved Syllabi & Unit Study Sequences</div>
             {savedSyllabi.length === 0 ? (
               <div style={{ color: tokens.textSecondary }}>No saved syllabi yet. Paste a syllabus to preview and save.</div>
             ) : (
@@ -384,13 +395,24 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
                 </ol>
               </div>
             )}
-          </div>
+              </div>
+            }
+          />
         </div>
       )}
 
       {subTab === 'NAVIGATOR' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '14px' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ minHeight: '280px' }}>
+          <ResizableSplitPane
+            layoutId="academic-navigator-split"
+            direction="horizontal"
+            defaultRatio={0.5}
+            minPrimaryPx={240}
+            minSecondaryPx={240}
+            primaryLabel="Resource Discovery"
+            secondaryLabel="Approved Resources"
+            primary={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '10px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '8px' }}>
               <select
                 aria-label="Resource source kind"
@@ -433,7 +455,7 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
                 type="button"
                 disabled={discovering}
                 onClick={() => void handleDiscoverResources()}
-                style={{ ...btnStyle, borderColor: '#56B6C2', color: '#56B6C2', fontWeight: 600 }}
+                style={{ ...btnStyle, borderColor: tokens.accentTelemetry, color: tokens.accentTelemetry, fontWeight: 600 }}
               >
                 {discovering ? 'Discovering...' : 'Discover Preview'}
               </button>
@@ -453,28 +475,31 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
                   <button
                     type="button"
                     onClick={() => void handleApproveResources()}
-                    style={{ ...btnStyle, borderColor: '#98C379', color: '#98C379', fontWeight: 600 }}
+                    style={{ ...btnStyle, borderColor: tokens.accentSuccess, color: tokens.accentSuccess, fontWeight: 600 }}
                   >
                     Approve Selected
                   </button>
                 </div>
                 {resourcePreview.warnings.map((w, i) => (
-                  <div key={i} style={{ fontSize: '11px', color: '#E5C07B', marginBottom: '4px' }}>
+                  <div key={i} style={{ fontSize: '11px', color: tokens.accentWarning, marginBottom: '4px' }}>
                     {w}
                   </div>
                 ))}
                 {resourcePreview.items.map((it) => (
-                  <label key={it.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', marginTop: '4px' }}>
-                    <input
-                      type="checkbox"
+                  <div key={it.id} style={{ marginTop: '4px' }}>
+                    <PortolanCheckbox
+                      size="sm"
+                      accent="brass"
                       checked={selectedIds.has(it.id)}
                       disabled={it.accessPermission === 'RESTRICTED'}
                       onChange={() => togglePreviewItem(it.id)}
+                      label={
+                        <span style={{ fontSize: '11px', color: tokens.textPrimary }}>
+                          [{it.sourceKind}] {it.title} ({it.accessPermission})
+                        </span>
+                      }
                     />
-                    <span>
-                      [{it.sourceKind}] {it.title} ({it.accessPermission})
-                    </span>
-                  </label>
+                  </div>
                 ))}
               </div>
             )}
@@ -504,10 +529,11 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
                 Status: {gdriveStatus?.connected ? `Configured (${gdriveStatus.scope})` : 'Not connected (public/shared links retained as references)'}
               </div>
             </div>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ fontWeight: 600 }}>Approved & Saved Resources</div>
+              </div>
+            }
+            secondary={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingLeft: '10px' }}>
+                <div style={{ fontWeight: 600 }}>Approved & Saved Resources</div>
             {savedResources.length === 0 ? (
               <div style={{ color: tokens.textSecondary }}>No imported resources yet. Discover a local folder, PDF URL, or educational webpage to preview.</div>
             ) : (
@@ -532,6 +558,8 @@ export const AcademicIntelligencePanel: React.FC<AcademicIntelligencePanelProps>
               ))
             )}
           </div>
+            }
+          />
         </div>
       )}
     </section>

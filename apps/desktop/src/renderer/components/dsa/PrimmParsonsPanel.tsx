@@ -8,13 +8,13 @@ interface PrimmParsonsPanelProps {
 
 const cardStyle: React.CSSProperties = {
   borderRadius: '8px',
-  border: '1px solid #334155',
-  backgroundColor: 'rgba(15, 23, 42, 0.75)',
+  border: '1px solid var(--portolan-border-muted)',
+  backgroundColor: 'var(--portolan-bg-surface)',
   padding: '14px',
   display: 'flex',
   flexDirection: 'column',
   gap: '10px',
-  color: '#e2e8f0',
+  color: 'var(--portolan-text-primary)',
   fontSize: '12px',
 }
 
@@ -89,10 +89,11 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
               margin: 0,
               padding: '8px',
               borderRadius: '6px',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--portolan-font-mono)',
               fontSize: '11px',
               overflowX: 'auto',
-              backgroundColor: 'rgba(2, 6, 23, 0.8)',
+              backgroundColor: 'var(--portolan-bg-code)',
+              border: '1px solid var(--portolan-border-code)',
             }}
           >
             {problem.primmPredict.codeSnippet}
@@ -110,10 +111,10 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
               style={{
                 flex: 1,
                 borderRadius: '6px',
-                border: '1px solid #334155',
+                border: '1px solid var(--portolan-border-muted)',
                 padding: '6px 8px',
-                backgroundColor: '#0f172a',
-                color: '#f8fafc',
+                backgroundColor: 'var(--portolan-bg-main)',
+                color: 'var(--portolan-text-primary)',
               }}
             />
             <button
@@ -122,9 +123,9 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
               style={{
                 padding: '6px 12px',
                 borderRadius: '6px',
-                border: '1px solid #38bdf8',
-                backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                color: '#38bdf8',
+                border: '1px solid var(--portolan-accent-telemetry)',
+                backgroundColor: 'var(--portolan-accent-telemetry-bg)',
+                color: 'var(--portolan-accent-telemetry)',
                 cursor: 'pointer',
                 fontWeight: 600,
               }}
@@ -133,7 +134,7 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
             </button>
           </div>
           {primmChecked !== null && (
-            <div style={{ color: primmChecked ? '#4ade80' : '#f87171' }}>
+            <div style={{ color: primmChecked ? 'var(--portolan-accent-success)' : 'var(--portolan-accent-danger)' }}>
               {primmChecked
                 ? `Correct! ${problem.primmPredict.explanation}`
                 : `Expected "${problem.primmPredict.expectedOutput}". ${problem.primmPredict.explanation}`}
@@ -155,11 +156,11 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
                   justifyContent: 'space-between',
                   gap: '8px',
                   borderRadius: '6px',
-                  border: '1px solid #334155',
+                  border: '1px solid var(--portolan-border-muted)',
                   padding: '6px 8px',
-                  fontFamily: 'monospace',
+                  fontFamily: 'var(--portolan-font-mono)',
                   fontSize: '11px',
-                  backgroundColor: 'rgba(30, 41, 59, 0.5)',
+                  backgroundColor: 'var(--portolan-bg-elevated)',
                 }}
               >
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{block}</span>
@@ -169,7 +170,7 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
                     aria-label={`Move block ${idx + 1} up`}
                     disabled={idx === 0}
                     onClick={() => moveBlock(idx, -1)}
-                    style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', backgroundColor: '#0f172a', color: '#e2e8f0', cursor: 'pointer', opacity: idx === 0 ? 0.4 : 1 }}
+                    style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--portolan-border-muted)', backgroundColor: 'var(--portolan-bg-main)', color: 'var(--portolan-text-primary)', cursor: 'pointer', opacity: idx === 0 ? 0.4 : 1 }}
                   >
                     ↑
                   </button>
@@ -178,7 +179,7 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
                     aria-label={`Move block ${idx + 1} down`}
                     disabled={idx === blocks.length - 1}
                     onClick={() => moveBlock(idx, 1)}
-                    style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid #334155', backgroundColor: '#0f172a', color: '#e2e8f0', cursor: 'pointer', opacity: idx === blocks.length - 1 ? 0.4 : 1 }}
+                    style={{ padding: '2px 6px', borderRadius: '4px', border: '1px solid var(--portolan-border-muted)', backgroundColor: 'var(--portolan-bg-main)', color: 'var(--portolan-text-primary)', cursor: 'pointer', opacity: idx === blocks.length - 1 ? 0.4 : 1 }}
                   >
                     ↓
                   </button>
@@ -193,9 +194,9 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
               alignSelf: 'flex-start',
               padding: '6px 12px',
               borderRadius: '6px',
-              border: '1px solid #38bdf8',
-              backgroundColor: 'rgba(56, 189, 248, 0.12)',
-              color: '#38bdf8',
+              border: '1px solid var(--portolan-accent-telemetry)',
+              backgroundColor: 'var(--portolan-accent-telemetry-bg)',
+              color: 'var(--portolan-accent-telemetry)',
               cursor: 'pointer',
               fontWeight: 600,
             }}
@@ -203,7 +204,7 @@ export const PrimmParsonsPanel: React.FC<PrimmParsonsPanelProps> = ({
             Verify Block Order
           </button>
           {parsonsChecked !== null && (
-            <div style={{ color: parsonsChecked ? '#4ade80' : '#f87171' }}>
+            <div style={{ color: parsonsChecked ? 'var(--portolan-accent-success)' : 'var(--portolan-accent-danger)' }}>
               {parsonsChecked
                 ? 'Block order matches the reference algorithm!'
                 : 'Not quite in execution order yet — trace loop/base-case ordering and try again.'}

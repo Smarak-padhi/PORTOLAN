@@ -541,24 +541,28 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
               <div style={{ fontSize: '13px', color: tokens.textMuted }}>Loading knowledge state...</div>
             ) : (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
-                  <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
-                    <div style={{ fontSize: '11px', color: tokens.textMuted }}>Tracked Skills</div>
-                    <div style={{ fontSize: '20px', fontWeight: 700 }}>{stateData?.summary?.totalSkills ?? 0}</div>
-                  </div>
-                  <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
-                    <div style={{ fontSize: '11px', color: tokens.textMuted }}>Graph Nodes / Edges</div>
-                    <div style={{ fontSize: '20px', fontWeight: 700 }}>
-                      {stateData?.graph?.nodes?.length ?? 0} / {stateData?.graph?.edges?.length ?? 0}
+                {((stateData?.summary?.totalSkills ?? 0) > 0 ||
+                  (stateData?.graph?.nodes?.length ?? 0) > 0 ||
+                  (stateData?.summary?.contradictoryCount ?? 0) > 0) && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
+                    <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+                      <div style={{ fontSize: '11px', color: tokens.textMuted }}>Tracked Skills</div>
+                      <div style={{ fontSize: '20px', fontWeight: 700 }}>{stateData?.summary?.totalSkills ?? 0}</div>
+                    </div>
+                    <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+                      <div style={{ fontSize: '11px', color: tokens.textMuted }}>Graph Nodes / Edges</div>
+                      <div style={{ fontSize: '20px', fontWeight: 700 }}>
+                        {stateData?.graph?.nodes?.length ?? 0} / {stateData?.graph?.edges?.length ?? 0}
+                      </div>
+                    </div>
+                    <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+                      <div style={{ fontSize: '11px', color: tokens.textMuted }}>Contradictions</div>
+                      <div style={{ fontSize: '20px', fontWeight: 700, color: tokens.accentDanger }}>
+                        {stateData?.summary?.contradictoryCount ?? 0}
+                      </div>
                     </div>
                   </div>
-                  <div style={{ padding: '12px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
-                    <div style={{ fontSize: '11px', color: tokens.textMuted }}>Contradictions</div>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#E06C75' }}>
-                      {stateData?.summary?.contradictoryCount ?? 0}
-                    </div>
-                  </div>
-                </div>
+                )}
 
                 <h2 style={{ margin: '4px 0 0 0', fontSize: '14px', fontWeight: 600 }}>
                   Cross-Workspace Knowledge Collisions

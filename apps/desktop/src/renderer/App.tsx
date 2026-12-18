@@ -39,7 +39,9 @@ import { PortolanCartographicWorkspace } from './components/cartography/index.js
 import { PortolanEmbeddedPdfReader } from './components/cartography/PortolanEmbeddedPdfReader.js'
 import type { AcademicCitationInfo } from './components/cartography/cartographicModel.js'
 import { resolvePdfNavigationTarget } from './components/cartography/pdfNavigation.js'
-import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
+import { UnifiedSearchModal, type PaletteCommandId } from './components/search/UnifiedSearchModal.js'
+import { PortolanMotionProvider, resetAllWorkspaceLayouts } from './components/ui/index.js'
+import { m } from 'framer-motion'
 import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
 import { PersonalCompassModal } from './components/compass/PersonalCompassModal.js'
 import { DailyCompassView } from './components/compass/DailyCompassView.js'
@@ -138,7 +140,9 @@ export const App: React.FC = () => {
   // Telemetry Codex Surface & Theme State — Defaults to COMPASS (Daily Compass first-run home)
   const [activeSurface, setActiveSurface] = useState<SurfaceMode>('COMPASS')
   const [focusedMapPlaceId, setFocusedMapPlaceId] = useState<string | undefined>(undefined)
-  const [isDialogueFlapOpen, setIsDialogueFlapOpen] = useState<boolean>(false)
+  const [isDialogueFlapOpen, setIsDialogueFlapOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  )
   const [activeFolioNoteId, setActiveFolioNoteId] = useState<string | undefined>('note_algorithms_core')
   const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<WorkspaceContextInfo | null>(null)
   const [courseFlow, setCourseFlow] = useState<CourseFlowView>({ mode: 'HUB' })
@@ -573,6 +577,23 @@ export const App: React.FC = () => {
         }
         e.preventDefault()
         setIsSearchModalOpen((prev) => !prev)
+      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && ['1', '2', '3', '4', '5', '6', ','].includes(e.key)) {
+        const ctrlMap: Record<string, SurfaceMode> = {
+          '1': 'COMPASS',
+          '2': 'COURSES',
+          '3': 'DSA',
+          '4': 'PROJECTS',
+          '5': 'CAREER',
+          '6': 'COMPANION',
+        }
+        if (e.key === ',') {
+          e.preventDefault()
+          setIsCompassModalOpen(true)
+        } else if (ctrlMap[e.key]) {
+          e.preventDefault()
+          setPdfOverlayTarget(null)
+          setActiveSurface(ctrlMap[e.key])
+        }
       } else if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const destMap: Record<string, SurfaceMode> = {
           '1': 'COURSES',
@@ -1050,29 +1071,31 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div
-      id="telemetry-codex-chassis"
-      data-surface={activeSurface}
-      data-folio-theme={folioTheme}
-      style={{
-        width: '100vw',
-        height: '100vh',
-        overflow: 'hidden',
-        position: 'relative',
-        background: currentTokens.bgMain,
-        display: 'flex',
-        flexDirection: 'row',
-        color: currentTokens.textPrimary,
-        fontFamily: currentTokens.fontSans,
-      }}
-    >
-      {/* ── PRIMARY NAVIGATION SIDEBAR ── */}
-      {!isFocusMode && (
-        <InstrumentSpine
-          activeSurface={activeSurface}
-          folioTheme={folioTheme}
-          tokens={currentTokens}
-          isDialogueFlapOpen={isDialogueFlapOpen}
+    <PortolanMotionProvider reducedMotion={effectiveReducedMotion}>
+      <div
+        id="telemetry-codex-chassis"
+        data-surface={activeSurface}
+        data-folio-theme={folioTheme}
+        style={{
+          width: '100vw',
+          height: '100vh',
+          overflow: 'hidden',
+          position: 'relative',
+          background: currentTokens.bgMain,
+          display: 'flex',
+          flexDirection: 'row',
+          color: currentTokens.textPrimary,
+          fontFamily: currentTokens.fontSans,
+        }}
+      >
+        {/* ── PRIMARY NAVIGATION SIDEBAR ── */}
+        {!isFocusMode && (
+          <InstrumentSpine
+            activeSurface={activeSurface}
+            folioTheme={folioTheme}
+            tokens={currentTokens}
+            profileId={activeProfileId}
+            isDialogueFlapOpen={isDialogueFlapOpen}
           isWalActive={isWalActive}
           isIpcConnected={isIpcConnected}
           reducedMotion={effectiveReducedMotion}
@@ -1309,135 +1332,91 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-        {/* ── CONTEXTUAL SUB-WORKSPACE BAR FOR CONSOLIDATED 6-WORKSPACE IA ── */}
-        {(['COURSES', 'ADA_FOLIO', 'LIBRARY', 'DISCOVERY', 'SESSIONS'] as SurfaceMode[]).includes(activeSurface) && (
-          <div
-            style={{
-              padding: '6px 20px',
-              backgroundColor: currentTokens.bgMain,
-              borderBottom: `1px solid ${currentTokens.borderHairline}`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              flexShrink: 0,
-              flexWrap: 'wrap',
-            }}
-          >
-            {[
-              { id: 'COURSES' as SurfaceMode, label: 'Courses & Syllabus' },
-              { id: 'ADA_FOLIO' as SurfaceMode, label: 'Study Folio & Flashcards' },
-              { id: 'LIBRARY' as SurfaceMode, label: 'Personal Library' },
-              { id: 'DISCOVERY' as SurfaceMode, label: 'Discovery Inbox' },
-              { id: 'SESSIONS' as SurfaceMode, label: 'Learning Sessions' },
-            ].map((tab) => {
-              const active = activeSurface === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveSurface(tab.id)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: `1px solid ${active ? currentTokens.accentBrass : 'transparent'}`,
-                    backgroundColor: active ? currentTokens.accentBrassLight : 'transparent',
-                    color: active ? currentTokens.accentBrass : currentTokens.textSecondary,
-                    fontSize: '12px',
-                    fontWeight: active ? 600 : 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
+        {/* ── CONSOLIDATED CONTEXTUAL SUB-WORKSPACE BAR ── */}
+        {(() => {
+          const subTabs: Array<{ id: SurfaceMode; label: string; domId?: string }> | null =
+            (['COURSES', 'ADA_FOLIO', 'LIBRARY', 'DISCOVERY', 'SESSIONS'] as SurfaceMode[]).includes(activeSurface)
+              ? [
+                  { id: 'COURSES', label: 'Courses & Syllabus' },
+                  { id: 'ADA_FOLIO', label: 'Study Folio & Flashcards' },
+                  { id: 'LIBRARY', label: 'Personal Library' },
+                  { id: 'DISCOVERY', label: 'Discovery Inbox' },
+                  { id: 'SESSIONS', label: 'Learning Sessions' },
+                ]
+              : (['CAREER', 'RADAR'] as SurfaceMode[]).includes(activeSurface)
+                ? [
+                    { id: 'CAREER', label: 'Career OS, Resume & Interviews' },
+                    { id: 'RADAR', label: 'Opportunity & Hackathon Radar', domId: 'spine-nav-radar' },
+                  ]
+                : (['COMPANION', 'MAP'] as SurfaceMode[]).includes(activeSurface)
+                  ? [
+                      { id: 'COMPANION', label: 'Meridian & Memory' },
+                      { id: 'MAP', label: 'Knowledge Map' },
+                    ]
+                  : null
 
-        {(['CAREER', 'RADAR'] as SurfaceMode[]).includes(activeSurface) && (
-          <div
-            style={{
-              padding: '6px 20px',
-              backgroundColor: currentTokens.bgMain,
-              borderBottom: `1px solid ${currentTokens.borderHairline}`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              flexShrink: 0,
-            }}
-          >
-            {[
-              { id: 'CAREER' as SurfaceMode, label: 'Career OS, Resume & Interviews' },
-              { id: 'RADAR' as SurfaceMode, label: 'Opportunity & Hackathon Radar' },
-            ].map((tab) => {
-              const active = activeSurface === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  id={tab.id === 'RADAR' ? 'spine-nav-radar' : undefined}
-                  type="button"
-                  onClick={() => setActiveSurface(tab.id)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: `1px solid ${active ? currentTokens.accentBrass : 'transparent'}`,
-                    backgroundColor: active ? currentTokens.accentBrassLight : 'transparent',
-                    color: active ? currentTokens.accentBrass : currentTokens.textSecondary,
-                    fontSize: '12px',
-                    fontWeight: active ? 600 : 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {(['COMPANION', 'MAP'] as SurfaceMode[]).includes(activeSurface) && (
-          <div
-            style={{
-              padding: '6px 20px',
-              backgroundColor: currentTokens.bgMain,
-              borderBottom: `1px solid ${currentTokens.borderHairline}`,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              flexShrink: 0,
-            }}
-          >
-            {[
-              { id: 'COMPANION' as SurfaceMode, label: 'Meridian & Memory' },
-              { id: 'MAP' as SurfaceMode, label: 'Knowledge Map' },
-            ].map((tab) => {
-              const active = activeSurface === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveSurface(tab.id)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: `1px solid ${active ? currentTokens.accentBrass : 'transparent'}`,
-                    backgroundColor: active ? currentTokens.accentBrassLight : 'transparent',
-                    color: active ? currentTokens.accentBrass : currentTokens.textSecondary,
-                    fontSize: '12px',
-                    fontWeight: active ? 600 : 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
+          if (!subTabs) return null
+          return (
+            <div
+              id="sub-workspace-tab-bar"
+              style={{
+                padding: '6px 20px',
+                backgroundColor: currentTokens.bgMain,
+                borderBottom: `1px solid ${currentTokens.borderHairline}`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                flexShrink: 0,
+                flexWrap: 'wrap',
+              }}
+            >
+              {subTabs.map((tab) => {
+                const active = activeSurface === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    id={tab.domId}
+                    type="button"
+                    onClick={() => setActiveSurface(tab.id)}
+                    style={{
+                      position: 'relative',
+                      padding: '5px 11px',
+                      borderRadius: '6px',
+                      border: `1px solid ${active ? currentTokens.borderMuted : 'transparent'}`,
+                      backgroundColor: active ? currentTokens.accentBrassLight : 'transparent',
+                      color: active ? currentTokens.accentBrass : currentTokens.textSecondary,
+                      fontSize: '12px',
+                      fontWeight: active ? 600 : 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {active && (
+                      <m.span
+                        layoutId="subworkspace-tab-indicator"
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        style={{
+                          position: 'absolute',
+                          left: '8px',
+                          right: '8px',
+                          bottom: '1px',
+                          height: '2px',
+                          borderRadius: '2px',
+                          backgroundColor: currentTokens.accentBrass,
+                        }}
+                      />
+                    )}
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+          )
+        })()}
 
             {activeSurface === 'COMPASS' && (
               <DailyCompassView
                 tokens={currentTokens}
+                profileId={activeProfileId}
                 onNavigateSurface={(surface) => setActiveSurface(surface)}
                 onOpenPassportModal={() => setIsCompassModalOpen(true)}
               />
@@ -1764,12 +1743,55 @@ export const App: React.FC = () => {
         activeWorkspaceContext={activeWorkspaceContext}
       />
 
-      {/* ── UNIFIED OFFLINE SEARCH MODAL (Phase 4) ── */}
+      {/* ── UNIFIED OFFLINE SEARCH MODAL (Phase 4 & 12.5 Command Palette) ── */}
       <UnifiedSearchModal
         isOpen={isSearchModalOpen}
         tokens={currentTokens}
+        profileId={activeProfileId}
         onClose={() => setIsSearchModalOpen(false)}
         onSelectResult={handleSelectSearchResult}
+        onExecuteCommand={(commandId: PaletteCommandId, payload?: string) => {
+          switch (commandId) {
+            case 'create-note':
+            case 'create-flashcard':
+              setActiveSurface('ADA_FOLIO')
+              break
+            case 'start-study-session':
+              setActiveSurface('SESSIONS')
+              break
+            case 'activate-rescue-mode':
+              setActiveSurface('PROJECTS')
+              break
+            case 'import-resources':
+              setActiveSurface('LIBRARY')
+              break
+            case 'change-theme':
+            case 'open-ai-settings':
+              setIsCompassModalOpen(true)
+              break
+            case 'reset-workspace-layouts':
+              resetAllWorkspaceLayouts(activeProfileId)
+              break
+            case 'ask-meridian':
+              setIsDialogueFlapOpen(true)
+              if (payload) void handleSendMessage(payload)
+              break
+            case 'switch-workspace': {
+              const map: Record<string, SurfaceMode> = {
+                compass: 'COMPASS',
+                courses: 'COURSES',
+                dsa: 'DSA',
+                projects: 'PROJECTS',
+                radar: 'RADAR',
+                career: 'CAREER',
+                library: 'LIBRARY',
+                companion: 'COMPANION',
+              }
+              setActiveSurface(map[payload || 'compass'] ?? 'COMPASS')
+              break
+            }
+          }
+        }}
       />
 
       {/* ── INTERACTIVE SPOTLIGHT TOUR OVERLAY ── */}
@@ -1780,5 +1802,6 @@ export const App: React.FC = () => {
         onClose={() => setIsSpotlightTourOpen(false)}
       />
     </div>
+    </PortolanMotionProvider>
   )
 }

@@ -12,6 +12,32 @@ import type {
 import type { AppearancePreferences, FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { AlgorithmVisualizer, pickVisualizerForTopic } from './AlgorithmVisualizer.js'
 import { PrimmParsonsPanel } from './PrimmParsonsPanel.js'
+import { PortolanCheckbox, ResizableSplitPane } from '../ui/index.js'
+
+function renderInlineCode(text: string, tokens: FolioThemeTokens): React.ReactNode {
+  const parts = text.split(/(`[^`]+`)/g)
+  return parts.map((part, idx) => {
+    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      return (
+        <code
+          key={idx}
+          style={{
+            fontFamily: tokens.fontMono,
+            fontSize: '0.9em',
+            padding: '1px 5px',
+            borderRadius: '4px',
+            backgroundColor: tokens.codeBg,
+            border: `1px solid ${tokens.codeBorder}`,
+            color: tokens.accentBrass,
+          }}
+        >
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>
+  })
+}
 
 const DsaCodeEditor = lazy(() => import('./DsaCodeEditor.js'))
 
@@ -364,8 +390,8 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                 fontSize: '10px',
                 padding: '2px 6px',
                 borderRadius: '4px',
-                border: `1px solid ${runtimeAvailable ? '#22c55e' : '#f59e0b'}`,
-                color: runtimeAvailable ? '#4ade80' : '#fbbf24',
+                border: `1px solid ${runtimeAvailable ? tokens.accentSuccess : tokens.accentWarning}`,
+                color: runtimeAvailable ? tokens.accentSuccess : tokens.accentWarning,
               }}
             >
               {runtimeAvailable ? 'Python Ready' : 'Unavailable'}
@@ -413,8 +439,8 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                   textAlign: 'left',
                   borderRadius: '6px',
                   padding: '8px 10px',
-                  border: `1px solid ${active ? '#D4A373' : 'transparent'}`,
-                  backgroundColor: active ? 'rgba(212, 163, 115, 0.16)' : 'transparent',
+                  border: `1px solid ${active ? tokens.accentBrass : 'transparent'}`,
+                  backgroundColor: active ? tokens.accentBrassLight : 'transparent',
                   color: tokens.textPrimary,
                   cursor: 'pointer',
                 }}
@@ -422,7 +448,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                 <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', marginTop: '3px', color: tokens.textSecondary }}>
                   <span>{p.difficulty}</span>
-                  {p.isAppliedTransfer && <span style={{ color: '#38bdf8' }}>Applied</span>}
+                  {p.isAppliedTransfer && <span style={{ color: tokens.accentTelemetry }}>Applied</span>}
                 </div>
               </button>
             )
@@ -462,9 +488,9 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                 style={{
                   padding: '5px 10px',
                   borderRadius: '6px',
-                  border: `1px solid ${activeTab === tab ? '#D4A373' : tokens.borderHairline}`,
-                  backgroundColor: activeTab === tab ? 'rgba(212, 163, 115, 0.14)' : tokens.bgElevated,
-                  color: activeTab === tab ? '#D4A373' : tokens.textSecondary,
+                  border: `1px solid ${activeTab === tab ? tokens.accentBrass : tokens.borderHairline}`,
+                  backgroundColor: activeTab === tab ? tokens.accentBrassLight : tokens.bgElevated,
+                  color: activeTab === tab ? tokens.accentBrass : tokens.textSecondary,
                   cursor: 'pointer',
                   fontSize: '12px',
                   fontWeight: 500,
@@ -477,255 +503,294 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
         </header>
 
         {activeTab === 'PRACTICE' && selectedProblem && (
-          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr)', minHeight: 0, overflow: 'hidden' }}>
-            {/* Problem Statement & Coaching */}
-            <section style={{ padding: '16px', overflowY: 'auto', borderRight: `1px solid ${tokens.borderHairline}`, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div>
-                <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#D4A373' }}>
-                  {selectedProblem.topicId.replace(/-/g, ' ')} · {selectedProblem.difficulty}
-                </div>
-                <h1 style={{ fontSize: '18px', fontWeight: 600, margin: '4px 0' }}>{selectedProblem.title}</h1>
-                <p style={{ margin: 0, color: tokens.textSecondary }}>
-                  <strong>Objective:</strong> {selectedProblem.learningObjective}
-                </p>
-              </div>
-
-              <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{selectedProblem.statement}</p>
-
-              <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ fontWeight: 600 }}>Contract & Constraints</div>
-                <div>Input: {selectedProblem.inputContract}</div>
-                <div>Output: {selectedProblem.outputContract}</div>
-                <ul style={{ margin: '4px 0 0 16px', padding: 0, color: tokens.textSecondary }}>
-                  {selectedProblem.constraints.map((c, idx) => (
-                    <li key={idx}>{c}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div style={{ fontWeight: 600 }}>Examples</div>
-                {selectedProblem.examples.map((ex, idx) => (
-                  <pre
-                    key={idx}
-                    style={{
-                      margin: 0,
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                      fontFamily: 'monospace',
-                      fontSize: '11px',
-                      overflowX: 'auto',
-                      backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                    }}
-                  >
-                    Input: {ex.input}
-                    {'\n'}Output: {ex.output}
-                    {ex.explanation ? `\nWhy: ${ex.explanation}` : ''}
-                  </pre>
-                ))}
-              </div>
-
-              <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontWeight: 600 }}>Adaptive Hints (Level {assistanceLevel}/3)</span>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={handleRevealHint}
-                      disabled={revealedHints >= selectedProblem.progressiveHints.length}
-                      style={{ ...btnStyle, opacity: revealedHints >= selectedProblem.progressiveHints.length ? 0.45 : 1 }}
-                    >
-                      Hint ({revealedHints}/{selectedProblem.progressiveHints.length})
-                    </button>
-                    <button type="button" onClick={handleRevealSolution} style={btnStyle}>
-                      Show Reference
-                    </button>
-                  </div>
-                </div>
-                {selectedProblem.progressiveHints.slice(0, revealedHints).map((h, i) => (
-                  <div key={i} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', backgroundColor: 'rgba(56, 189, 248, 0.12)' }}>
-                    <strong>Hint {i + 1}:</strong> {h}
-                  </div>
-                ))}
-                {showReference && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{ fontSize: '11px', color: '#fbbf24' }}>
-                      Viewing reference solution caps this attempt at Guided level in Learning Evidence.
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+            <ResizableSplitPane
+              layoutId="dsa-main-split"
+              direction="horizontal"
+              defaultRatio={0.46}
+              minPrimaryPx={240}
+              minSecondaryPx={320}
+              primaryLabel="Problem Statement"
+              secondaryLabel="Editor & Tests"
+              primary={
+                <section style={{ padding: '16px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', height: '100%', boxSizing: 'border-box' }}>
+                  <div>
+                    <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em', color: tokens.accentBrass }}>
+                      {selectedProblem.topicId.replace(/-/g, ' ')} · {selectedProblem.difficulty}
                     </div>
-                    <pre style={{ margin: 0, padding: '8px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '11px', overflowX: 'auto', backgroundColor: 'rgba(15, 23, 42, 0.8)' }}>
-                      {selectedProblem.referenceSolutionPython}
-                    </pre>
-                    <p style={{ margin: 0, fontSize: '11px', color: tokens.textSecondary }}>
-                      Optimal: {selectedProblem.complexityDiscussion.optimalTime} time, {selectedProblem.complexityDiscussion.optimalSpace} space — {selectedProblem.complexityDiscussion.notes}
+                    <h1 style={{ fontSize: '18px', fontWeight: 600, margin: '4px 0' }}>{selectedProblem.title}</h1>
+                    <p style={{ margin: 0, color: tokens.textSecondary }}>
+                      <strong>Objective:</strong> {renderInlineCode(selectedProblem.learningObjective, tokens)}
                     </p>
                   </div>
-                )}
-              </div>
-            </section>
 
-            {/* Code Editor, Test Results & Optimization Mentor */}
-            <section style={{ padding: '16px', display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ fontWeight: 600 }}>Native Python 3 (Trusted Local Code — Best-Effort Isolation)</span>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: tokens.textSecondary, cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={trustedLocalCodeOptIn}
-                      onChange={(e) => setTrustedLocalCodeOptIn(e.target.checked)}
-                    />
-                    <span>Enable Trusted Local Code execution (audit hooks are best-effort, not an OS sandbox)</span>
-                  </label>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveDraft(selectedProblem.starterCodePython)}
-                    style={btnStyle}
-                  >
-                    Reset
-                  </button>
-                  <button
-                    type="button"
-                    disabled={running}
-                    onClick={() => void handleRun()}
-                    style={{ ...btnStyle, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600, whiteSpace: 'nowrap' }}
-                  >
-                    {running ? 'Running...' : 'Run Tests'}
-                  </button>
-                  <select
-                    aria-label="Editor theme"
-                    value={editorTheme}
-                    onChange={(e) => {
-                      const next = e.target.value as 'match' | 'dark' | 'light'
-                      setEditorTheme(next)
-                      onUpdateAppearancePrefs?.({ editorTheme: next })
-                    }}
-                    style={{ ...btnStyle, padding: '3px 6px' }}
-                  >
-                    <option value="match">Theme: Match App</option>
-                    <option value="dark">Theme: Dark</option>
-                    <option value="light">Theme: Light</option>
-                  </select>
-                  <select
-                    aria-label="Editor font size"
-                    value={editorFontSize}
-                    onChange={(e) => {
-                      const next = Number(e.target.value)
-                      setEditorFontSize(next)
-                      onUpdateAppearancePrefs?.({ editorFontSize: next })
-                    }}
-                    style={{ ...btnStyle, padding: '3px 6px' }}
-                  >
-                    <option value={12}>12px</option>
-                    <option value={13.5}>13.5px</option>
-                    <option value={15}>15px</option>
-                    <option value={17}>17px</option>
-                  </select>
-                  <button
-                    type="button"
-                    disabled={running}
-                    onClick={() => void handleSubmit()}
-                    style={{ ...btnStyle, borderColor: tokens.accentSuccess, color: tokens.accentSuccess, fontWeight: 600, whiteSpace: 'nowrap' }}
-                  >
-                    Submit & Record Evidence
-                  </button>
-                </div>
-              </div>
+                  <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>
+                    {renderInlineCode(selectedProblem.statement, tokens)}
+                  </p>
 
-              <div
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                    e.preventDefault()
-                    void handleRun()
-                  }
-                }}
-                style={{ width: '100%', height: '280px' }}
-              >
-                <Suspense
-                  fallback={
-                    <div style={{ padding: '16px', fontFamily: tokens.fontMono, fontSize: '12px', color: tokens.textMuted }}>
-                      Loading code editor...
-                    </div>
-                  }
-                >
-                  <DsaCodeEditor
-                    value={code}
-                    onChange={(next) => void handleSaveDraft(next)}
-                    language="python"
-                    tokens={tokens}
-                    editorTheme={editorTheme}
-                    fontSize={editorFontSize}
-                    ariaLabel="Python solution editor"
-                  />
-                </Suspense>
-              </div>
-
-              {lastSubmitInfo && (
-                <div style={{ padding: '8px 10px', borderRadius: '6px', border: '1px solid #22c55e', color: '#4ade80', fontSize: '11px' }}>
-                  {lastSubmitInfo}
-                </div>
-              )}
-
-              {execution && (
-                <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
-                    <span style={{ color: execution.passed ? '#4ade80' : '#f87171' }}>
-                      {execution.passed
-                        ? `All ${execution.passedCount}/${execution.totalCount} Tests Passed`
-                        : `${execution.passedCount}/${execution.totalCount} Tests Passed`}
-                    </span>
-                    <span style={{ color: tokens.textSecondary }}>{execution.durationMs} ms</span>
+                  <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ fontWeight: 600 }}>Contract & Constraints</div>
+                    <div>Input: {renderInlineCode(selectedProblem.inputContract, tokens)}</div>
+                    <div>Output: {renderInlineCode(selectedProblem.outputContract, tokens)}</div>
+                    <ul style={{ margin: '4px 0 0 16px', padding: 0, color: tokens.textSecondary }}>
+                      {selectedProblem.constraints.map((c, idx) => (
+                        <li key={idx}>{renderInlineCode(c, tokens)}</li>
+                      ))}
+                    </ul>
                   </div>
-                  {execution.stderr && (
-                    <pre style={{ margin: 0, padding: '8px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '11px', color: '#f87171', overflowX: 'auto' }}>
-                      {execution.stderr}
-                    </pre>
-                  )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {execution.results.map((r) => (
-                      <div
-                        key={r.testId}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ fontWeight: 600 }}>Examples</div>
+                    {selectedProblem.examples.map((ex, idx) => (
+                      <pre
+                        key={idx}
                         style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          gap: '8px',
-                          borderRadius: '4px',
-                          padding: '5px 8px',
-                          fontFamily: 'monospace',
+                          margin: 0,
+                          padding: '8px 10px',
+                          borderRadius: '6px',
+                          fontFamily: tokens.fontMono,
                           fontSize: '11px',
-                          backgroundColor: r.passed ? 'rgba(34,197,94,0.12)' : 'rgba(248,113,113,0.12)',
+                          overflowX: 'auto',
+                          backgroundColor: tokens.codeBg,
+                          border: `1px solid ${tokens.codeBorder}`,
                         }}
                       >
-                        <span>{r.testId}: {r.passed ? 'PASS' : 'FAIL'}</span>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {r.error ? r.error : `got ${JSON.stringify(r.actual)} (expected ${JSON.stringify(r.expected)})`}
-                        </span>
-                      </div>
+                        Input: {ex.input}
+                        {'\n'}Output: {ex.output}
+                        {ex.explanation ? `\nWhy: ${ex.explanation}` : ''}
+                      </pre>
                     ))}
                   </div>
-                </div>
-              )}
 
-              {coaching && (
-                <div
-                  data-testid="dsa-optimization-mentor"
-                  style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '6px' }}
-                >
-                  <div style={{ fontWeight: 600, color: '#D4A373' }}>
-                    Optimization & Complexity Mentor {coaching.optimizationRecommended ? '(Optimization Suggested)' : ''}
+                  <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontWeight: 600 }}>Adaptive Hints (Level {assistanceLevel}/3)</span>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={handleRevealHint}
+                          disabled={revealedHints >= selectedProblem.progressiveHints.length}
+                          style={{ ...btnStyle, opacity: revealedHints >= selectedProblem.progressiveHints.length ? 0.45 : 1 }}
+                        >
+                          Hint ({revealedHints}/{selectedProblem.progressiveHints.length})
+                        </button>
+                        <button type="button" onClick={handleRevealSolution} style={btnStyle}>
+                          Show Reference
+                        </button>
+                      </div>
+                    </div>
+                    {selectedProblem.progressiveHints.slice(0, revealedHints).map((h, i) => (
+                      <div key={i} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', backgroundColor: tokens.accentTelemetryBg }}>
+                        <strong>Hint {i + 1}:</strong> {renderInlineCode(h, tokens)}
+                      </div>
+                    ))}
+                    {showReference && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <div style={{ fontSize: '11px', color: tokens.accentWarning }}>
+                          Viewing reference solution caps this attempt at Guided level in Learning Evidence.
+                        </div>
+                        <pre style={{ margin: 0, padding: '8px', borderRadius: '6px', fontFamily: tokens.fontMono, fontSize: '11px', overflowX: 'auto', backgroundColor: tokens.codeBg, border: `1px solid ${tokens.codeBorder}` }}>
+                          {selectedProblem.referenceSolutionPython}
+                        </pre>
+                        <p style={{ margin: 0, fontSize: '11px', color: tokens.textSecondary }}>
+                          Optimal: {selectedProblem.complexityDiscussion.optimalTime} time, {selectedProblem.complexityDiscussion.optimalSpace} space — {selectedProblem.complexityDiscussion.notes}
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{coaching.mentorFeedback}</p>
-                  <div style={{ fontSize: '11px', color: tokens.textSecondary }}>
-                    Heuristic cue: {coaching.complexity.heuristicCategory}
-                    {coaching.complexity.empiricalGrowthRatio !== null
-                      ? ` (empirical 2xN growth=${coaching.complexity.empiricalGrowthRatio.toFixed(2)}x)`
-                      : ''}
-                    . {coaching.complexity.disclaimer}
+                </section>
+              }
+              secondary={
+                <section style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', minHeight: 0, height: '100%', boxSizing: 'border-box', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', flexShrink: 0 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <span style={{ fontWeight: 600 }}>Native Python 3 (Trusted Local Code — Best-Effort Isolation)</span>
+                      <PortolanCheckbox
+                        size="sm"
+                        accent="brass"
+                        checked={trustedLocalCodeOptIn}
+                        onChange={setTrustedLocalCodeOptIn}
+                        label={
+                          <span style={{ fontSize: '11px', color: tokens.textSecondary }}>
+                            Enable Trusted Local Code execution (audit hooks are best-effort, not an OS sandbox)
+                          </span>
+                        }
+                      />
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveDraft(selectedProblem.starterCodePython)}
+                        style={btnStyle}
+                      >
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        disabled={running}
+                        onClick={() => void handleRun()}
+                        style={{ ...btnStyle, borderColor: tokens.accentTelemetry, color: tokens.accentTelemetry, fontWeight: 600, whiteSpace: 'nowrap' }}
+                      >
+                        {running ? 'Running...' : 'Run Tests'}
+                      </button>
+                      <select
+                        aria-label="Editor theme"
+                        value={editorTheme}
+                        onChange={(e) => {
+                          const next = e.target.value as 'match' | 'dark' | 'light'
+                          setEditorTheme(next)
+                          onUpdateAppearancePrefs?.({ editorTheme: next })
+                        }}
+                        style={{ ...btnStyle, padding: '3px 6px' }}
+                      >
+                        <option value="match">Theme: Match App</option>
+                        <option value="dark">Theme: Dark</option>
+                        <option value="light">Theme: Light</option>
+                      </select>
+                      <select
+                        aria-label="Editor font size"
+                        value={editorFontSize}
+                        onChange={(e) => {
+                          const next = Number(e.target.value)
+                          setEditorFontSize(next)
+                          onUpdateAppearancePrefs?.({ editorFontSize: next })
+                        }}
+                        style={{ ...btnStyle, padding: '3px 6px' }}
+                      >
+                        <option value={12}>12px</option>
+                        <option value={13.5}>13.5px</option>
+                        <option value={15}>15px</option>
+                        <option value={17}>17px</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={running}
+                        onClick={() => void handleSubmit()}
+                        style={{ ...btnStyle, borderColor: tokens.accentSuccess, color: tokens.accentSuccess, fontWeight: 600, whiteSpace: 'nowrap' }}
+                      >
+                        Submit & Record Evidence
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </section>
+
+                  <div style={{ flex: 1, minHeight: 0 }}>
+                    <ResizableSplitPane
+                      layoutId="dsa-editor-split"
+                      direction="vertical"
+                      defaultRatio={0.62}
+                      minPrimaryPx={160}
+                      minSecondaryPx={100}
+                      primaryLabel="Code Editor"
+                      secondaryLabel="Test Output"
+                      primary={
+                        <div
+                          onKeyDown={(e) => {
+                            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                              e.preventDefault()
+                              void handleRun()
+                            }
+                          }}
+                          style={{ width: '100%', height: '100%', minHeight: 0 }}
+                        >
+                          <Suspense
+                            fallback={
+                              <div style={{ padding: '16px', fontFamily: tokens.fontMono, fontSize: '12px', color: tokens.textMuted }}>
+                                Loading code editor...
+                              </div>
+                            }
+                          >
+                            <DsaCodeEditor
+                              value={code}
+                              onChange={(next) => void handleSaveDraft(next)}
+                              language="python"
+                              tokens={tokens}
+                              editorTheme={editorTheme}
+                              fontSize={editorFontSize}
+                              ariaLabel="Python solution editor"
+                            />
+                          </Suspense>
+                        </div>
+                      }
+                      secondary={
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto', paddingTop: '6px', height: '100%', boxSizing: 'border-box' }}>
+                          {lastSubmitInfo && (
+                            <div style={{ padding: '8px 10px', borderRadius: '6px', border: `1px solid ${tokens.accentSuccess}`, color: tokens.accentSuccess, fontSize: '11px' }}>
+                              {lastSubmitInfo}
+                            </div>
+                          )}
+
+                          {execution && (
+                            <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
+                                <span style={{ color: execution.passed ? tokens.accentSuccess : tokens.accentDanger }}>
+                                  {execution.passed
+                                    ? `All ${execution.passedCount}/${execution.totalCount} Tests Passed`
+                                    : `${execution.passedCount}/${execution.totalCount} Tests Passed`}
+                                </span>
+                                <span style={{ color: tokens.textSecondary }}>{execution.durationMs} ms</span>
+                              </div>
+                              {execution.stderr && (
+                                <pre style={{ margin: 0, padding: '8px', borderRadius: '6px', fontFamily: tokens.fontMono, fontSize: '11px', color: tokens.accentDanger, overflowX: 'auto' }}>
+                                  {execution.stderr}
+                                </pre>
+                              )}
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                {execution.results.map((r) => (
+                                  <div
+                                    key={r.testId}
+                                    style={{
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      gap: '8px',
+                                      borderRadius: '4px',
+                                      padding: '5px 8px',
+                                      fontFamily: tokens.fontMono,
+                                      fontSize: '11px',
+                                      backgroundColor: tokens.bgMain,
+                                      border: `1px solid ${r.passed ? tokens.accentSuccess : tokens.accentDanger}`,
+                                    }}
+                                  >
+                                    <span>{r.testId}: {r.passed ? 'PASS' : 'FAIL'}</span>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                      {r.error ? r.error : `got ${JSON.stringify(r.actual)} (expected ${JSON.stringify(r.expected)})`}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {coaching && (
+                            <div
+                              data-testid="dsa-optimization-mentor"
+                              style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '6px' }}
+                            >
+                              <div style={{ fontWeight: 600, color: tokens.accentBrass }}>
+                                Optimization & Complexity Mentor {coaching.optimizationRecommended ? '(Optimization Suggested)' : ''}
+                              </div>
+                              <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{coaching.mentorFeedback}</p>
+                              <div style={{ fontSize: '11px', color: tokens.textSecondary }}>
+                                Heuristic cue: {coaching.complexity.heuristicCategory}
+                                {coaching.complexity.empiricalGrowthRatio !== null
+                                  ? ` (empirical 2xN growth=${coaching.complexity.empiricalGrowthRatio.toFixed(2)}x)`
+                                  : ''}
+                                . {coaching.complexity.disclaimer}
+                              </div>
+                            </div>
+                          )}
+
+                          {!lastSubmitInfo && !execution && !coaching && (
+                            <div style={{ fontSize: '11.5px', color: tokens.textMuted, padding: '8px 4px' }}>
+                              Run tests (Ctrl+Enter) or Submit to view test output and complexity feedback here.
+                            </div>
+                          )}
+                        </div>
+                      }
+                    />
+                  </div>
+                </section>
+              }
+            />
           </div>
         )}
 
@@ -794,8 +859,8 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                       style={{
                         padding: '2px 8px',
                         borderRadius: '4px',
-                        border: '1px solid #f59e0b',
-                        color: '#fbbf24',
+                        border: `1px solid ${tokens.accentWarning}`,
+                        color: tokens.accentWarning,
                         fontSize: '11px',
                       }}
                     >
@@ -821,7 +886,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                     <span>
                       {a.problemId} · {a.passedCount}/{a.totalCount} · {a.durationMs}ms
                     </span>
-                    <span style={{ color: a.passed ? '#4ade80' : '#f87171' }}>
+                    <span style={{ color: a.passed ? tokens.accentSuccess : tokens.accentDanger }}>
                       {a.passed ? 'PASS' : 'FAIL'}
                     </span>
                   </div>
@@ -879,11 +944,11 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
               </select>
               <button
                 type="submit"
-                style={{ ...btnStyle, alignSelf: 'flex-start', borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600 }}
+                style={{ ...btnStyle, alignSelf: 'flex-start', borderColor: tokens.accentTelemetry, color: tokens.accentTelemetry, fontWeight: 600 }}
               >
                 Save External Problem
               </button>
-              {extError && <div style={{ color: '#f87171', fontSize: '11px' }}>{extError}</div>}
+              {extError && <div style={{ color: tokens.accentDanger, fontSize: '11px' }}>{extError}</div>}
 
               <div style={{ paddingTop: '10px', borderTop: `1px solid ${tokens.borderHairline}`, display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={{ fontWeight: 600 }}>Official Codeforces Public API Sync (1 req/2s)</div>

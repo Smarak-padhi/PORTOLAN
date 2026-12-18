@@ -87,7 +87,7 @@ export const SafeSnippetView: React.FC<{ readonly snippet: string }> = ({ snippe
             key={idx}
             style={{
               backgroundColor: 'rgba(212, 163, 115, 0.3)',
-              color: '#F3D5B5',
+              color: 'var(--portolan-accent-brass, #E8B86D)',
               borderRadius: '2px',
               padding: '1px 3px',
               fontWeight: 600,
@@ -480,7 +480,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 padding: '2px 8px',
                 borderRadius: '4px',
                 backgroundColor: tokens.accentBrassLight,
-                color: tokens.accentBrass,
+                color: 'var(--portolan-accent-brass, #E8B86D)',
                 fontWeight: 600,
               }}
             >
@@ -498,9 +498,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
             title="Verify that all indexed files still exist on disk and detect external edits"
             style={{
               padding: '8px 14px',
-              backgroundColor: '#161B22',
+              backgroundColor: tokens.bgElevated,
               color: tokens.textSecondary,
-              border: '1px solid #30363D',
+              border: `1px solid ${tokens.borderMuted}`,
               borderRadius: '6px',
               fontSize: '13px',
               fontWeight: 500,
@@ -519,8 +519,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
             disabled={isPreviewLoading}
             style={{
               padding: '8px 16px',
-              backgroundColor: '#D4A373',
-              color: '#0B0D0F',
+              backgroundColor: tokens.accentBrass,
+              color: tokens.textOnAccent,
               border: 'none',
               borderRadius: '6px',
               fontWeight: 600,
@@ -560,10 +560,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
             fontSize: '13px',
             color:
               alertMessage.type === 'error'
-                ? '#FCA5A5'
+                ? tokens.accentDanger
                 : alertMessage.type === 'success'
-                ? '#6EE7B7'
-                : '#93C5FD',
+                ? tokens.accentSuccess
+                : tokens.accentTelemetry,
           }}
         >
           <span>{alertMessage.text}</span>
@@ -588,15 +588,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
         <div
           style={{
             padding: '12px 24px',
-            backgroundColor: '#161B22',
-            borderBottom: '1px solid #30363D',
+            backgroundColor: tokens.bgElevated,
+            borderBottom: `1px solid ${tokens.borderMuted}`,
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
-            <span style={{ color: '#D4A373', fontWeight: 600 }}>
+            <span style={{ color: tokens.accentBrass, fontWeight: 600 }}>
               Scanning Folder: {activeScanProgress.currentFile || 'Discovering files...'}
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -608,9 +608,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   padding: '2px 8px',
                   borderRadius: '4px',
-                  border: '1px solid #EF4444',
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  color: '#EF4444',
+                  border: `1px solid ${tokens.accentDanger}`,
+                  backgroundColor: tokens.bgMain,
+                  color: tokens.accentDanger,
                   fontSize: '11px',
                   cursor: 'pointer',
                 }}
@@ -619,7 +619,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
               </button>
             </div>
           </div>
-          <div style={{ width: '100%', height: '4px', backgroundColor: '#21262D', borderRadius: '2px', overflow: 'hidden' }}>
+          <div style={{ width: '100%', height: '4px', backgroundColor: tokens.borderMuted, borderRadius: '2px', overflow: 'hidden' }}>
             <div
               style={{
                 width: `${
@@ -628,7 +628,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                     : 0
                 }%`,
                 height: '100%',
-                backgroundColor: '#D4A373',
+                backgroundColor: tokens.accentBrass,
                 transition: 'width 0.2s ease',
               }}
             />
@@ -640,7 +640,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
       <div
         style={{
           padding: '12px 24px',
-          backgroundColor: '#0F1216',
+          backgroundColor: tokens.bgSpine,
           borderBottom: `1px solid ${tokens.borderHairline}`,
           display: 'flex',
           alignItems: 'center',
@@ -657,9 +657,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
           style={{
             padding: '4px 10px',
             borderRadius: '4px',
-            border: selectedRootId === null ? '1px solid #D4A373' : '1px solid #21262D',
-            backgroundColor: selectedRootId === null ? 'rgba(212, 163, 115, 0.15)' : '#161B22',
-            color: selectedRootId === null ? '#D4A373' : tokens.textSecondary,
+            border: selectedRootId === null ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderHairline}`,
+            backgroundColor: selectedRootId === null ? tokens.accentBrassLight : tokens.bgSurface,
+            color: selectedRootId === null ? tokens.accentBrass : tokens.textSecondary,
             fontSize: '12px',
             fontWeight: selectedRootId === null ? 600 : 400,
             cursor: 'pointer',
@@ -682,8 +682,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 gap: '6px',
                 padding: '4px 8px',
                 borderRadius: '4px',
-                border: isSelected ? '1px solid #D4A373' : '1px solid #21262D',
-                backgroundColor: isSelected ? 'rgba(212, 163, 115, 0.15)' : '#161B22',
+                border: isSelected ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderHairline}`,
+                backgroundColor: isSelected ? tokens.accentBrassLight : tokens.bgSurface,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -693,7 +693,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: isSelected ? '#D4A373' : tokens.textPrimary,
+                  color: isSelected ? tokens.accentBrass : tokens.textPrimary,
                   fontSize: '12px',
                   fontWeight: isSelected ? 600 : 400,
                   cursor: 'pointer',
@@ -711,7 +711,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                       padding: '1px 4px',
                       borderRadius: '3px',
                       backgroundColor: 'rgba(167, 139, 250, 0.2)',
-                      color: '#C4B5FD',
+                      color: tokens.accentTelemetry,
                     }}
                   >
                     {linkedCourse.code}
@@ -741,7 +741,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: isScanning ? '#EF4444' : tokens.textMuted,
+                  color: isScanning ? tokens.accentDanger : tokens.textMuted,
                   cursor: 'pointer',
                   fontSize: '11px',
                   padding: '2px',
@@ -797,7 +797,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
             style={{
               width: '100%',
               padding: '8px 36px 8px 12px',
-              backgroundColor: '#0B0D0F',
+              backgroundColor: tokens.bgMain,
               border: `1px solid ${tokens.borderHairline}`,
               borderRadius: '6px',
               color: tokens.textPrimary,
@@ -847,9 +847,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   padding: '5px 12px',
                   borderRadius: '4px',
-                  border: isActive ? '1px solid #D4A373' : '1px solid #21262D',
-                  backgroundColor: isActive ? 'rgba(212, 163, 115, 0.16)' : '#161B22',
-                  color: isActive ? '#D4A373' : tokens.textSecondary,
+                  border: isActive ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderHairline}`,
+                  backgroundColor: isActive ? tokens.accentBrassLight : tokens.bgSurface,
+                  color: isActive ? tokens.accentBrass : tokens.textSecondary,
                   fontSize: '12px',
                   fontWeight: isActive ? 600 : 400,
                   cursor: 'pointer',
@@ -868,8 +868,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
           padding: '6px 24px',
           fontSize: '11px',
           color: tokens.textMuted,
-          backgroundColor: '#0B0D0F',
-          borderBottom: '1px solid #161B22',
+          backgroundColor: tokens.bgSpine,
+          borderBottom: `1px solid ${tokens.borderHairline}`,
           display: 'flex',
           justifyContent: 'space-between',
         }}
@@ -904,8 +904,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                       key={item.chunkId}
                       style={{
                         padding: '12px 16px',
-                        backgroundColor: '#12161A',
-                        border: '1px solid #1F2429',
+                        backgroundColor: tokens.bgSurface,
+                        border: `1px solid ${tokens.borderHairline}`,
                         borderRadius: '6px',
                         display: 'flex',
                         flexDirection: 'column',
@@ -930,7 +930,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                             {item.fileName}
                           </span>
                           {item.pageNumber !== null && (
-                            <span style={{ fontSize: '11px', color: '#D4A373' }}>
+                            <span style={{ fontSize: '11px', color: tokens.accentBrass }}>
                               {item.fileType === 'notebook' ? `Cell #${item.pageNumber}` : `Page ${item.pageNumber}`}
                             </span>
                           )}
@@ -945,8 +945,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                             style={{
                               padding: '4px 10px',
                               borderRadius: '4px',
-                              border: '1px solid #30363D',
-                              backgroundColor: '#161B22',
+                              border: `1px solid ${tokens.borderMuted}`,
+                              backgroundColor: tokens.bgElevated,
                               color: tokens.textPrimary,
                               fontSize: '11px',
                               cursor: 'pointer',
@@ -959,8 +959,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                             style={{
                               padding: '4px 10px',
                               borderRadius: '4px',
-                              border: '1px solid #30363D',
-                              backgroundColor: '#161B22',
+                              border: `1px solid ${tokens.borderMuted}`,
+                              backgroundColor: tokens.bgElevated,
                               color: tokens.textPrimary,
                               fontSize: '11px',
                               cursor: 'pointer',
@@ -975,9 +975,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                       <div
                         style={{
                           fontSize: '12px',
-                          color: '#C9D1D9',
+                          color: tokens.textSecondary,
                           lineHeight: '1.5',
-                          backgroundColor: '#090B0D',
+                          backgroundColor: tokens.codeBg,
                           padding: '8px 12px',
                           borderRadius: '4px',
                           fontFamily: item.fileType === 'code' ? 'monospace' : 'inherit',
@@ -1003,7 +1003,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
             {files.length > 0 ? (
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid #21262D', color: tokens.textMuted }}>
+                  <tr style={{ borderBottom: `1px solid ${tokens.borderHairline}`, color: tokens.textMuted }}>
                     <th style={{ padding: '8px 12px' }}>TYPE</th>
                     <th style={{ padding: '8px 12px' }}>NAME</th>
                     <th style={{ padding: '8px 12px' }}>RELATIVE PATH</th>
@@ -1018,7 +1018,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                       <tr
                         key={file.id}
                         style={{
-                          borderBottom: '1px solid #161B22',
+                          borderBottom: `1px solid ${tokens.borderHairline}`,
                           color: tokens.textPrimary,
                         }}
                       >
@@ -1046,7 +1046,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                                 padding: '2px 5px',
                                 borderRadius: '3px',
                                 backgroundColor: 'rgba(239, 68, 68, 0.2)',
-                                color: '#EF4444',
+                                color: tokens.accentDanger,
                                 marginLeft: '8px',
                               }}
                             >
@@ -1061,7 +1061,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                                 padding: '2px 5px',
                                 borderRadius: '3px',
                                 backgroundColor: 'rgba(245, 158, 11, 0.2)',
-                                color: '#F59E0B',
+                                color: tokens.accentWarning,
                                 marginLeft: '8px',
                               }}
                             >
@@ -1080,8 +1080,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: '4px',
-                                border: '1px solid #30363D',
-                                backgroundColor: '#161B22',
+                                border: `1px solid ${tokens.borderMuted}`,
+                                backgroundColor: tokens.bgElevated,
                                 color: tokens.textPrimary,
                                 fontSize: '11px',
                                 cursor: 'pointer',
@@ -1094,8 +1094,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: '4px',
-                                border: '1px solid #30363D',
-                                backgroundColor: '#161B22',
+                                border: `1px solid ${tokens.borderMuted}`,
+                                backgroundColor: tokens.bgElevated,
                                 color: tokens.textPrimary,
                                 fontSize: '11px',
                                 cursor: 'pointer',
@@ -1141,8 +1141,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
           <div
             style={{
               width: '520px',
-              backgroundColor: '#12161A',
-              border: '1px solid #28323A',
+              backgroundColor: tokens.bgSurface,
+              border: `1px solid ${tokens.borderMuted}`,
               borderRadius: '8px',
               padding: '24px',
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
@@ -1172,8 +1172,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   width: '100%',
                   padding: '8px 12px',
-                  backgroundColor: '#0B0D0F',
-                  border: '1px solid #30363D',
+                  backgroundColor: tokens.bgMain,
+                  border: `1px solid ${tokens.borderMuted}`,
                   borderRadius: '4px',
                   color: tokens.textPrimary,
                   fontSize: '13px',
@@ -1194,8 +1194,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                   style={{
                     width: '100%',
                     padding: '8px 12px',
-                    backgroundColor: '#0B0D0F',
-                    border: '1px solid #30363D',
+                    backgroundColor: tokens.bgMain,
+                    border: `1px solid ${tokens.borderMuted}`,
                     borderRadius: '4px',
                     color: tokens.textPrimary,
                     fontSize: '13px',
@@ -1218,9 +1218,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   padding: '10px 12px',
                   borderRadius: '4px',
-                  backgroundColor: 'rgba(245, 158, 11, 0.15)',
-                  border: '1px solid #F59E0B',
-                  color: '#FCD34D',
+                  backgroundColor: tokens.accentBrassLight,
+                  border: `1px solid ${tokens.accentWarning}`,
+                  color: tokens.accentWarning,
                   fontSize: '12px',
                 }}
               >
@@ -1233,8 +1233,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
             {/* Candidate Breakdown Table */}
             <div
               style={{
-                backgroundColor: '#0B0D0F',
-                border: '1px solid #1F2429',
+                backgroundColor: tokens.bgMain,
+                border: `1px solid ${tokens.borderHairline}`,
                 borderRadius: '6px',
                 padding: '12px',
               }}
@@ -1246,12 +1246,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                   fontSize: '13px',
                   fontWeight: 600,
                   marginBottom: '8px',
-                  borderBottom: '1px solid #1F2429',
+                  borderBottom: `1px solid ${tokens.borderHairline}`,
                   paddingBottom: '6px',
                 }}
               >
                 <span>Supported Files Found</span>
-                <span style={{ color: '#D4A373' }}>
+                <span style={{ color: tokens.accentBrass }}>
                   {previewData.candidateCount} files ({formatSize(previewData.totalSizeBytes || 0)})
                 </span>
               </div>
@@ -1271,7 +1271,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                   style={{
                     marginTop: '10px',
                     paddingTop: '8px',
-                    borderTop: '1px solid #1E232A',
+                    borderTop: `1px solid ${tokens.borderHairline}`,
                     maxHeight: '90px',
                     overflowY: 'auto',
                     fontSize: '11px',
@@ -1303,9 +1303,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
             <div
               style={{
                 fontSize: '11px',
-                color: '#D4A373',
-                backgroundColor: 'rgba(212, 163, 115, 0.1)',
-                border: '1px solid rgba(212, 163, 115, 0.25)',
+                color: 'var(--portolan-accent-brass, #E8B86D)',
+                backgroundColor: tokens.accentBrassLight,
+                border: `1px solid ${tokens.borderFocus}`,
                 borderRadius: '4px',
                 padding: '8px 10px',
               }}
@@ -1321,8 +1321,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   padding: '8px 16px',
                   borderRadius: '6px',
-                  border: '1px solid #30363D',
-                  backgroundColor: '#161B22',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgElevated,
                   color: tokens.textPrimary,
                   fontSize: '13px',
                   cursor: 'pointer',
@@ -1335,8 +1335,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                 style={{
                   padding: '8px 16px',
                   borderRadius: '6px',
-                  border: '1px solid #30363D',
-                  backgroundColor: '#21262D',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgSurface,
                   color: tokens.textPrimary,
                   fontSize: '13px',
                   cursor: 'pointer',
@@ -1350,8 +1350,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ tokens }) => {
                   padding: '8px 16px',
                   borderRadius: '6px',
                   border: 'none',
-                  backgroundColor: '#D4A373',
-                  color: '#0B0D0F',
+                  backgroundColor: tokens.accentBrass,
+                  color: tokens.textOnAccent,
                   fontWeight: 600,
                   fontSize: '13px',
                   cursor: 'pointer',

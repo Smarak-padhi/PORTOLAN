@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { PortolanDesktopBridge } from '../../../types.js'
+import { ResizableSplitPane } from '../ui/index.js'
 
 export interface CareerWorkspaceProps {
   readonly tokens: FolioThemeTokens
@@ -404,21 +405,11 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>Portolan Career &amp; Placement Studio</h1>
+            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: 700 }}>Career &amp; Placement</h1>
             <p style={{ margin: '4px 0 0', fontSize: '13px', color: tokens.textMuted }}>
-              Evidence-grounded role exploration, roadmaps, provenance-tracked Resume Vault, job alignment, and interview practice.
+              Role exploration, roadmaps, resume provenance, and interview practice.
             </p>
           </div>
-          {onNavigateSurface && (
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button type="button" style={btnSecondaryStyle} onClick={() => onNavigateSurface('PROJECTS')}>
-                Project Studio
-              </button>
-              <button type="button" style={btnSecondaryStyle} onClick={() => onNavigateSurface('RADAR')}>
-                Opportunity Radar
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Sub-navigation tabs */}
@@ -462,7 +453,7 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
           </div>
         )}
         {errorMessage && (
-          <div style={{ ...cardStyle, borderColor: '#E07A5F', fontSize: '12.5px', color: '#E07A5F' }}>
+          <div style={{ ...cardStyle, borderColor: tokens.accentDanger, fontSize: '12.5px', color: tokens.accentDanger }}>
             {errorMessage}
           </div>
         )}
@@ -473,62 +464,72 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
           <>
             {/* TAB 1: CAREER NAVIGATOR */}
             {activeTab === 'NAVIGATOR' && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(320px, 1.4fr)', gap: '16px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={cardStyle}>
-                    <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>Exploratory Interests</div>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <input
-                        type="text"
-                        placeholder="e.g. distributed systems, embedded, ML"
-                        value={interestsInput}
-                        onChange={(e) => setInterestsInput(e.target.value)}
-                        style={inputStyle}
-                      />
-                      <button type="button" style={btnSecondaryStyle} onClick={() => void handleRecommendWithInterests()}>
-                        Recommend
-                      </button>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {(recommendations.length > 0 ? recommendations.map((r) => ({ ...r.role, _rec: r })) : roles).map(
-                      (role: any) => {
-                        const active = selectedRole?.id === role.id
-                        return (
-                          <button
-                            key={role.id}
-                            type="button"
-                            onClick={() => setSelectedRoleId(role.id)}
-                            style={{
-                              ...cardStyle,
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                              borderColor: active ? tokens.accentBrass : tokens.borderHairline,
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                              <span style={{ fontWeight: 600, fontSize: '13.5px', color: tokens.textPrimary }}>
-                                {role.title}
-                              </span>
-                              <span style={{ fontSize: '10.5px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
-                                {role.domain}
-                              </span>
-                            </div>
-                            {role._rec?.reasons?.[0] && (
-                              <div style={{ fontSize: '12px', color: tokens.textMuted, marginTop: '4px' }}>
-                                {role._rec.reasons[0]}
-                              </div>
-                            )}
+              <div style={{ minHeight: '520px' }}>
+                <ResizableSplitPane
+                  layoutId="career-navigator-split"
+                  direction="horizontal"
+                  defaultRatio={0.42}
+                  minPrimaryPx={260}
+                  minSecondaryPx={320}
+                  primaryLabel="Roles"
+                  secondaryLabel="Role Details"
+                  primary={
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingRight: '10px' }}>
+                      <div style={cardStyle}>
+                        <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: '6px' }}>Exploratory Interests</div>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <input
+                            type="text"
+                            placeholder="e.g. distributed systems, embedded, ML"
+                            value={interestsInput}
+                            onChange={(e) => setInterestsInput(e.target.value)}
+                            style={inputStyle}
+                          />
+                          <button type="button" style={btnSecondaryStyle} onClick={() => void handleRecommendWithInterests()}>
+                            Recommend
                           </button>
-                        )
-                      }
-                    )}
-                  </div>
-                </div>
+                        </div>
+                      </div>
 
-                {selectedRole && (
-                  <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {(recommendations.length > 0 ? recommendations.map((r) => ({ ...r.role, _rec: r })) : roles).map(
+                          (role: any) => {
+                            const active = selectedRole?.id === role.id
+                            return (
+                              <button
+                                key={role.id}
+                                type="button"
+                                onClick={() => setSelectedRoleId(role.id)}
+                                style={{
+                                  ...cardStyle,
+                                  textAlign: 'left',
+                                  cursor: 'pointer',
+                                  borderColor: active ? tokens.accentBrass : tokens.borderHairline,
+                                }}
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                                  <span style={{ fontWeight: 600, fontSize: '13.5px', color: tokens.textPrimary }}>
+                                    {role.title}
+                                  </span>
+                                  <span style={{ fontSize: '10.5px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
+                                    {role.domain}
+                                  </span>
+                                </div>
+                                {role._rec?.reasons?.[0] && (
+                                  <div style={{ fontSize: '12px', color: tokens.textMuted, marginTop: '4px' }}>
+                                    {role._rec.reasons[0]}
+                                  </div>
+                                )}
+                              </button>
+                            )
+                          }
+                        )}
+                      </div>
+                    </div>
+                  }
+                  secondary={
+                    selectedRole ? (
+                      <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '12px', marginLeft: '10px' }}>
                     <div>
                       <div style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
                         {selectedRole.domain}
@@ -598,14 +599,24 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                       </button>
                     </div>
                   </div>
-                )}
+                    ) : (
+                      <div style={{ ...cardStyle, marginLeft: '10px', color: tokens.textMuted }}>
+                        Select a role to view its beginner-safe path and skills.
+                      </div>
+                    )
+                  }
+                />
               </div>
             )}
 
             {/* TAB 2: ROADMAP & PLACEMENT */}
             {activeTab === 'ROADMAP' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                {placement && (
+                {placement &&
+                  (placement.activeGoalCount > 0 ||
+                    placement.latestResumeVersionCount > 0 ||
+                    placement.completedInterviewCount > 0 ||
+                    placement.averageIndependentScore !== null) && (
                   <div style={{ ...cardStyle, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                     <div>
                       <div style={{ fontSize: '11px', color: tokens.textMuted }}>Active Goals</div>
@@ -621,7 +632,7 @@ export const CareerWorkspace: React.FC<CareerWorkspaceProps> = ({ tokens, onNavi
                     </div>
                     <div>
                       <div style={{ fontSize: '11px', color: tokens.textMuted }}>Avg Independent Score</div>
-                      <div style={{ fontSize: '18px', fontWeight: 700, color: '#56B6C2' }}>
+                      <div style={{ fontSize: '18px', fontWeight: 700, color: tokens.accentTelemetry }}>
                         {placement.averageIndependentScore !== null ? `${placement.averageIndependentScore}%` : 'N/A'}
                       </div>
                     </div>

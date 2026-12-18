@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { FolioThemeTokens, CODEX_LAYOUT } from './telemetryCodexTokens.js'
 import { renderMarkdownWithMath } from '../../utils/markdown.js'
 import type { ChatMessage } from './panelTypes.js'
-import { MascotId, CompanionEmblem } from './MascotFamily.js'
+import { MascotId } from './MascotFamily.js'
 import { MeridianAvatar, type MeridianState } from '../brand/MeridianAvatar.js'
 import { SPECIALIST_CONFIGS, RichContentPayload } from './SpecialistEngine.js'
 
@@ -21,7 +21,7 @@ export interface CompanionDialogueFlapProps {
   readonly tokens: FolioThemeTokens
   readonly activeCompanion: MascotId
   readonly messages: readonly ChatMessage[]
-  readonly onSelectCompanion: (companion: MascotId) => void
+  readonly onSelectCompanion?: (companion: MascotId) => void
   readonly onSendMessage: (text: string) => void
   readonly onCloseFlap: () => void
   readonly onOpenAdaFolio?: () => void
@@ -29,51 +29,11 @@ export interface CompanionDialogueFlapProps {
   readonly activeWorkspaceContext?: WorkspaceContextInfo | null
 }
 
-interface CompanionMeta {
-  readonly id: MascotId
-  readonly name: string
-  readonly title: string
-  readonly roleTagline: string
-  readonly accentColor: string
-}
-
-const COMPANIONS: readonly CompanionMeta[] = [
-  {
-    id: 'grav',
-    name: 'Grav',
-    title: 'Astrolabe Lynx',
-    roleTagline: 'Companion & Coordinator',
-    accentColor: '#F4A261',
-  },
-  {
-    id: 'ada',
-    name: 'Ada',
-    title: 'Origami Owl',
-    roleTagline: 'Study & Coursework Specialist',
-    accentColor: '#81B29A',
-  },
-  {
-    id: 'pixel',
-    name: 'Pixel',
-    title: 'Prismatic Chameleon',
-    roleTagline: 'Visual & UI Design Specialist',
-    accentColor: '#FF7B72',
-  },
-  {
-    id: 'cipher',
-    name: 'Cipher',
-    title: 'Mechanical Beetle',
-    roleTagline: 'Backend, Systems & DB Specialist',
-    accentColor: '#4A89C8',
-  },
-  {
-    id: 'scout',
-    name: 'Scout',
-    title: 'Explorer Jerboa',
-    roleTagline: 'Research & Source Specialist',
-    accentColor: '#E9C46A',
-  },
-]
+const MERIDIAN_META = {
+  name: 'Meridian',
+  title: 'Engineering Companion',
+  roleTagline: 'Grounded study, code, and engineering guidance',
+} as const
 
 const DEFAULT_FLAP_WIDTH = 320
 const MIN_FLAP_WIDTH = 260
@@ -84,7 +44,6 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
   tokens,
   activeCompanion,
   messages,
-  onSelectCompanion,
   onSendMessage,
   onCloseFlap,
   onOpenAdaFolio,
@@ -187,7 +146,6 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
 
   if (!isOpen) return null
 
-  const currentMeta = COMPANIONS.find((c) => c.id === activeCompanion) || COMPANIONS[0]
   const currentConfig = SPECIALIST_CONFIGS[activeCompanion]
 
   const handleSend = () => {
@@ -239,7 +197,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
       data-companion={activeCompanion}
       data-compact={isCompact ? 'true' : 'false'}
       data-width={effectiveWidth}
-      aria-label={`${currentMeta.name} Dialogue Flap`}
+      aria-label="Meridian Dialogue Flap"
       style={{
         position: 'relative',
         width: `${effectiveWidth}px`,
@@ -302,91 +260,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
           }}
         />
       </div>
-      {/* ── 1. COMPANION SELECTION TABS (5 COMPANIONS) ── */}
-      <nav
-        aria-label="Companion Tabs"
-        style={{
-          display: 'flex',
-          backgroundColor: tokens.bgElevated,
-          borderBottom: `1px solid ${tokens.borderHairline}`,
-          padding: '6px 8px 0 8px',
-          gap: '4px',
-          overflowX: 'auto',
-          flexShrink: 0,
-        }}
-      >
-        {COMPANIONS.map((companion) => {
-          const isActive = companion.id === activeCompanion
-          return (
-            <button
-              key={companion.id}
-              id={`flap-tab-${companion.id}`}
-              onClick={() => onSelectCompanion(companion.id)}
-              title={`${companion.name} (${companion.title})`}
-              aria-selected={isActive}
-              style={{
-                flex: 1,
-                minWidth: isCompact ? '42px' : '48px',
-                padding: isCompact ? '4px 2px' : '6px 4px',
-                borderRadius: '6px 6px 0 0',
-                fontSize: isCompact ? '10px' : '11px',
-                fontFamily: tokens.fontMono,
-                fontWeight: isActive ? 700 : 500,
-                border: 'none',
-                borderBottom: isActive ? `2px solid ${companion.accentColor}` : '2px solid transparent',
-                backgroundColor: isActive
-                  ? tokens.name === 'slate'
-                    ? 'rgba(255, 255, 255, 0.06)'
-                    : 'rgba(0, 0, 0, 0.05)'
-                  : 'transparent',
-                color: isActive ? tokens.textPrimary : tokens.textMuted,
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '2px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <CompanionEmblem
-                id={companion.id}
-                size={isCompact ? 18 : 20}
-                color={companion.accentColor}
-                isSelected={isActive}
-              />
-              <span style={{ fontSize: '10px', letterSpacing: '0.02em' }}>{companion.name}</span>
-            </button>
-          )
-        })}
-
-        {/* Close / Fold Button */}
-        <button
-          id="flap-close-btn"
-          onClick={onCloseFlap}
-          title="Fold Dialogue Flap (Esc)"
-          aria-label="Fold Dialogue Flap"
-          style={{
-            backgroundColor: 'transparent',
-            border: 'none',
-            color: tokens.textMuted,
-            cursor: 'pointer',
-            padding: '4px 6px',
-            alignSelf: 'center',
-            marginBottom: '4px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '4px',
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-      </nav>
-
-      {/* ── 2. MERIDIAN IDENTITY & HONEST CONNECTION STATUS ── */}
+      {/* ── 1. MERIDIAN IDENTITY & HONEST CONNECTION STATUS ── */}
       <header
         style={{
           padding: isCompact ? '8px 12px' : '12px 14px',
@@ -479,6 +353,29 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
             />
             <span>{isAiConnected ? 'Connected' : 'Offline'}</span>
           </div>
+          <button
+            id="flap-close-btn"
+            type="button"
+            onClick={onCloseFlap}
+            title="Fold Dialogue Flap (Esc)"
+            aria-label="Fold Dialogue Flap"
+            style={{
+              backgroundColor: 'transparent',
+              border: 'none',
+              color: tokens.textMuted,
+              cursor: 'pointer',
+              padding: '4px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '4px',
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -513,7 +410,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
               minWidth: 0,
             }}
           >
-            <span style={{ color: currentMeta.accentColor, fontWeight: 700 }}>
+            <span style={{ color: tokens.accentBrass, fontWeight: 700 }}>
               {activeWorkspaceContext.collectionType || 'WORKSPACE'}:
             </span>
             <span style={{ color: tokens.textPrimary, fontWeight: 600 }}>
@@ -706,14 +603,14 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
               style={{
                 fontSize: '12px',
                 fontWeight: 600,
-                color: currentMeta.accentColor,
+                color: tokens.accentBrass,
                 marginBottom: '6px',
                 fontFamily: tokens.fontMono,
               }}
             >
-              {currentMeta.name} is online
+              {MERIDIAN_META.name} is online
             </div>
-            {currentConfig?.welcomeMessage || `Ready to assist with ${currentMeta.roleTagline}.`}
+            {currentConfig?.welcomeMessage || `Ready to assist with ${MERIDIAN_META.roleTagline}.`}
           </div>
         )}
 
@@ -734,7 +631,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                 border: `1px solid ${
                   isUser
                     ? tokens.borderFocus
-                    : `${currentMeta.accentColor}33`
+                    : tokens.borderMuted
                 }`,
                 borderRadius: isUser ? '10px 10px 2px 10px' : '10px 10px 10px 2px',
                 padding: isCompact ? '8px 10px' : '9px 12px',
@@ -749,7 +646,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                 style={{
                   fontSize: '9px',
                   fontFamily: tokens.fontMono,
-                  color: isUser ? tokens.accentBrass : currentMeta.accentColor,
+                  color: tokens.accentBrass,
                   marginBottom: '4px',
                   fontWeight: 600,
                   textTransform: 'uppercase',
@@ -758,7 +655,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                   gap: '6px',
                 }}
               >
-                <span>{isUser ? 'You' : `${currentMeta.name} • ${currentMeta.title}`}</span>
+                <span>{isUser ? 'You' : `${MERIDIAN_META.name} • ${MERIDIAN_META.title}`}</span>
                 {msg.timestamp && (
                   <span style={{ color: tokens.textMuted, fontWeight: 400 }}>{msg.timestamp}</span>
                 )}
@@ -804,8 +701,8 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                     marginTop: '8px',
                     padding: '8px 10px',
                     borderRadius: '6px',
-                    backgroundColor: tokens.name === 'slate' ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.05)',
-                    border: `1px solid ${currentMeta.accentColor}44`,
+                    backgroundColor: tokens.bgSurface,
+                    border: `1px solid ${tokens.borderMuted}`,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '6px',
@@ -817,7 +714,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                         fontSize: '9px',
                         fontFamily: tokens.fontMono,
                         fontWeight: 700,
-                        color: currentMeta.accentColor,
+                        color: tokens.accentBrass,
                         letterSpacing: '0.04em',
                         textTransform: 'uppercase',
                       }}
@@ -869,9 +766,9 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                       width: '100%',
                       padding: '6px 10px',
                       borderRadius: '5px',
-                      backgroundColor: `${currentMeta.accentColor}1F`,
-                      border: `1px solid ${currentMeta.accentColor}55`,
-                      color: currentMeta.accentColor,
+                      backgroundColor: tokens.accentBrassLight,
+                      border: `1px solid ${tokens.borderFocus}`,
+                      color: tokens.accentBrass,
                       fontSize: '11px',
                       fontFamily: tokens.fontMono,
                       fontWeight: 600,
@@ -883,10 +780,10 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                       transition: 'background-color 0.15s ease',
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = `${currentMeta.accentColor}33`
+                      e.currentTarget.style.backgroundColor = tokens.selectionBg
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = `${currentMeta.accentColor}1F`
+                      e.currentTarget.style.backgroundColor = tokens.accentBrassLight
                     }}
                   >
                     <span>Open in workspace</span>
@@ -933,7 +830,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                 transition: 'border-color 0.15s ease',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = currentMeta.accentColor
+                e.currentTarget.style.borderColor = tokens.accentBrass
                 e.currentTarget.style.color = tokens.textPrimary
               }}
               onMouseLeave={(e) => {
@@ -965,7 +862,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={`Message ${currentMeta.name}...`}
+          placeholder={`Message ${MERIDIAN_META.name}...`}
           style={{
             flex: 1,
             backgroundColor: tokens.bgSurface,
@@ -981,10 +878,10 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
         <button
           id="flap-send-btn"
           onClick={handleSend}
-          aria-label={`Send to ${currentMeta.name}`}
+          aria-label={`Send to ${MERIDIAN_META.name}`}
           style={{
-            backgroundColor: currentMeta.accentColor,
-            color: tokens.name === 'slate' ? '#101214' : '#FFFFFF',
+            backgroundColor: tokens.accentBrass,
+            color: tokens.textOnAccent,
             border: 'none',
             borderRadius: '6px',
             padding: isCompact ? '0 10px' : '0 12px',

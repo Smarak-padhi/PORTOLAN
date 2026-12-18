@@ -92,7 +92,7 @@ export const SpotlightTourOverlay: React.FC<SpotlightTourOverlayProps> = ({
   const [stepIndex, setStepIndex] = useState(0)
   const [targetRect, setTargetRect] = useState<HighlightRect | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -118,7 +118,7 @@ export const SpotlightTourOverlay: React.FC<SpotlightTourOverlayProps> = ({
     }
     const focusTimer = setTimeout(() => {
       try {
-        closeButtonRef.current?.focus()
+        dialogRef.current?.focus({ preventScroll: true })
       } catch {}
     }, 0)
     return () => clearTimeout(focusTimer)
@@ -212,11 +212,14 @@ export const SpotlightTourOverlay: React.FC<SpotlightTourOverlayProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       id="portolan-spotlight-tour"
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-label={`Interactive Spotlight Tour: ${currentStep.title}`}
       style={{
+        outline: 'none',
         position: 'fixed',
         inset: 0,
         zIndex: 110,
@@ -263,7 +266,6 @@ export const SpotlightTourOverlay: React.FC<SpotlightTourOverlayProps> = ({
             SPOTLIGHT TOUR · {stepIndex + 1} / {steps.length}
           </span>
           <button
-            ref={closeButtonRef}
             type="button"
             onClick={handleClose}
             aria-label="Skip tour"

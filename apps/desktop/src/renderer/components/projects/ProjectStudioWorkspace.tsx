@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { getDesktopBridge } from '../../bridge.js'
+import { PortolanCheckbox, ResizableSplitPane } from '../ui/index.js'
 import type {
   ArchitectureDecisionRecord,
   CodebaseWalkthroughAnswer,
@@ -501,7 +502,7 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
             Project Studio
           </h1>
           <div style={{ fontSize: '12px', color: tokens.textSecondary, marginTop: '2px' }}>
-            Engineering Discovery, ADR Mentorship, Read-Only Repo Intelligence &amp; Defense
+            Project discovery, ADRs, execution milestones, and repo walkthroughs.
           </div>
         </div>
 
@@ -1073,16 +1074,19 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                                 }
                                 style={{ ...inputStyle, flex: '1 1 220px' }}
                               />
-                              <label style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(milestoneConfirmed[m.id])}
-                                  onChange={(e) =>
-                                    setMilestoneConfirmed((prev) => ({ ...prev, [m.id]: e.target.checked }))
-                                  }
-                                />
-                                Manually verified (not AI-only)
-                              </label>
+                              <PortolanCheckbox
+                                size="sm"
+                                accent="success"
+                                checked={Boolean(milestoneConfirmed[m.id])}
+                                onChange={(checked) =>
+                                  setMilestoneConfirmed((prev) => ({ ...prev, [m.id]: checked }))
+                                }
+                                label={
+                                  <span style={{ fontSize: '11px', color: tokens.textSecondary }}>
+                                    Manually verified (not AI-only)
+                                  </span>
+                                }
+                              />
                               <button
                                 type="button"
                                 style={btnPrimaryStyle}
@@ -1236,48 +1240,58 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                       </div>
 
                       {repoLearnData && (
-                        <>
-                          <div style={cardStyle}>
-                            <h3 style={{ margin: '0 0 10px 0', fontSize: '14px' }}>Guided Codebase Walkthrough</h3>
-                            {repoLearnData.walkthrough.map((w) => (
-                              <div key={w.questionId} style={{ marginBottom: '10px', paddingBottom: '8px', borderBottom: `1px solid ${tokens.borderHairline}` }}>
-                                <div style={{ fontSize: '12px', fontWeight: 700 }}>
-                                  {w.question}{' '}
-                                  <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: tokens.accentTelemetry }}>
-                                    [{w.confidence}]
-                                  </span>
-                                </div>
-                                <div style={{ fontSize: '12px', color: tokens.textSecondary, marginTop: '3px' }}>{w.answer}</div>
+                        <div style={{ minHeight: '340px' }}>
+                          <ResizableSplitPane
+                            layoutId="project-repo-split"
+                            direction="horizontal"
+                            defaultRatio={0.52}
+                            minPrimaryPx={240}
+                            minSecondaryPx={240}
+                            primaryLabel="Walkthrough"
+                            secondaryLabel="Diagram & Tours"
+                            primary={
+                              <div style={{ ...cardStyle, marginRight: '8px', height: '100%', boxSizing: 'border-box', overflowY: 'auto' }}>
+                                <h3 style={{ margin: '0 0 10px 0', fontSize: '14px' }}>Guided Codebase Walkthrough</h3>
+                                {repoLearnData.walkthrough.map((w) => (
+                                  <div key={w.questionId} style={{ marginBottom: '10px', paddingBottom: '8px', borderBottom: `1px solid ${tokens.borderHairline}` }}>
+                                    <div style={{ fontSize: '12px', fontWeight: 700 }}>
+                                      {w.question}{' '}
+                                      <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: tokens.accentTelemetry }}>
+                                        [{w.confidence}]
+                                      </span>
+                                    </div>
+                                    <div style={{ fontSize: '12px', color: tokens.textSecondary, marginTop: '3px' }}>{w.answer}</div>
+                                  </div>
+                                ))}
                               </div>
-                            ))}
-                          </div>
-
-                          <div style={cardStyle}>
-                            <h3 style={{ margin: '0 0 8px 0', fontSize: '14px' }}>
-                              Structural Diagram (Mermaid) &amp; .tours/ Export
-                            </h3>
-                            <pre
-                              style={{
-                                backgroundColor: tokens.codeBg,
-                                border: `1px solid ${tokens.codeBorder}`,
-                                padding: '10px',
-                                borderRadius: '6px',
-                                fontSize: '11px',
-                                fontFamily: tokens.fontMono,
-                                overflowX: 'auto',
-                              }}
-                            >
-                              {repoLearnData.mermaidDiagram}
-                            </pre>
-                            <div style={{ fontSize: '11px', color: tokens.textMuted, marginTop: '8px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                              <span>
-                                CodeTour steps: {repoLearnData.codeTour.steps.length} · Bounded Brief ready (
-                                {repoLearnData.implementationBrief.markdown.length} chars)
-                              </span>
-                              <button
-                                type="button"
-                                style={btnGhostStyle}
-                                onClick={() =>
+                            }
+                            secondary={
+                              <div style={{ ...cardStyle, marginLeft: '8px', height: '100%', boxSizing: 'border-box', overflowY: 'auto' }}>
+                                <h3 style={{ margin: '0 0 8px 0', fontSize: '14px' }}>
+                                  Structural Diagram (Mermaid) &amp; .tours/ Export
+                                </h3>
+                                <pre
+                                  style={{
+                                    backgroundColor: tokens.codeBg,
+                                    border: `1px solid ${tokens.codeBorder}`,
+                                    padding: '10px',
+                                    borderRadius: '6px',
+                                    fontSize: '11px',
+                                    fontFamily: tokens.fontMono,
+                                    overflowX: 'auto',
+                                  }}
+                                >
+                                  {repoLearnData.mermaidDiagram}
+                                </pre>
+                                <div style={{ fontSize: '11px', color: tokens.textMuted, marginTop: '8px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                  <span>
+                                    CodeTour steps: {repoLearnData.codeTour.steps.length} · Bounded Brief ready (
+                                    {repoLearnData.implementationBrief.markdown.length} chars)
+                                  </span>
+                                  <button
+                                    type="button"
+                                    style={btnGhostStyle}
+                                    onClick={() =>
                                   handleCopyText(
                                     '.tours/ JSON',
                                     JSON.stringify(repoLearnData.codeTour, null, 2)
@@ -1300,7 +1314,9 @@ export const ProjectStudioWorkspace: React.FC<ProjectStudioWorkspaceProps> = ({
                               </button>
                             </div>
                           </div>
-                        </>
+                            }
+                          />
+                        </div>
                       )}
                     </>
                   )}

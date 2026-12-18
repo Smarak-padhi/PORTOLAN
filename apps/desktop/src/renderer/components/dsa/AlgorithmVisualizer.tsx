@@ -342,9 +342,9 @@ interface AlgorithmVisualizerProps {
 const btnStyle: React.CSSProperties = {
   padding: '5px 10px',
   borderRadius: '6px',
-  border: '1px solid #334155',
-  backgroundColor: 'rgba(15, 23, 42, 0.7)',
-  color: '#e2e8f0',
+  border: '1px solid var(--portolan-border-muted)',
+  backgroundColor: 'var(--portolan-bg-elevated)',
+  color: 'var(--portolan-text-primary)',
   cursor: 'pointer',
   fontSize: '12px',
 }
@@ -385,17 +385,17 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
       data-testid="dsa-algorithm-visualizer"
       style={{
         borderRadius: '8px',
-        border: '1px solid #334155',
-        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+        border: '1px solid var(--portolan-border-muted)',
+        backgroundColor: 'var(--portolan-bg-surface)',
         padding: '14px',
         fontSize: '12px',
-        color: '#e2e8f0',
+        color: 'var(--portolan-text-primary)',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontWeight: 600, fontSize: '14px', color: '#f8fafc' }}>{viz.title}</div>
-          <div style={{ fontSize: '11px', color: '#94a3b8' }}>{viz.subtitle}</div>
+          <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--portolan-text-primary)' }}>{viz.title}</div>
+          <div style={{ fontSize: '11px', color: 'var(--portolan-text-muted)' }}>{viz.subtitle}</div>
         </div>
         <select
           aria-label="Select algorithm visualization"
@@ -407,11 +407,11 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
           }}
           style={{
             borderRadius: '6px',
-            border: '1px solid #334155',
+            border: '1px solid var(--portolan-border-muted)',
             padding: '4px 8px',
             fontSize: '12px',
-            backgroundColor: '#0f172a',
-            color: '#f8fafc',
+            backgroundColor: 'var(--portolan-bg-main)',
+            color: 'var(--portolan-text-primary)',
           }}
         >
           <option value="array">Array & Prefix</option>
@@ -437,14 +437,14 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
               style={{
                 padding: '6px 10px',
                 borderRadius: '6px',
-                border: `1px solid ${isActive ? '#38bdf8' : isSecondary ? '#f59e0b' : '#334155'}`,
+                border: `1px solid ${isActive ? 'var(--portolan-accent-telemetry)' : isSecondary ? 'var(--portolan-accent-warning)' : 'var(--portolan-border-muted)'}`,
                 backgroundColor: isActive
-                  ? 'rgba(56, 189, 248, 0.2)'
+                  ? 'var(--portolan-accent-telemetry-bg)'
                   : isSecondary
-                  ? 'rgba(245, 158, 11, 0.16)'
-                  : 'rgba(30, 41, 59, 0.6)',
-                fontFamily: 'monospace',
-                color: '#f8fafc',
+                  ? 'var(--portolan-accent-brass-light)'
+                  : 'var(--portolan-bg-elevated)',
+                fontFamily: 'var(--portolan-font-mono)',
+                color: 'var(--portolan-text-primary)',
               }}
             >
               {String(val)}
@@ -454,7 +454,7 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
       </div>
 
       {current.auxLabel && (
-        <div style={{ marginBottom: '8px', fontSize: '11px', fontFamily: 'monospace', color: '#cbd5e1' }}>
+        <div style={{ marginBottom: '8px', fontSize: '11px', fontFamily: 'var(--portolan-font-mono)', color: 'var(--portolan-text-secondary)' }}>
           {current.auxLabel}: [{(current.auxValues ?? []).map(String).join(', ')}]
         </div>
       )}
@@ -465,8 +465,8 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
           margin: '0 0 10px 0',
           padding: '8px 10px',
           borderRadius: '6px',
-          backgroundColor: 'rgba(30, 41, 59, 0.65)',
-          color: '#e2e8f0',
+          backgroundColor: 'var(--portolan-bg-elevated)',
+          color: 'var(--portolan-text-primary)',
         }}
       >
         <strong>
@@ -493,7 +493,7 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             if (stepIdx + 1 >= viz.steps.length) setStepIdx(0)
             setPlaying((p) => !p)
           }}
-          style={{ ...btnStyle, borderColor: '#38bdf8', color: '#38bdf8', fontWeight: 600 }}
+          style={{ ...btnStyle, borderColor: 'var(--portolan-accent-telemetry)', color: 'var(--portolan-accent-telemetry)', fontWeight: 600 }}
         >
           {playing ? 'Pause' : 'Play'}
         </button>
@@ -526,10 +526,10 @@ export const AlgorithmVisualizer: React.FC<AlgorithmVisualizerProps> = ({
             onChange={(e) => setSpeedMs(Number(e.target.value))}
             style={{
               borderRadius: '6px',
-              border: '1px solid #334155',
+              border: '1px solid var(--portolan-border-muted)',
               padding: '3px 6px',
-              backgroundColor: '#0f172a',
-              color: '#f8fafc',
+              backgroundColor: 'var(--portolan-bg-main)',
+              color: 'var(--portolan-text-primary)',
             }}
           >
             <option value={1600}>0.7x</option>

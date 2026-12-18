@@ -1,19 +1,84 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { SurfaceMode } from '../studio/InstrumentSpine.js'
 import { getDesktopBridge } from '../../bridge.js'
 import type { CompassDisposition, DailyCompassSummary } from '@portolan/domain'
-import { Compass, ArrowRight, Clock, X, ArrowUp, CheckCircle2, User, AlertTriangle, Check, RotateCcw, BookOpen } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowRight,
+  Clock,
+  X,
+  ArrowUp,
+  CheckCircle2,
+  User,
+  AlertTriangle,
+  Check,
+  RotateCcw,
+  BookOpen,
+  GripVertical,
+} from 'lucide-react'
 import { MeridianAvatar } from '../brand/MeridianAvatar.js'
+import {
+  PortolanCheckbox,
+  SelectiveShinyButton,
+  PortolanToast,
+  type PortolanToastItem,
+} from '../ui/index.js'
 
 export interface DailyCompassViewProps {
   readonly tokens: FolioThemeTokens
+  readonly profileId?: string | null
   readonly onNavigateSurface: (surface: SurfaceMode) => void
   readonly onOpenPassportModal: () => void
 }
 
+function getOrderStorageKey(profileId?: string | null): string {
+  return `portolan_compass_order_${profileId || 'default'}`
+}
+
+function getDurationStorageKey(profileId?: string | null): string {
+  return `portolan_compass_duration_${profileId || 'default'}`
+}
+
+function loadStoredOrder(profileId?: string | null): string[] {
+  try {
+    if (typeof localStorage === 'undefined') return []
+    const raw = localStorage.getItem(getOrderStorageKey(profileId))
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function saveStoredOrder(order: string[], profileId?: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(getOrderStorageKey(profileId), JSON.stringify(order))
+  } catch {}
+}
+
+function loadDurationOverrides(profileId?: string | null): Record<string, number> {
+  try {
+    if (typeof localStorage === 'undefined') return {}
+    const raw = localStorage.getItem(getDurationStorageKey(profileId))
+    const parsed = raw ? JSON.parse(raw) : {}
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveDurationOverrides(map: Record<string, number>, profileId?: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(getDurationStorageKey(profileId), JSON.stringify(map))
+  } catch {}
+}
+
 export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
   tokens,
+  profileId,
   onNavigateSurface,
   onOpenPassportModal,
 }) => {
@@ -22,32 +87,48 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
   const [availableMinutesInput, setAvailableMinutesInput] = useState<string>('')
   const [appliedMinutes, setAppliedMinutes] = useState<number | undefined>(undefined)
   const [loading, setLoading] = useState(true)
+  const [manualOrder, setManualOrder] = useState<string[]>(() => loadStoredOrder(profileId))
+  const [durationOverrides, setDurationOverrides] = useState<Record<string, number>>(() =>
+    loadDurationOverrides(profileId)
+  )
+  const [editingDurationId, setEditingDurationId] = useState<string | null>(null)
+  const [editingDurationVal, setEditingDurationVal] = useState<string>('')
+  const [draggedId, setDraggedId] = useState<string | null>(null)
+  const [toast, setToast] = useState<PortolanToastItem | null>(null)
 
-  const loadCompass = useCallback(async (overrideMinutes?: number) => {
-    const bridge = getDesktopBridge()
-    if (!bridge) {
-      setLoading(false)
-      return
-    }
-    try {
-      if (bridge.getDailyCompass) {
-        const mins = overrideMinutes !== undefined ? overrideMinutes : appliedMinutes
-        setSummary(
-          await bridge.getDailyCompass(
-            mins !== undefined && Number.isFinite(mins) && mins >= 0
-              ? { availableMinutesToday: mins }
-              : undefined
+  useEffect(() => {
+    setManualOrder(loadStoredOrder(profileId))
+    setDurationOverrides(loadDurationOverrides(profileId))
+  }, [profileId])
+
+  const loadCompass = useCallback(
+    async (overrideMinutes?: number) => {
+      const bridge = getDesktopBridge()
+      if (!bridge) {
+        setLoading(false)
+        return
+      }
+      try {
+        if (bridge.getDailyCompass) {
+          const mins = overrideMinutes !== undefined ? overrideMinutes : appliedMinutes
+          setSummary(
+            await bridge.getDailyCompass(
+              mins !== undefined && Number.isFinite(mins) && mins >= 0
+                ? { availableMinutesToday: mins }
+                : undefined
+            )
           )
-        )
+        }
+        if (bridge.getPersonalCompass) {
+          const p = await bridge.getPersonalCompass()
+          setDomainLabel(p.engineeringDomain || p.branch || null)
+        }
+      } finally {
+        setLoading(false)
       }
-      if (bridge.getPersonalCompass) {
-        const p = await bridge.getPersonalCompass()
-        setDomainLabel(p.engineeringDomain || p.branch || null)
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [appliedMinutes])
+    },
+    [appliedMinutes]
+  )
 
   const handleApplyMinutes = () => {
     const trimmed = availableMinutesInput.trim()
@@ -67,12 +148,102 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
     void loadCompass()
   }, [loadCompass])
 
-  const handleDisposition = async (itemId: string, disposition: CompassDisposition) => {
+  const handleDisposition = async (
+    itemId: string,
+    disposition: CompassDisposition,
+    itemTitle?: string,
+    previousDisposition?: CompassDisposition
+  ) => {
     const bridge = getDesktopBridge()
     if (!bridge?.setDailyCompassDisposition) return
     await bridge.setDailyCompassDisposition(itemId, disposition)
     await loadCompass()
+
+    if (disposition === 'COMPLETED' && itemTitle) {
+      setToast({
+        id: `complete_${itemId}_${Date.now()}`,
+        message: `Completed "${itemTitle}"`,
+        tone: 'success',
+        actionLabel: 'Undo',
+        onAction: () => {
+          void handleDisposition(itemId, previousDisposition ?? 'PENDING')
+        },
+      })
+    } else if (disposition === 'POSTPONED' && itemTitle) {
+      setToast({
+        id: `postpone_${itemId}_${Date.now()}`,
+        message: `Postponed "${itemTitle}"`,
+        tone: 'info',
+        actionLabel: 'Undo',
+        onAction: () => {
+          void handleDisposition(itemId, previousDisposition ?? 'PENDING')
+        },
+      })
+    }
   }
+
+  const orderedRecommendations = useMemo(() => {
+    const recs = summary?.recommendations ?? []
+    if (recs.length <= 1 || manualOrder.length === 0) return recs
+    const rank = new Map<string, number>()
+    manualOrder.forEach((id, idx) => rank.set(id, idx))
+    return [...recs].sort((a, b) => {
+      const ra = rank.get(a.id)
+      const rb = rank.get(b.id)
+      if (ra !== undefined && rb !== undefined) return ra - rb
+      if (ra !== undefined) return -1
+      if (rb !== undefined) return 1
+      return 0
+    })
+  }, [summary?.recommendations, manualOrder])
+
+  const commitOrder = (nextIds: string[]) => {
+    setManualOrder(nextIds)
+    saveStoredOrder(nextIds, profileId)
+  }
+
+  const moveRecommendation = (id: string, delta: -1 | 1) => {
+    const currentIds = orderedRecommendations.map((r) => r.id)
+    const idx = currentIds.indexOf(id)
+    if (idx < 0) return
+    const targetIdx = idx + delta
+    if (targetIdx < 0 || targetIdx >= currentIds.length) return
+    const next = [...currentIds]
+    const [moved] = next.splice(idx, 1)
+    next.splice(targetIdx, 0, moved)
+    commitOrder(next)
+  }
+
+  const dropRecommendationOn = (targetId: string) => {
+    if (!draggedId || draggedId === targetId) return
+    const currentIds = orderedRecommendations.map((r) => r.id)
+    const fromIdx = currentIds.indexOf(draggedId)
+    const toIdx = currentIds.indexOf(targetId)
+    if (fromIdx < 0 || toIdx < 0) return
+    const next = [...currentIds]
+    const [moved] = next.splice(fromIdx, 1)
+    next.splice(toIdx, 0, moved)
+    commitOrder(next)
+    setDraggedId(null)
+  }
+
+  const saveItemDuration = (id: string) => {
+    const parsed = Number(editingDurationVal.trim())
+    if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 480) {
+      const next = { ...durationOverrides, [id]: Math.round(parsed) }
+      setDurationOverrides(next)
+      saveDurationOverrides(next, profileId)
+    }
+    setEditingDurationId(null)
+  }
+
+  const hasNonZeroProgress = Boolean(
+    summary &&
+      (summary.genuineProgress.totalTrackedSkills > 0 ||
+        summary.genuineProgress.independentOrHigherCount > 0 ||
+        summary.genuineProgress.retainedCount > 0 ||
+        summary.timeBudget.allocatedMinutes > 0)
+  )
 
   return (
     <div
@@ -88,7 +259,7 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
       }}
     >
       <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {/* Approved Hero Banner ("Your course today") */}
+        {/* Hero Banner ("Your course today") */}
         <div
           style={{
             padding: '22px 24px',
@@ -128,34 +299,28 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
               Your course today
             </h1>
             <p style={{ margin: 0, fontSize: '13px', color: tokens.textSecondary }}>
-              A focused plan for steady progress, from study to next step.
+              Grounded daily priorities from your courses, deadlines, and FSRS retention schedule.
             </p>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '6px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
+              <SelectiveShinyButton
                 id="compass-primary-cta"
                 onClick={() => {
-                  const top = summary?.recommendations.find((r) => r.disposition !== 'COMPLETED' && r.disposition !== 'DISMISSED')
+                  const top = orderedRecommendations.find(
+                    (r) => r.disposition !== 'COMPLETED' && r.disposition !== 'DISMISSED'
+                  )
                   onNavigateSurface(top ? top.targetSurface : 'COURSES')
                 }}
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
                   padding: '10px 18px',
                   borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: tokens.accentBrass,
-                  color: tokens.textOnAccent,
                   fontSize: '13.5px',
                   fontWeight: 700,
-                  cursor: 'pointer',
                 }}
               >
                 <BookOpen size={16} />
                 <span>Start study session</span>
                 <ArrowRight size={15} />
-              </button>
+              </SelectiveShinyButton>
               <button
                 type="button"
                 onClick={onOpenPassportModal}
@@ -183,41 +348,98 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
           </div>
         </div>
 
-        {/* Genuine Progress Summary (Zero streaks, zero fabricated scores) */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '12px',
-          }}
-        >
-          <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
-            <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Tracked Skills</div>
-            <div style={{ fontSize: '22px', fontWeight: 700 }}>
-              {summary?.genuineProgress.totalTrackedSkills ?? 0}
+        {/* Genuine Progress Summary (only show KPI grid when populated; otherwise compact time-budget bar) */}
+        {hasNonZeroProgress ? (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '12px',
+            }}
+          >
+            <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+              <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Tracked Skills</div>
+              <div style={{ fontSize: '22px', fontWeight: 700 }}>
+                {summary?.genuineProgress.totalTrackedSkills ?? 0}
+              </div>
+            </div>
+            <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+              <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Independent Demonstrations</div>
+              <div style={{ fontSize: '22px', fontWeight: 700, color: tokens.accentTelemetry }}>
+                {summary?.genuineProgress.independentOrHigherCount ?? 0}
+              </div>
+            </div>
+            <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+              <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Delayed Retained (&ge;7d)</div>
+              <div style={{ fontSize: '22px', fontWeight: 700, color: tokens.accentSuccess }}>
+                {summary?.genuineProgress.retainedCount ?? 0}
+              </div>
+            </div>
+            <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
+              <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Allocated Time</div>
+              <div style={{ fontSize: '22px', fontWeight: 700, color: tokens.accentBrass }}>
+                {summary?.timeBudget.allocatedMinutes ?? 0}m
+                {summary?.timeBudget.availableMinutesToday !== null && summary?.timeBudget.availableMinutesToday !== undefined
+                  ? ` / ${summary.timeBudget.availableMinutesToday}m`
+                  : ''}
+              </div>
+              <div style={{ marginTop: '6px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Budget (min)"
+                  value={availableMinutesInput}
+                  onChange={(e) => setAvailableMinutesInput(e.target.value)}
+                  aria-label="Available minutes today"
+                  style={{
+                    width: '96px',
+                    padding: '3px 6px',
+                    borderRadius: '4px',
+                    border: `1px solid ${tokens.borderMuted}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textPrimary,
+                    fontSize: '11px',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyMinutes}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '4px',
+                    border: `1px solid ${tokens.borderMuted}`,
+                    backgroundColor: tokens.bgMain,
+                    color: tokens.textSecondary,
+                    fontSize: '11px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Apply
+                </button>
+              </div>
             </div>
           </div>
-          <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
-            <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Independent Demonstrations</div>
-            <div style={{ fontSize: '22px', fontWeight: 700, color: '#56B6C2' }}>
-              {summary?.genuineProgress.independentOrHigherCount ?? 0}
-            </div>
-          </div>
-          <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
-            <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Delayed Retained (&ge;7d)</div>
-            <div style={{ fontSize: '22px', fontWeight: 700, color: '#81B29A' }}>
-              {summary?.genuineProgress.retainedCount ?? 0}
-            </div>
-          </div>
-          <div style={{ padding: '14px', borderRadius: '8px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: tokens.bgSurface }}>
-            <div style={{ fontSize: '11px', color: tokens.textMuted, marginBottom: '4px' }}>Allocated Time</div>
-            <div style={{ fontSize: '22px', fontWeight: 700, color: '#D4A373' }}>
-              {summary?.timeBudget.allocatedMinutes ?? 0}m
+        ) : (
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: '8px',
+              border: `1px solid ${tokens.borderHairline}`,
+              backgroundColor: tokens.bgSurface,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ fontSize: '12px', color: tokens.textSecondary }}>
+              Daily time budget
               {summary?.timeBudget.availableMinutesToday !== null && summary?.timeBudget.availableMinutesToday !== undefined
-                ? ` / ${summary.timeBudget.availableMinutesToday}m`
+                ? ` (${summary.timeBudget.availableMinutesToday}m)`
                 : ''}
-            </div>
-            <div style={{ marginTop: '6px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+            </span>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <input
                 type="number"
                 min={0}
@@ -226,25 +448,25 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
                 onChange={(e) => setAvailableMinutesInput(e.target.value)}
                 aria-label="Available minutes today"
                 style={{
-                  width: '96px',
-                  padding: '3px 6px',
+                  width: '100px',
+                  padding: '4px 8px',
                   borderRadius: '4px',
                   border: `1px solid ${tokens.borderMuted}`,
                   backgroundColor: tokens.bgMain,
                   color: tokens.textPrimary,
-                  fontSize: '11px',
+                  fontSize: '11.5px',
                 }}
               />
               <button
                 type="button"
                 onClick={handleApplyMinutes}
                 style={{
-                  padding: '3px 8px',
+                  padding: '4px 10px',
                   borderRadius: '4px',
                   border: `1px solid ${tokens.borderMuted}`,
                   backgroundColor: tokens.bgMain,
                   color: tokens.textSecondary,
-                  fontSize: '11px',
+                  fontSize: '11.5px',
                   cursor: 'pointer',
                 }}
               >
@@ -252,7 +474,7 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Time Conflicts Notice */}
         {summary && summary.timeConflicts.length > 0 && (
@@ -260,14 +482,14 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
             style={{
               padding: '12px 14px',
               borderRadius: '8px',
-              border: '1px solid rgba(224, 108, 117, 0.45)',
-              backgroundColor: 'rgba(224, 108, 117, 0.08)',
+              border: `1px solid ${tokens.accentDanger}`,
+              backgroundColor: tokens.bgSurface,
               display: 'flex',
               flexDirection: 'column',
               gap: '6px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: '#E06C75' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: tokens.accentDanger }}>
               <AlertTriangle size={14} /> Time Budget &amp; Schedule Conflicts
             </div>
             {summary.timeConflicts.map((c, idx) => (
@@ -286,7 +508,7 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
 
           {loading ? (
             <div style={{ fontSize: '13px', color: tokens.textMuted }}>Loading Daily Compass...</div>
-          ) : !summary || summary.recommendations.length === 0 ? (
+          ) : !summary || orderedRecommendations.length === 0 ? (
             <div
               id="daily-compass-empty"
               style={{
@@ -302,100 +524,258 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
                 Your Daily Compass is clear
               </div>
               <div>
-                Add a course PDF in Courses, create flashcards in Ada Study Folio, or set learning goals in
+                Add a course PDF in Courses, create flashcards in Study Folio, or set learning goals in
                 your Engineering Passport to generate grounded daily priorities.
               </div>
             </div>
           ) : (
-            summary.recommendations.map((rec) => (
-              <div
-                key={rec.id}
-                style={{
-                  padding: '14px 16px',
-                  borderRadius: '8px',
-                  border: `1px solid ${rec.disposition === 'PRIORITIZED' ? '#D4A373' : tokens.borderHairline}`,
-                  backgroundColor: tokens.bgSurface,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '14px',
-                  flexWrap: 'wrap',
-                }}
-              >
-                <div style={{ flex: 1, minWidth: '240px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                    <CheckCircle2 size={14} color="#D4A373" />
-                    <span style={{ fontWeight: 600, fontSize: '13.5px', color: tokens.textPrimary }}>
-                      {rec.title}
+            orderedRecommendations.map((rec, idx) => {
+              const isCompleted = rec.disposition === 'COMPLETED'
+              const effectiveMinutes = durationOverrides[rec.id] ?? rec.estimatedMinutes
+
+              return (
+                <div
+                  key={rec.id}
+                  draggable
+                  onDragStart={() => setDraggedId(rec.id)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => dropRecommendationOn(rec.id)}
+                  onDragEnd={() => setDraggedId(null)}
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '8px',
+                    border: `1px solid ${rec.disposition === 'PRIORITIZED' ? tokens.accentBrass : tokens.borderHairline}`,
+                    backgroundColor: tokens.bgSurface,
+                    opacity: isCompleted ? 0.72 : 1,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: '240px', display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                    <span
+                      aria-hidden="true"
+                      title="Drag to reorder"
+                      style={{
+                        color: tokens.textMuted,
+                        cursor: 'grab',
+                        paddingTop: '2px',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <GripVertical size={15} />
                     </span>
-                    <span style={{ fontSize: '10.5px', fontFamily: tokens.fontMono, color: tokens.textMuted }}>
-                      ~{rec.estimatedMinutes}m
-                    </span>
-                    {rec.fitsInBudget === false && (
-                      <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: '#E06C75' }}>
-                        DEFERRED (OVER BUDGET)
-                      </span>
+
+                    <div style={{ paddingTop: '2px', flexShrink: 0 }}>
+                      <PortolanCheckbox
+                        checked={isCompleted}
+                        ariaLabel={`Mark ${rec.title} as completed`}
+                        onChange={(checked) =>
+                          void handleDisposition(
+                            rec.id,
+                            checked ? 'COMPLETED' : 'PENDING',
+                            rec.title,
+                            rec.disposition
+                          )
+                        }
+                      />
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontWeight: 600,
+                            fontSize: '13.5px',
+                            color: tokens.textPrimary,
+                            textDecoration: isCompleted ? 'line-through' : 'none',
+                          }}
+                        >
+                          {rec.title}
+                        </span>
+
+                        {editingDurationId === rec.id ? (
+                          <input
+                            type="number"
+                            min={5}
+                            max={480}
+                            autoFocus
+                            aria-label={`Edit duration for ${rec.title}`}
+                            value={editingDurationVal}
+                            onChange={(e) => setEditingDurationVal(e.target.value)}
+                            onBlur={() => saveItemDuration(rec.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveItemDuration(rec.id)
+                              if (e.key === 'Escape') setEditingDurationId(null)
+                            }}
+                            style={{
+                              width: '60px',
+                              padding: '1px 5px',
+                              borderRadius: '4px',
+                              border: `1px solid ${tokens.borderFocus}`,
+                              backgroundColor: tokens.bgMain,
+                              color: tokens.textPrimary,
+                              fontSize: '10.5px',
+                              fontFamily: tokens.fontMono,
+                            }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            title="Click to adjust estimated duration"
+                            onClick={() => {
+                              setEditingDurationId(rec.id)
+                              setEditingDurationVal(String(effectiveMinutes))
+                            }}
+                            style={{
+                              fontSize: '10.5px',
+                              fontFamily: tokens.fontMono,
+                              color: tokens.textMuted,
+                              background: 'transparent',
+                              border: `1px dashed ${tokens.borderHairline}`,
+                              borderRadius: '4px',
+                              padding: '1px 5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            ~{effectiveMinutes}m
+                          </button>
+                        )}
+
+                        {rec.fitsInBudget === false && (
+                          <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: tokens.accentDanger }}>
+                            DEFERRED (OVER BUDGET)
+                          </span>
+                        )}
+                        {rec.disposition !== 'PENDING' && (
+                          <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
+                            {rec.disposition}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '12px', color: tokens.textMuted }}>{rec.rationale}</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                    {orderedRecommendations.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          title="Move up"
+                          aria-label={`Move ${rec.title} up`}
+                          onClick={() => moveRecommendation(rec.id, -1)}
+                          style={{
+                            padding: '5px 6px',
+                            borderRadius: '5px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: idx === 0 ? tokens.textMuted : tokens.textSecondary,
+                            opacity: idx === 0 ? 0.45 : 1,
+                            cursor: idx === 0 ? 'not-allowed' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === orderedRecommendations.length - 1}
+                          title="Move down"
+                          aria-label={`Move ${rec.title} down`}
+                          onClick={() => moveRecommendation(rec.id, 1)}
+                          style={{
+                            padding: '5px 6px',
+                            borderRadius: '5px',
+                            border: `1px solid ${tokens.borderMuted}`,
+                            backgroundColor: tokens.bgMain,
+                            color: idx === orderedRecommendations.length - 1 ? tokens.textMuted : tokens.textSecondary,
+                            opacity: idx === orderedRecommendations.length - 1 ? 0.45 : 1,
+                            cursor: idx === orderedRecommendations.length - 1 ? 'not-allowed' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                      </>
+                    )}
+
+                    {rec.disposition !== 'ACCEPTED' && rec.disposition !== 'COMPLETED' && (
+                      <button
+                        type="button"
+                        title="Accept"
+                        aria-label={`Accept ${rec.title}`}
+                        onClick={() => void handleDisposition(rec.id, 'ACCEPTED', rec.title, rec.disposition)}
+                        style={{
+                          padding: '5px 8px',
+                          borderRadius: '5px',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          backgroundColor: tokens.bgMain,
+                          color: tokens.accentTelemetry,
+                          fontSize: '11px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                        }}
+                      >
+                        <Check size={12} /> Accept
+                      </button>
+                    )}
+                    {rec.disposition !== 'COMPLETED' && (
+                      <button
+                        type="button"
+                        title="Complete"
+                        aria-label={`Complete ${rec.title}`}
+                        onClick={() => void handleDisposition(rec.id, 'COMPLETED', rec.title, rec.disposition)}
+                        style={{
+                          padding: '5px 8px',
+                          borderRadius: '5px',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          backgroundColor: tokens.bgMain,
+                          color: tokens.accentSuccess,
+                          fontSize: '11px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                        }}
+                      >
+                        <CheckCircle2 size={12} /> Complete
+                      </button>
                     )}
                     {rec.disposition !== 'PENDING' && (
-                      <span style={{ fontSize: '10px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
-                        {rec.disposition}
-                      </span>
+                      <button
+                        type="button"
+                        title="Reopen"
+                        aria-label={`Reopen ${rec.title}`}
+                        onClick={() => void handleDisposition(rec.id, 'PENDING')}
+                        style={{
+                          padding: '5px 8px',
+                          borderRadius: '5px',
+                          border: `1px solid ${tokens.borderMuted}`,
+                          backgroundColor: tokens.bgMain,
+                          color: tokens.textSecondary,
+                          fontSize: '11px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                        }}
+                      >
+                        <RotateCcw size={12} /> Reopen
+                      </button>
                     )}
-                  </div>
-                  <div style={{ fontSize: '12px', color: tokens.textMuted }}>{rec.rationale}</div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  {rec.disposition !== 'ACCEPTED' && rec.disposition !== 'COMPLETED' && (
                     <button
                       type="button"
-                      title="Accept"
-                      aria-label={`Accept ${rec.title}`}
-                      onClick={() => void handleDisposition(rec.id, 'ACCEPTED')}
-                      style={{
-                        padding: '5px 8px',
-                        borderRadius: '5px',
-                        border: `1px solid ${tokens.borderMuted}`,
-                        backgroundColor: tokens.bgMain,
-                        color: '#56B6C2',
-                        fontSize: '11px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '3px',
-                      }}
-                    >
-                      <Check size={12} /> Accept
-                    </button>
-                  )}
-                  {rec.disposition !== 'COMPLETED' && (
-                    <button
-                      type="button"
-                      title="Complete"
-                      aria-label={`Complete ${rec.title}`}
-                      onClick={() => void handleDisposition(rec.id, 'COMPLETED')}
-                      style={{
-                        padding: '5px 8px',
-                        borderRadius: '5px',
-                        border: `1px solid ${tokens.borderMuted}`,
-                        backgroundColor: tokens.bgMain,
-                        color: '#81B29A',
-                        fontSize: '11px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '3px',
-                      }}
-                    >
-                      <CheckCircle2 size={12} /> Complete
-                    </button>
-                  )}
-                  {rec.disposition !== 'PENDING' && (
-                    <button
-                      type="button"
-                      title="Reopen"
-                      aria-label={`Reopen ${rec.title}`}
-                      onClick={() => void handleDisposition(rec.id, 'PENDING')}
+                      title="Prioritize"
+                      aria-label={`Prioritize ${rec.title}`}
+                      onClick={() => void handleDisposition(rec.id, 'PRIORITIZED')}
                       style={{
                         padding: '5px 8px',
                         borderRadius: '5px',
@@ -409,95 +789,77 @@ export const DailyCompassView: React.FC<DailyCompassViewProps> = ({
                         gap: '3px',
                       }}
                     >
-                      <RotateCcw size={12} /> Reopen
+                      <ArrowUp size={12} /> Prioritize
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    title="Prioritize"
-                    aria-label={`Prioritize ${rec.title}`}
-                    onClick={() => void handleDisposition(rec.id, 'PRIORITIZED')}
-                    style={{
-                      padding: '5px 8px',
-                      borderRadius: '5px',
-                      border: `1px solid ${tokens.borderMuted}`,
-                      backgroundColor: tokens.bgMain,
-                      color: tokens.textSecondary,
-                      fontSize: '11px',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                    }}
-                  >
-                    <ArrowUp size={12} /> Prioritize
-                  </button>
-                  <button
-                    type="button"
-                    title="Postpone"
-                    aria-label={`Postpone ${rec.title}`}
-                    onClick={() => void handleDisposition(rec.id, 'POSTPONED')}
-                    style={{
-                      padding: '5px 8px',
-                      borderRadius: '5px',
-                      border: `1px solid ${tokens.borderMuted}`,
-                      backgroundColor: tokens.bgMain,
-                      color: tokens.textSecondary,
-                      fontSize: '11px',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                    }}
-                  >
-                    <Clock size={12} /> Postpone
-                  </button>
-                  <button
-                    type="button"
-                    title="Dismiss"
-                    aria-label={`Dismiss ${rec.title}`}
-                    onClick={() => void handleDisposition(rec.id, 'DISMISSED')}
-                    style={{
-                      padding: '5px 8px',
-                      borderRadius: '5px',
-                      border: `1px solid ${tokens.borderMuted}`,
-                      backgroundColor: tokens.bgMain,
-                      color: tokens.textMuted,
-                      fontSize: '11px',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <X size={12} />
-                  </button>
-                  {rec.targetSurface !== 'COMPASS' && (
                     <button
                       type="button"
-                      onClick={() => onNavigateSurface(rec.targetSurface)}
+                      title="Postpone"
+                      aria-label={`Postpone ${rec.title}`}
+                      onClick={() => void handleDisposition(rec.id, 'POSTPONED', rec.title, rec.disposition)}
                       style={{
-                        padding: '5px 10px',
+                        padding: '5px 8px',
                         borderRadius: '5px',
-                        border: 'none',
-                        backgroundColor: tokens.accentBrass,
-                        color: '#101214',
-                        fontWeight: 600,
-                        fontSize: '11.5px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: tokens.textSecondary,
+                        fontSize: '11px',
                         cursor: 'pointer',
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '4px',
+                        gap: '3px',
                       }}
                     >
-                      Open <ArrowRight size={12} />
+                      <Clock size={12} /> Postpone
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      title="Dismiss"
+                      aria-label={`Dismiss ${rec.title}`}
+                      onClick={() => void handleDisposition(rec.id, 'DISMISSED')}
+                      style={{
+                        padding: '5px 8px',
+                        borderRadius: '5px',
+                        border: `1px solid ${tokens.borderMuted}`,
+                        backgroundColor: tokens.bgMain,
+                        color: tokens.textMuted,
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <X size={12} />
+                    </button>
+                    {rec.targetSurface !== 'COMPASS' && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateSurface(rec.targetSurface)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '5px',
+                          border: 'none',
+                          backgroundColor: tokens.accentBrass,
+                          color: tokens.textOnAccent,
+                          fontWeight: 600,
+                          fontSize: '11.5px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                      >
+                        Open <ArrowRight size={12} />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
       </div>
+
+      <PortolanToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   )
 }

@@ -370,7 +370,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
           >
             <div>
               <div style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass, fontWeight: 700 }}>
-                ADA STUDY FOLIO
+                STUDY FOLIO
               </div>
               <div style={{ fontSize: '13px', fontWeight: 600, color: tokens.textPrimary }}>
                 Curriculum Index
