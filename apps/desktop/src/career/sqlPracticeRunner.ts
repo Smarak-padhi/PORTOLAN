@@ -1,15 +1,24 @@
 /**
  * Portolan Local SQL Practice Runner (Desktop Main Process / Node.js)
  *
- * Executes student SQL queries in a fresh, isolated :memory: SQLite database
- * with allowExtension: false per run. Never touches any file-backed user DB.
+ * Executes student SQL queries inside an isolated worker_threads Worker with a
+ * fresh :memory: SQLite database (allowExtension: false) and hard timeout /
+ * AbortSignal termination. Never touches any file-backed user DB or blocks the
+ * Electron main thread.
  */
 
-import { DatabaseSync } from 'node:sqlite'
+import { Worker } from 'node:worker_threads'
 import type { SqlExercise } from '@portolan/domain'
 
 export const SQL_RUNNER_MAX_ROWS = 200
 export const SQL_RUNNER_MAX_OUTPUT_BYTES = 64 * 1024
+export const SQL_RUNNER_DEFAULT_TIMEOUT_MS = 1500
+export const SQL_RUNNER_MAX_TIMEOUT_MS = 5000
+
+export interface SqlPracticeRunOptions {
+  readonly timeoutMs?: number
+  readonly signal?: AbortSignal
+}
 
 export interface SqlPracticeRunResult {
   readonly ok: boolean
@@ -17,6 +26,8 @@ export interface SqlPracticeRunResult {
   readonly rows: readonly Readonly<Record<string, unknown>>[]
   readonly rowCount: number
   readonly truncated: boolean
+  readonly timedOut?: boolean
+  readonly aborted?: boolean
   readonly queryPlanNotes: readonly string[]
   readonly error?: string
   readonly feedbackNotes: readonly string[]
@@ -220,10 +231,121 @@ export function compareRowSets(
   return sortedActual.every((rowStr, idx) => rowStr === sortedExpected[idx])
 }
 
-export function runSqlPracticeExercise(
+const SQL_WORKER_SCRIPT = `
+import { parentPort, workerData } from 'node:worker_threads';
+import { DatabaseSync } from 'node:sqlite';
+
+const { schemaSql, seedSql, sanitizedSql, maxRows, maxBytes } = workerData;
+const db = new DatabaseSync(':memory:', { allowExtension: false });
+try {
+  db.exec(schemaSql);
+  if (seedSql && seedSql.trim()) {
+    db.exec(seedSql);
+  }
+
+  const stmt = db.prepare(sanitizedSql);
+  let boundedRows = [];
+  let truncated = false;
+  for (const row of stmt.iterate()) {
+    if (boundedRows.length >= maxRows) {
+      truncated = true;
+      break;
+    }
+    boundedRows.push({ ...row });
+  }
+
+  while (
+    boundedRows.length > 0 &&
+    Buffer.byteLength(JSON.stringify(boundedRows), 'utf8') > maxBytes
+  ) {
+    boundedRows = boundedRows.slice(0, Math.max(1, Math.floor(boundedRows.length / 2)));
+    truncated = true;
+    if (
+      boundedRows.length === 1 &&
+      Buffer.byteLength(JSON.stringify(boundedRows), 'utf8') > maxBytes
+    ) {
+      boundedRows = [];
+      break;
+    }
+  }
+
+  const queryPlanNotes = [];
+  try {
+    const planRows = db.prepare('EXPLAIN QUERY PLAN ' + sanitizedSql).all();
+    for (const pr of planRows) {
+      if (typeof pr.detail === 'string') {
+        queryPlanNotes.push(pr.detail);
+      }
+    }
+    queryPlanNotes.push(
+      'Note: On small synthetic exercise tables, SQLite’s query planner may choose a full table scan even when an index exists.'
+    );
+  } catch {
+    queryPlanNotes.push('EXPLAIN QUERY PLAN unavailable for this query.');
+  }
+
+  parentPort?.postMessage({
+    ok: true,
+    rows: boundedRows,
+    truncated,
+    queryPlanNotes,
+  });
+} catch (err) {
+  const message = err instanceof Error ? err.message : String(err);
+  parentPort?.postMessage({
+    ok: false,
+    error: message,
+  });
+} finally {
+  db.close();
+}
+`
+
+interface SqlWorkerSuccessMessage {
+  readonly ok: true
+  readonly rows: Record<string, unknown>[]
+  readonly truncated: boolean
+  readonly queryPlanNotes: string[]
+}
+
+interface SqlWorkerErrorMessage {
+  readonly ok: false
+  readonly error: string
+}
+
+type SqlWorkerMessage = SqlWorkerSuccessMessage | SqlWorkerErrorMessage
+
+function resolveTimeoutMs(requestedTimeoutMs?: number): number {
+  if (
+    typeof requestedTimeoutMs === 'number' &&
+    Number.isFinite(requestedTimeoutMs) &&
+    requestedTimeoutMs > 0
+  ) {
+    return Math.min(SQL_RUNNER_MAX_TIMEOUT_MS, Math.max(1, Math.floor(requestedTimeoutMs)))
+  }
+  return SQL_RUNNER_DEFAULT_TIMEOUT_MS
+}
+
+export async function runSqlPracticeExercise(
   exercise: SqlExercise,
-  studentSql: string
-): SqlPracticeRunResult {
+  studentSql: string,
+  options?: SqlPracticeRunOptions
+): Promise<SqlPracticeRunResult> {
+  if (options?.signal?.aborted) {
+    return {
+      ok: false,
+      passed: false,
+      rows: [],
+      rowCount: 0,
+      truncated: false,
+      timedOut: false,
+      aborted: true,
+      queryPlanNotes: [],
+      error: 'SQL query execution was cancelled.',
+      feedbackNotes: ['SQL query execution was cancelled before starting.'],
+    }
+  }
+
   const validation = validateStudentSql(studentSql)
   if (!validation.valid || !validation.sanitizedSql) {
     return {
@@ -232,106 +354,171 @@ export function runSqlPracticeExercise(
       rows: [],
       rowCount: 0,
       truncated: false,
+      timedOut: false,
       queryPlanNotes: [],
       error: validation.reason ?? 'Invalid SQL query.',
       feedbackNotes: [validation.reason ?? 'Query rejected by SQL safety validator.'],
     }
   }
 
-  const db = new DatabaseSync(':memory:', { allowExtension: false })
-  try {
-    // Controlled setup of synthetic exercise schema and seed data
-    db.exec(exercise.schemaSql)
-    if (exercise.seedSql.trim()) {
-      db.exec(exercise.seedSql)
-    }
+  const timeoutMs = resolveTimeoutMs(options?.timeoutMs)
+  const sanitizedSql = validation.sanitizedSql
 
-    // Execute student query using bounded iteration to prevent OOM/hangs on large or recursive CTEs
-    const stmt = db.prepare(validation.sanitizedSql)
-    let boundedRows: Record<string, unknown>[] = []
-    let truncated = false
-    for (const row of stmt.iterate()) {
-      if (boundedRows.length >= SQL_RUNNER_MAX_ROWS) {
-        truncated = true
-        break
+  return new Promise<SqlPracticeRunResult>((resolve) => {
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const worker = new Worker(SQL_WORKER_SCRIPT, {
+      eval: true,
+      workerData: {
+        schemaSql: exercise.schemaSql,
+        seedSql: exercise.seedSql,
+        sanitizedSql,
+        maxRows: SQL_RUNNER_MAX_ROWS,
+        maxBytes: SQL_RUNNER_MAX_OUTPUT_BYTES,
+      },
+    })
+
+    const cleanup = () => {
+      if (timer !== undefined) {
+        clearTimeout(timer)
+        timer = undefined
       }
-      boundedRows.push({ ...(row as Record<string, unknown>) })
-    }
-
-    // Enforce serialized output byte bound
-    while (
-      boundedRows.length > 0 &&
-      Buffer.byteLength(JSON.stringify(boundedRows), 'utf8') > SQL_RUNNER_MAX_OUTPUT_BYTES
-    ) {
-      boundedRows = boundedRows.slice(0, Math.max(1, Math.floor(boundedRows.length / 2)))
-      truncated = true
-      if (boundedRows.length === 1 && Buffer.byteLength(JSON.stringify(boundedRows), 'utf8') > SQL_RUNNER_MAX_OUTPUT_BYTES) {
-        boundedRows = []
-        break
+      if (options?.signal) {
+        options.signal.removeEventListener('abort', onAbort)
       }
     }
 
-    // Gather EXPLAIN QUERY PLAN notes without overstating optimizer behavior
-    const queryPlanNotes: string[] = []
-    try {
-      const planRows = db
-        .prepare(`EXPLAIN QUERY PLAN ${validation.sanitizedSql}`)
-        .all() as Array<{ detail?: string }>
-      for (const pr of planRows) {
-        if (typeof pr.detail === 'string') {
-          queryPlanNotes.push(pr.detail)
-        }
+    const settle = (result: SqlPracticeRunResult) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(result)
+    }
+
+    const onAbort = () => {
+      if (settled) return
+      void worker.terminate().catch(() => {})
+      settle({
+        ok: false,
+        passed: false,
+        rows: [],
+        rowCount: 0,
+        truncated: false,
+        timedOut: false,
+        aborted: true,
+        queryPlanNotes: [],
+        error: 'SQL query execution was cancelled.',
+        feedbackNotes: ['SQL query execution was cancelled via AbortSignal.'],
+      })
+    }
+
+    if (options?.signal) {
+      if (options.signal.aborted) {
+        onAbort()
+        return
       }
-      queryPlanNotes.push(
-        'Note: On small synthetic exercise tables, SQLite’s query planner may choose a full table scan even when an index exists.'
-      )
-    } catch {
-      queryPlanNotes.push('EXPLAIN QUERY PLAN unavailable for this query.')
+      options.signal.addEventListener('abort', onAbort, { once: true })
     }
 
-    const passed =
-      !truncated &&
-      compareRowSets(
-        boundedRows,
-        exercise.expectedRows,
-        Boolean(exercise.orderSensitive)
-      )
+    timer = setTimeout(() => {
+      if (settled) return
+      void worker.terminate().catch(() => {})
+      settle({
+        ok: false,
+        passed: false,
+        rows: [],
+        rowCount: 0,
+        truncated: false,
+        timedOut: true,
+        queryPlanNotes: [],
+        error: `SQL query timed out after ${timeoutMs} ms and was terminated.`,
+        feedbackNotes: [
+          `Query exceeded the ${timeoutMs} ms execution time limit and was terminated.`,
+        ],
+      })
+    }, timeoutMs)
 
-    const feedbackNotes: string[] = []
-    if (passed) {
-      feedbackNotes.push('Output rows match the expected deterministic result set.')
-    } else if (truncated) {
-      feedbackNotes.push(
-        `Result exceeded safety bounds (${SQL_RUNNER_MAX_ROWS} rows / ${SQL_RUNNER_MAX_OUTPUT_BYTES} bytes) and was truncated.`
-      )
-    } else {
-      feedbackNotes.push(
-        `Expected ${exercise.expectedRows.length} row(s), got ${boundedRows.length} row(s). Check filtering, joins, column aliases, or ordering.`
-      )
-    }
+    worker.on('message', (msg: SqlWorkerMessage) => {
+      if (msg.ok === false) {
+        const errMsg = msg as SqlWorkerErrorMessage
+        settle({
+          ok: false,
+          passed: false,
+          rows: [],
+          rowCount: 0,
+          truncated: false,
+          timedOut: false,
+          queryPlanNotes: [],
+          error: errMsg.error,
+          feedbackNotes: [`SQLite execution error: ${errMsg.error}`],
+        })
+        return
+      }
 
-    return {
-      ok: true,
-      passed,
-      rows: boundedRows,
-      rowCount: boundedRows.length,
-      truncated,
-      queryPlanNotes,
-      feedbackNotes,
-    }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    return {
-      ok: false,
-      passed: false,
-      rows: [],
-      rowCount: 0,
-      truncated: false,
-      queryPlanNotes: [],
-      error: message,
-      feedbackNotes: [`SQLite execution error: ${message}`],
-    }
-  } finally {
-    db.close()
-  }
+      const okMsg = msg as SqlWorkerSuccessMessage
+      const passed =
+        !okMsg.truncated &&
+        compareRowSets(
+          okMsg.rows,
+          exercise.expectedRows,
+          Boolean(exercise.orderSensitive)
+        )
+
+      const feedbackNotes: string[] = []
+      if (passed) {
+        feedbackNotes.push('Output rows match the expected deterministic result set.')
+      } else if (okMsg.truncated) {
+        feedbackNotes.push(
+          `Result exceeded safety bounds (${SQL_RUNNER_MAX_ROWS} rows / ${SQL_RUNNER_MAX_OUTPUT_BYTES} bytes) and was truncated.`
+        )
+      } else {
+        feedbackNotes.push(
+          `Expected ${exercise.expectedRows.length} row(s), got ${okMsg.rows.length} row(s). Check filtering, joins, column aliases, or ordering.`
+        )
+      }
+
+      settle({
+        ok: true,
+        passed,
+        rows: okMsg.rows,
+        rowCount: okMsg.rows.length,
+        truncated: okMsg.truncated,
+        timedOut: false,
+        queryPlanNotes: okMsg.queryPlanNotes,
+        feedbackNotes,
+      })
+    })
+
+    worker.on('error', (err) => {
+      const message = err instanceof Error ? err.message : String(err)
+      settle({
+        ok: false,
+        passed: false,
+        rows: [],
+        rowCount: 0,
+        truncated: false,
+        timedOut: false,
+        queryPlanNotes: [],
+        error: message,
+        feedbackNotes: [`SQLite worker error: ${message}`],
+      })
+    })
+
+    worker.on('exit', (code) => {
+      if (!settled && code !== 0) {
+        settle({
+          ok: false,
+          passed: false,
+          rows: [],
+          rowCount: 0,
+          truncated: false,
+          timedOut: false,
+          queryPlanNotes: [],
+          error: `SQLite worker exited unexpectedly with code ${code}.`,
+          feedbackNotes: [`SQLite worker exited unexpectedly with code ${code}.`],
+        })
+      }
+    })
+  })
 }

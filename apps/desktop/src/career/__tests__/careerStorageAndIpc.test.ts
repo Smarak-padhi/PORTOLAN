@@ -358,7 +358,30 @@ describe('Phase 6 Portolan Career — Storage, IPC, PDF & DailyCompass', () => {
     expect(summaryAfterGuided).toBeDefined()
     expect(summaryAfterGuided!.verifiedLevel).not.toBe('INDEPENDENTLY_DEMONSTRATED')
 
-    // Local SQL IPC execution
+    // Even in INDEPENDENT_ASSESSMENT, open-ended lexical heuristic interview answers never auto-promote to INDEPENDENTLY_DEMONSTRATED
+    const independentSession = (await invoke('portolan:career:interview-start', {
+      roleId: 'backend-engineer',
+      mode: 'SYSTEMS_DESIGN',
+      practiceMode: 'INDEPENDENT_ASSESSMENT',
+      questionCount: 1,
+    })) as any
+    const iq = independentSession.questions[0]
+    const independentSubmit = (await invoke('portolan:career:interview-submit-answer', {
+      sessionId: independentSession.id,
+      questionId: iq.id,
+      responseText: `${iq.expectedConcepts.join(' ')} because the tradeoff between latency and consistency requires bounded retries, idempotency, and partitioning if scale grows by 10x.`,
+      assistanceLevel: 0,
+    })) as any
+    expect(independentSubmit.feedback.eligibleForMasteryPromotion).toBe(false)
+    expect(independentSubmit.feedback.recommendedEvidenceLevel).not.toBe('INDEPENDENTLY_DEMONSTRATED')
+
+    const summaryAfterHeuristic = (await evidenceStore.listSkillEvidenceSummaries()).find(
+      (s) => s.skillId === 'interview_systems_design'
+    )
+    expect(summaryAfterHeuristic).toBeDefined()
+    expect(summaryAfterHeuristic!.verifiedLevel).not.toBe('INDEPENDENTLY_DEMONSTRATED')
+
+    // Local SQL IPC execution (objective deterministic check) DOES promote sql_data_modeling
     const catalog = (await invoke('portolan:career:interview-catalog')) as any
     const firstSql = catalog.sqlExercises[0]
     const sqlPass = (await invoke('portolan:career:run-sql-exercise', {
@@ -367,6 +390,12 @@ describe('Phase 6 Portolan Career — Storage, IPC, PDF & DailyCompass', () => {
     })) as any
     expect(sqlPass.result.passed).toBe(true)
     expect(sqlPass.attempt.exerciseId).toBe(firstSql.id)
+
+    const sqlSummary = (await evidenceStore.listSkillEvidenceSummaries()).find(
+      (s) => s.skillId === 'sql_data_modeling'
+    )
+    expect(sqlSummary).toBeDefined()
+    expect(sqlSummary!.verifiedLevel).toBe('INDEPENDENTLY_DEMONSTRATED')
 
     const sqlBlocked = (await invoke('portolan:career:run-sql-exercise', {
       exerciseId: firstSql.id,

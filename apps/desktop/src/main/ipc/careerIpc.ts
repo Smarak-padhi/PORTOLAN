@@ -904,22 +904,26 @@ export function registerCareerIpcHandlers(deps: CareerIpcDeps): void {
     }
     store.saveInterviewSession(updatedSession)
 
-    // Record honest evidence into SqliteEvidenceStorage (never promotes AI/guided work)
+    // Record honest evidence into SqliteEvidenceStorage (never promotes AI/guided work or lexical heuristics)
     const skillId = `interview_${session.mode.toLowerCase()}`
     const outcome =
       feedback.overallScore >= 70 ? 'PASS' : feedback.overallScore >= 45 ? 'PARTIAL' : 'FAIL'
+    const recordedEvidenceLevel =
+      feedback.recommendedEvidenceLevel === 'INDEPENDENTLY_DEMONSTRATED'
+        ? 'GUIDED_SOLVED'
+        : feedback.recommendedEvidenceLevel
     try {
       await evidenceStorage().recordAbility({
         id: '',
         skillId,
         skillName: `Interview: ${session.mode.replace(/_/g, ' ')}`,
         domain: 'Career & Interview',
-        evidenceLevel: feedback.recommendedEvidenceLevel,
+        evidenceLevel: recordedEvidenceLevel,
         assistanceLevel: feedback.assistanceLevel,
         outcome,
         sourceKind: 'ASSESSMENT',
         artifactRef: `${session.id}:${question.id}`,
-        assessmentContext: `practiceMode=${session.practiceMode}, score=${feedback.overallScore}, eligible=${feedback.eligibleForMasteryPromotion}`,
+        assessmentContext: `practiceMode=${session.practiceMode}, basis=${feedback.assessmentBasis ?? 'LEXICAL_HEURISTIC'}, score=${feedback.overallScore}, eligible=${feedback.eligibleForMasteryPromotion}`,
         verifiedAt: new Date().toISOString(),
       })
     } catch {}
@@ -944,7 +948,7 @@ export function registerCareerIpcHandlers(deps: CareerIpcDeps): void {
       throw new Error(`SQL_EXERCISE_NOT_FOUND: ${p.exerciseId}`)
     }
 
-    const result = runSqlPracticeExercise(exercise, p.studentSql)
+    const result = await runSqlPracticeExercise(exercise, p.studentSql)
     const attempt = careerStorage().recordSqlAttempt({
       id: `sqlatt_${randomUUID().slice(0, 8)}`,
       exerciseId: exercise.id,

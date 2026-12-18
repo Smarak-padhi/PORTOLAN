@@ -3,7 +3,6 @@ import { FolioThemeTokens } from './telemetryCodexTokens.js'
 import { renderMarkdownWithMath } from './FloatingPanels.js'
 import { getDesktopBridge } from '../../bridge.js'
 import {
-  DEFAULT_FLASHCARDS,
   StudyFlashcard,
   exportToObsidianMarkdown,
 } from './KnowledgeHubEngine.js'
@@ -25,86 +24,6 @@ export interface AdaStudyFolioProps {
   readonly onReviewFlashcard?: (cardId: string, rating: 'again' | 'good' | 'easy') => void
   readonly onExportObsidian?: (markdown: string) => void
 }
-
-const DEFAULT_FOLIO_NOTES: StudyNote[] = [
-  {
-    id: 'note_algorithms_core',
-    title: 'Algorithms: Master Theorem & Complexity Analysis',
-    subject: 'Algorithms',
-    lastModified: '2026-10-16 00:15',
-    tags: ['algorithms', 'divide-and-conquer', 'asymptotics'],
-    content: `# Divide and Conquer Analysis & Recurrence Relations
-
-## 1. Master Theorem Standard Form
-For asymptotic recurrence relations dividing work into equal subproblems:
-$$T(n) = aT(n/b) + f(n)$$
-where $a \\ge 1$ represents the number of subproblems and $b > 1$ is the shrinkage factor:
-
-### Case 1: Subproblem Dominated
-If $f(n) = \\mathcal{O}(n^{\\log_b a - \\epsilon})$ for some constant $\\epsilon > 0$:
-$$T(n) = \\Theta(n^{\\log_b a})$$
-
-### Case 2: Balanced Work at Each Level
-If $f(n) = \\Theta(n^{\\log_b a} \\log^k n)$ where $k \\ge 0$:
-$$T(n) = \\Theta(n^{\\log_b a} \\log^{k+1} n)$$
-*Canonical Example*: MergeSort has $a=2, b=2, k=0 \\implies T(n) = \\Theta(n \\log n)$.
-
-### Case 3: Root Dominated
-If $f(n) = \\Omega(n^{\\log_b a + \\epsilon})$ for some constant $\\epsilon > 0$, and the regularity condition $af(n/b) \\le cf(n)$ holds for $c < 1$:
-$$T(n) = \\Theta(f(n))$$
-
----
-
-## 2. Akra-Bazzi Generalization
-For unequal partition branches $T(x) = g(x) + \\sum_{i=1}^k a_i T(b_i x + h_i(x))$:
-$$\\sum_{i=1}^k a_i b_i^p = 1 \\implies T(x) = \\Theta\\left(x^p \\left(1 + \\int_1^x \\frac{g(u)}{u^{p+1}} du\\right)\\right)$$`,
-  },
-  {
-    id: 'note_databases_wal',
-    title: 'Storage Engines: Write-Ahead Logging & B+ Trees',
-    subject: 'Databases',
-    lastModified: '2026-10-15 21:30',
-    tags: ['databases', 'storage', 'wal', 'b-tree'],
-    content: `# Storage Engines: WAL Protocol & B+ Tree Invariants
-
-## 1. The Write-Ahead Logging (WAL) Protocol
-The fundamental correctness rule of transactional durability:
-> **The WAL Invariant**: No modified dirty buffer pool frame may be written to persistent non-volatile disk pages until the corresponding log sequence number (LSN) has been flushed to the append-only log.
-
-$$\\text{LSN}_{\\text{page}} \\le \\text{LSN}_{\\text{flushed\\_log}}$$
-
-### Key Architectural Advantages
-1. **Serial Write Throughput**: Fast sequential append of transaction records rather than random page writes.
-2. **Concurrent Readers**: SQLite WAL reader snapshots read directly from the main \`.db\` combined with the WAL frame index without blocking concurrent writer appends.
-
----
-
-## 2. B+ Tree Height Bounds
-For an index tree with minimum node fanout $\\lceil M/2 \\rceil$ holding $N$ keys:
-$$\\text{Height} \\le \\left\\lceil \\log_{\\lceil M/2 \\rceil} \\left(\\frac{N+1}{2}\\right) \\right\\rceil$$
-Search cost is strictly bounded by $\\mathcal{O}(\\log_M N)$ physical page transfers.`,
-  },
-  {
-    id: 'note_os_virtual_memory',
-    title: 'Operating Systems: Virtual Memory & Page Translation',
-    subject: 'Operating Systems',
-    lastModified: '2026-10-15 17:10',
-    tags: ['os', 'virtual-memory', 'paging'],
-    content: `# Virtual Memory Architecture & Clock Eviction
-
-## 1. Address Translation
-For a virtual address $VA$ under page size $P = 2^p$:
-$$\\text{VPN} = \\lfloor VA / P \\rfloor = VA \\gg p$$
-$$\\text{Offset} = VA \\pmod P = VA \\,\\&\\, (P - 1)$$
-Physical address $PA = (\\text{PFN} \\ll p) \\mid \\text{Offset}$.
-
-## 2. Clock (Second Chance) Algorithm
-Approximates LRU using a single bit per page frame ($R \\in \\{0, 1\\}$):
-1. If $R == 1$, clear $R \\leftarrow 0$ and advance the circular hand.
-2. If $R == 0$, evict the page frame immediately.
-**Overhead**: Only 1 bit per page frame.`,
-  },
-]
 
 export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
   tokens,
@@ -219,12 +138,6 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     }
   }, [currentNote?.id])
 
-  const handleLoadSampleTemplates = () => {
-    const samples = DEFAULT_FOLIO_NOTES.map((n) => ({ ...n, isSample: true }))
-    setNotes(samples)
-    setSelectedNoteId(samples[0].id)
-  }
-
   const handleContentChange = (newContent: string) => {
     setEditContent(newContent)
     setSaveStatus('Unsaved edits...')
@@ -322,21 +235,9 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
     }
   }
 
-  const isDemoMode = (() => {
-    try {
-      return typeof localStorage !== 'undefined' && localStorage.getItem('portolan_demo_mode') === '1'
-    } catch {
-      return false
-    }
-  })()
-
-  // Active flashcard deck (strictly real SQLite FSRS cards unless demo mode is explicitly enabled)
+  // Active flashcard deck (strictly real SQLite FSRS cards; honest empty array when none exist)
   const activeDeck: StudyFlashcard[] =
-    dbFlashcards && dbFlashcards.length > 0
-      ? dbFlashcards
-      : isDemoMode
-      ? (currentNote?.subject && DEFAULT_FLASHCARDS[currentNote.subject]) || DEFAULT_FLASHCARDS.Algorithms
-      : []
+    dbFlashcards && dbFlashcards.length > 0 ? dbFlashcards : []
   const currentCard = activeDeck[flashcardIndex] || activeDeck[0]
 
   const handleCardRating = (rating: 'again' | 'good' | 'easy') => {
@@ -492,7 +393,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                 <div style={{ padding: '12px', fontSize: '12px', color: tokens.textMuted, lineHeight: 1.5 }}>
                   <div>No personal study notes saved yet.</div>
                   <button
-                    onClick={handleLoadSampleTemplates}
+                    onClick={handleCreateNewNote}
                     style={{
                       marginTop: '8px',
                       padding: '4px 8px',
@@ -504,7 +405,7 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    Load Sample Templates
+                    + New Study Note
                   </button>
                 </div>
               )}
@@ -758,6 +659,44 @@ export const AdaStudyFolio: React.FC<AdaStudyFolioProps> = ({
               </>
             )}
             </div>
+          </div>
+        ) : !currentNote ? (
+          <div
+            id="ada-folio-empty-state"
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '40px',
+              textAlign: 'center',
+              gap: '12px',
+            }}
+          >
+            <div style={{ fontSize: '15px', fontWeight: 600, color: tokens.textPrimary }}>
+              No study notes yet
+            </div>
+            <div style={{ fontSize: '12.5px', color: tokens.textMuted, maxWidth: '420px', lineHeight: 1.5 }}>
+              Create your first study note to write Markdown and KaTeX derivations stored locally in SQLite.
+            </div>
+            <button
+              onClick={handleCreateNewNote}
+              style={{
+                marginTop: '4px',
+                padding: '8px 16px',
+                borderRadius: '6px',
+                backgroundColor: tokens.accentBrass,
+                color: tokens.name === 'slate' ? '#101214' : '#FFFFFF',
+                border: 'none',
+                fontSize: '12px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontFamily: tokens.fontMono,
+              }}
+            >
+              + Create Study Note
+            </button>
           </div>
         ) : (
           /* ── FULL-HEIGHT STUDY FOLIO READING/EDIT SURFACE ── */

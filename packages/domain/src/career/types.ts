@@ -355,6 +355,12 @@ export type InterviewMode =
 
 export type InterviewPracticeMode = 'GUIDED' | 'MOCK' | 'INDEPENDENT_ASSESSMENT'
 
+export type InterviewAssessmentBasis =
+  | 'LEXICAL_HEURISTIC'
+  | 'SQL_DATABASE'
+  | 'APTITUDE'
+  | 'DSA'
+
 export type QuestionSourceProvenance =
   | 'CURATED_STARTER_BANK'
   | 'PROJECT_GROUNDED'
@@ -432,6 +438,7 @@ export interface IntegrityAuditResult {
 export interface InterviewFeedback {
   readonly questionId: string
   readonly practiceMode: InterviewPracticeMode
+  readonly assessmentBasis?: InterviewAssessmentBasis
   readonly assistanceLevel: AssistanceLevel
   readonly criterionScores: readonly CriterionScore[]
   readonly dimensionScores: Readonly<Record<InterviewRubricDimension, number>>

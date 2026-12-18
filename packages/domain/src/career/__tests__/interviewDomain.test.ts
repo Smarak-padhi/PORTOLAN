@@ -221,16 +221,59 @@ describe('Project-Grounded Questions, 8-Dimension Rubric & Integrity (Sections 1
       }).eligibleForMasteryPromotion
     ).toBe(false)
 
-    const validIndependent = mapInterviewOutcomeToEvidenceLevel({
+    const heuristicIndependent = mapInterviewOutcomeToEvidenceLevel({
       practiceMode: 'INDEPENDENT_ASSESSMENT',
       assistanceLevel: 0,
       hintsUsed: 0,
       disclosedPriorExposure: false,
-      overallScore: 82,
+      overallScore: 92,
+      integrityFlagsCount: 0,
+      assessmentBasis: 'LEXICAL_HEURISTIC',
+    })
+    expect(heuristicIndependent.eligibleForMasteryPromotion).toBe(false)
+    expect(heuristicIndependent.evidenceLevel).toBe('GUIDED_SOLVED')
+
+    const lowHeuristicIndependent = mapInterviewOutcomeToEvidenceLevel({
+      practiceMode: 'INDEPENDENT_ASSESSMENT',
+      assistanceLevel: 0,
+      hintsUsed: 0,
+      disclosedPriorExposure: false,
+      overallScore: 45,
       integrityFlagsCount: 0,
     })
-    expect(validIndependent.eligibleForMasteryPromotion).toBe(true)
-    expect(validIndependent.evidenceLevel).toBe('INDEPENDENTLY_DEMONSTRATED')
+    expect(lowHeuristicIndependent.eligibleForMasteryPromotion).toBe(false)
+    expect(lowHeuristicIndependent.evidenceLevel).toBe('EXPOSED')
+
+    for (const basis of ['SQL_DATABASE', 'APTITUDE', 'DSA'] as const) {
+      const validObjective = mapInterviewOutcomeToEvidenceLevel({
+        practiceMode: 'INDEPENDENT_ASSESSMENT',
+        assistanceLevel: 0,
+        hintsUsed: 0,
+        disclosedPriorExposure: false,
+        overallScore: 82,
+        integrityFlagsCount: 0,
+        assessmentBasis: basis,
+      })
+      expect(validObjective.eligibleForMasteryPromotion).toBe(true)
+      expect(validObjective.evidenceLevel).toBe('INDEPENDENTLY_DEMONSTRATED')
+    }
+  })
+
+  it('never promotes open-ended assessInterviewResponse heuristic answers to INDEPENDENTLY_DEMONSTRATED', () => {
+    const sdQ = getQuestionsByMode('SYSTEMS_DESIGN')[0]
+    const strongAnswer = `${sdQ.expectedConcepts.join(' ')} because the tradeoff between latency and consistency requires bounded retries, backpressure, and explicit partitioning when scale grows by 10x.`
+    const feedback = assessInterviewResponse(sdQ, strongAnswer, {
+      practiceMode: 'INDEPENDENT_ASSESSMENT',
+      assistanceLevel: 0,
+      hintsUsed: 0,
+      disclosedPriorExposure: false,
+    })
+
+    expect(feedback.assessmentBasis).toBe('LEXICAL_HEURISTIC')
+    expect(feedback.eligibleForMasteryPromotion).toBe(false)
+    expect(feedback.recommendedEvidenceLevel).not.toBe('INDEPENDENTLY_DEMONSTRATED')
+    expect(['GUIDED_SOLVED', 'EXPOSED']).toContain(feedback.recommendedEvidenceLevel)
+    expect(feedback.uncertaintyNotes.some((n) => n.includes('Lexical heuristic'))).toBe(true)
   })
 })
 

@@ -11,6 +11,7 @@ import type {
   CareerGoal,
   CriterionScore,
   IntegrityAuditResult,
+  InterviewAssessmentBasis,
   InterviewFeedback,
   InterviewMode,
   InterviewPracticeMode,
@@ -249,6 +250,11 @@ export interface InterviewEvidenceMappingInput {
   readonly disclosedPriorExposure: boolean
   readonly overallScore: number
   readonly integrityFlagsCount: number
+  readonly assessmentBasis?: InterviewAssessmentBasis
+}
+
+function isObjectiveAssessmentBasis(basis: InterviewAssessmentBasis): boolean {
+  return basis === 'SQL_DATABASE' || basis === 'APTITUDE' || basis === 'DSA'
 }
 
 export function mapInterviewOutcomeToEvidenceLevel(input: InterviewEvidenceMappingInput): {
@@ -263,6 +269,8 @@ export function mapInterviewOutcomeToEvidenceLevel(input: InterviewEvidenceMappi
       gatingReason: 'Integrity flags present; cannot promote mastery evidence.',
     }
   }
+
+  const basis: InterviewAssessmentBasis = input.assessmentBasis ?? 'LEXICAL_HEURISTIC'
 
   if (input.practiceMode === 'GUIDED') {
     return {
@@ -296,11 +304,20 @@ export function mapInterviewOutcomeToEvidenceLevel(input: InterviewEvidenceMappi
     }
   }
 
+  if (!isObjectiveAssessmentBasis(basis)) {
+    return {
+      evidenceLevel: input.overallScore >= 60 ? 'GUIDED_SOLVED' : 'EXPOSED',
+      eligibleForMasteryPromotion: false,
+      gatingReason:
+        'Lexical heuristic assessment on open-ended answers cannot verify semantic correctness; capped at GUIDED_SOLVED/EXPOSED (requires objective SQL_DATABASE, APTITUDE, or DSA verification for INDEPENDENTLY_DEMONSTRATED).',
+    }
+  }
+
   if (input.overallScore >= 75) {
     return {
       evidenceLevel: 'INDEPENDENTLY_DEMONSTRATED',
       eligibleForMasteryPromotion: true,
-      gatingReason: 'Unassisted INDEPENDENT_ASSESSMENT met >= 75 threshold with zero disclosures.',
+      gatingReason: `Unassisted objective ${basis} INDEPENDENT_ASSESSMENT met >= 75 threshold with zero disclosures.`,
     }
   }
 
@@ -490,6 +507,7 @@ export function assessInterviewResponse(
     disclosedPriorExposure,
     overallScore,
     integrityFlagsCount: integrityAudit.flags.length,
+    assessmentBasis: 'LEXICAL_HEURISTIC',
   })
 
   const strengths: string[] = []
@@ -534,6 +552,7 @@ export function assessInterviewResponse(
   return {
     questionId: question.id,
     practiceMode: context.practiceMode,
+    assessmentBasis: 'LEXICAL_HEURISTIC',
     assistanceLevel: context.assistanceLevel,
     criterionScores,
     dimensionScores,
