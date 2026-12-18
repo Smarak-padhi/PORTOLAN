@@ -645,6 +645,12 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       }
       patch.allowExplicitFallback = p.allowExplicitFallback
     }
+    if (p.multimodalConsent !== undefined) {
+      if (typeof p.multimodalConsent !== 'boolean') {
+        throw new Error('INVALID_ARGUMENT: multimodalConsent must be a boolean')
+      }
+      patch.multimodalConsent = p.multimodalConsent
+    }
     if (p.consentByProvider !== undefined) {
       if (!p.consentByProvider || typeof p.consentByProvider !== 'object' || Array.isArray(p.consentByProvider)) {
         throw new Error('INVALID_ARGUMENT: consentByProvider must be an object')
@@ -760,5 +766,72 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       summary: router.getUsageSummary(),
       recent: router.getConfigStorage().listRecentUsage(safeLimit),
     }
+  })
+
+  handle('portolan:ai:set-multimodal-consent', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { granted?: unknown } | undefined
+    if (!p || typeof p.granted !== 'boolean') {
+      throw new Error('INVALID_ARGUMENT: boolean granted is required')
+    }
+    return resolveRouter().getConfigStorage().setMultimodalConsent(p.granted)
+  })
+
+  handle('portolan:ai:analyze-multimodal', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as {
+      prompt?: unknown
+      images?: unknown
+      providerId?: unknown
+      modelId?: unknown
+      multimodalConsent?: unknown
+      documentId?: unknown
+      pageNumber?: unknown
+    } | undefined
+    if (!p || typeof p.prompt !== 'string' || !p.prompt.trim()) {
+      throw new Error('INVALID_ARGUMENT: prompt is required')
+    }
+    if (!Array.isArray(p.images) || p.images.length === 0 || p.images.length > 6) {
+      throw new Error('INVALID_ARGUMENT: 1 to 6 images are required')
+    }
+    const validMimes = new Set(['image/png', 'image/jpeg', 'image/webp'])
+    const images: Array<{ mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; dataBase64: string; label?: string }> = []
+    for (const rawImg of p.images) {
+      const img = rawImg as { mimeType?: unknown; dataBase64?: unknown; label?: unknown } | null
+      if (
+        !img ||
+        typeof img.mimeType !== 'string' ||
+        !validMimes.has(img.mimeType) ||
+        typeof img.dataBase64 !== 'string' ||
+        !img.dataBase64.trim() ||
+        img.dataBase64.length > 14_000_000
+      ) {
+        throw new Error('INVALID_ARGUMENT: each image must have valid mimeType and bounded dataBase64')
+      }
+      images.push({
+        mimeType: img.mimeType as 'image/png' | 'image/jpeg' | 'image/webp',
+        dataBase64: img.dataBase64.trim(),
+        ...(typeof img.label === 'string' ? { label: img.label.slice(0, 120) } : {}),
+      })
+    }
+
+    if (
+      p.providerId !== undefined &&
+      (typeof p.providerId !== 'string' || !VALID_AI_PROVIDER_IDS.includes(p.providerId as AiProviderId))
+    ) {
+      throw new Error('INVALID_ARGUMENT: invalid providerId')
+    }
+
+    return resolveRouter().analyzeMultimodal({
+      prompt: p.prompt.trim(),
+      images,
+      ...(p.providerId ? { providerId: p.providerId as AiProviderId } : {}),
+      ...(typeof p.modelId === 'string' && p.modelId.trim() ? { modelId: p.modelId.trim() } : {}),
+      ...(typeof p.multimodalConsent === 'boolean' ? { multimodalConsent: p.multimodalConsent } : {}),
+      ...(typeof p.documentId === 'string' ? { documentId: p.documentId } : {}),
+      ...(typeof p.pageNumber === 'number' && Number.isFinite(p.pageNumber)
+        ? { pageNumber: p.pageNumber }
+        : {}),
+    })
   })
 }

@@ -54,10 +54,26 @@ export function estimateTokenCount(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4))
 }
 
+export function estimateMessageTokens(message: AiMessage): number {
+  let total = 4 + estimateTokenCount(message.content)
+  if (message.parts && message.parts.length > 0) {
+    let partsTokens = 0
+    for (const part of message.parts) {
+      if (part.type === 'text') {
+        partsTokens += estimateTokenCount(part.text)
+      } else if (part.type === 'image_base64') {
+        partsTokens += 256
+      }
+    }
+    total = Math.max(total, 4 + partsTokens)
+  }
+  return total
+}
+
 export function estimateMessagesTokens(messages: readonly AiMessage[]): number {
   let total = 0
   for (const m of messages) {
-    total += 4 + estimateTokenCount(m.content)
+    total += estimateMessageTokens(m)
   }
   return total
 }
@@ -130,21 +146,29 @@ export function applyContextBudget(
 
   for (let i = nonSystemMessages.length - 1; i >= 0; i--) {
     const msg = nonSystemMessages[i]!
-    const msgTokens = 4 + estimateTokenCount(msg.content)
+    const msgTokens = estimateMessageTokens(msg)
 
     if (usedTokens + msgTokens <= availableInputTokens) {
       keptTail.unshift(msg)
       usedTokens += msgTokens
     } else if (keptTail.length === 0) {
       // Must preserve at least the latest user message, truncated to fit remaining budget
-      const remainingTokens = Math.max(32, availableInputTokens - usedTokens - 4)
+      const imageParts = msg.parts?.filter((p) => p.type === 'image_base64') ?? []
+      const imageTokens = imageParts.length * 256
+      const remainingTokens = Math.max(32, availableInputTokens - usedTokens - 4 - imageTokens)
       const maxChars = remainingTokens * 4
       const clipped =
         msg.content.length > maxChars
           ? `${msg.content.slice(0, maxChars)}\n[...truncated to fit context budget]`
           : msg.content
-      keptTail.unshift({ role: msg.role, content: clipped })
-      usedTokens += 4 + estimateTokenCount(clipped)
+      keptTail.unshift({
+        role: msg.role,
+        content: clipped,
+        ...(imageParts.length > 0
+          ? { parts: [{ type: 'text' as const, text: clipped }, ...imageParts] }
+          : {}),
+      })
+      usedTokens += 4 + estimateTokenCount(clipped) + imageTokens
       truncated = true
     } else {
       omittedMessagesCount += 1

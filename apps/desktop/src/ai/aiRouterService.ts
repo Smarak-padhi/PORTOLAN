@@ -20,7 +20,9 @@ import {
   estimateCostUsd,
   estimateMessagesTokens,
   estimateTokenCount,
+  type AiContentPart,
   type AiContextBoundary,
+  type AiImageMimeType,
   type AiMessage,
   type AiProviderAdapter,
   type AiProviderHealth,
@@ -57,8 +59,24 @@ export type AiCallerSurface =
   | 'companion'
   | 'project-mentor'
   | 'career-interview'
+  | 'multimodal-vision'
   | 'test-connection'
   | 'general'
+
+export interface AnalyzeMultimodalInput {
+  readonly prompt: string
+  readonly images: readonly {
+    readonly mimeType: AiImageMimeType
+    readonly dataBase64: string
+    readonly label?: string
+  }[]
+  readonly providerId?: AiProviderId
+  readonly modelId?: string
+  readonly multimodalConsent?: boolean
+  readonly documentId?: string
+  readonly pageNumber?: number
+  readonly signal?: AbortSignal
+}
 
 export interface AiRouterServiceOptions {
   readonly configStorage: AiConfigStorage
@@ -252,13 +270,64 @@ export class AiRouterService
     }
   }
 
-  private assertPreDispatchGuards(providerId: AiProviderId): void {
+  private requestContainsImages(messages: readonly AiMessage[]): boolean {
+    return messages.some((m) => m.parts?.some((p) => p.type === 'image_base64'))
+  }
+
+  private async assertVisionCapability(
+    providerId: AiProviderId,
+    modelId: string
+  ): Promise<void> {
+    if (providerId === 'deterministic') {
+      throw new AiGatewayError(
+        'EGRESS_BLOCKED',
+        'Mode 0 Deterministic engine does not support VISION capability. Select a vision-capable local Ollama or consented cloud provider.'
+      )
+    }
+    const adapter = this.getAdapter(providerId)
+    const health = await adapter.checkHealth()
+    const matched = health.models.find((m) => m.id === modelId)
+    if (matched) {
+      if (!matched.capabilities.includes('VISION')) {
+        throw new AiGatewayError(
+          'EGRESS_BLOCKED',
+          `Model '${modelId}' on provider '${providerId}' lacks VISION capability.`
+        )
+      }
+      return
+    }
+    const anyVision = health.models.some((m) => m.capabilities.includes('VISION'))
+    if (!anyVision) {
+      throw new AiGatewayError(
+        'EGRESS_BLOCKED',
+        `Provider '${providerId}' does not expose VISION capability.`
+      )
+    }
+  }
+
+  private assertPreDispatchGuards(
+    providerId: AiProviderId,
+    options?: {
+      readonly hasImages?: boolean
+      readonly multimodalConsent?: boolean
+    }
+  ): void {
     const adapter = this.getAdapter(providerId)
     if (adapter.privacyPolicy.egressAllowed && !this.configStorage.isConsentGranted(providerId)) {
       throw new AiGatewayError(
         'EGRESS_BLOCKED',
         `Explicit user consent is required before sending data to '${providerId}'.`
       )
+    }
+    if (options?.hasImages && adapter.privacyPolicy.egressAllowed) {
+      const hasMultimodalConsent =
+        options.multimodalConsent === true || this.configStorage.isMultimodalConsentGranted()
+      if (!hasMultimodalConsent) {
+        throw new AiGatewayError(
+          'EGRESS_BLOCKED',
+          `Explicit multimodal data-egress consent is required before sending page images or diagrams to '${providerId}'.`
+        )
+      }
     }
 
     // Fail-closed spending limit check for metered BYOK cloud providers
@@ -332,6 +401,7 @@ export class AiRouterService
     readonly request: Omit<AiRequest, 'modelId'> & { readonly modelId?: string }
     readonly providerId?: AiProviderId
     readonly caller?: AiCallerSurface
+    readonly multimodalConsent?: boolean
   }): Promise<AiResponse> {
     const settings = this.configStorage.getSettings()
     const providerId = params.providerId ?? settings.activeProviderId
@@ -341,11 +411,19 @@ export class AiRouterService
       throw new AiGatewayError('CANCELLED', 'Request was cancelled before dispatch')
     }
 
+    const hasImages = this.requestContainsImages(params.request.messages)
+
     // Zero silent fallback: pre-dispatch guards fail closed for the selected provider
     try {
-      this.assertPreDispatchGuards(providerId)
+      this.assertPreDispatchGuards(providerId, {
+        hasImages,
+        multimodalConsent: params.multimodalConsent,
+      })
 
       const modelId = await this.resolveModelForProvider(providerId, params.request.modelId)
+      if (hasImages) {
+        await this.assertVisionCapability(providerId, modelId)
+      }
       const effectiveBoundary = this.getEffectiveBoundary(providerId, params.request.boundary)
       const budgeted = applyContextBudget(params.request.messages, effectiveBoundary)
       const adapter = this.getAdapter(providerId)
@@ -380,8 +458,9 @@ export class AiRouterService
       }
     } catch (err) {
       // Explicit consent-safe fallback: only when user enabled allowExplicitFallback,
-      // and ONLY falls back downward to offline Mode 0 (never silently to cloud).
+      // and ONLY falls back downward to offline Mode 0 (never silently to cloud, never for multimodal images).
       if (
+        !hasImages &&
         settings.allowExplicitFallback &&
         providerId !== 'deterministic' &&
         !params.request.signal?.aborted &&
@@ -413,10 +492,15 @@ export class AiRouterService
       throw new AiGatewayError('CANCELLED', 'Stream was cancelled before dispatch')
     }
 
+    const hasImages = this.requestContainsImages(params.request.messages)
+
     try {
-      this.assertPreDispatchGuards(providerId)
+      this.assertPreDispatchGuards(providerId, { hasImages })
 
       const modelId = await this.resolveModelForProvider(providerId, params.request.modelId)
+      if (hasImages) {
+        await this.assertVisionCapability(providerId, modelId)
+      }
       const effectiveBoundary = this.getEffectiveBoundary(providerId, params.request.boundary)
       const budgeted = applyContextBudget(params.request.messages, effectiveBoundary)
       const adapter = this.getAdapter(providerId)
@@ -464,6 +548,7 @@ export class AiRouterService
       })
     } catch (err) {
       if (
+        !hasImages &&
         settings.allowExplicitFallback &&
         providerId !== 'deterministic' &&
         !params.request.signal?.aborted &&
@@ -480,6 +565,87 @@ export class AiRouterService
         return
       }
       throw err
+    }
+  }
+
+  /**
+   * Consent-gated multimodal analysis for scanned PDFs, diagrams, handwritten notes, and equations.
+   * Fails closed with EGRESS_BLOCKED if consent is missing or provider/model lacks VISION capability.
+   */
+  public async analyzeMultimodal(input: AnalyzeMultimodalInput): Promise<AiResponse & {
+    readonly documentId?: string
+    readonly pageNumber?: number
+  }> {
+    if (input.signal?.aborted) {
+      throw new AiGatewayError('CANCELLED', 'Multimodal analysis was cancelled before dispatch')
+    }
+    if (!input.images || input.images.length === 0) {
+      throw new AiGatewayError('INVALID_RESPONSE', 'At least one image is required for multimodal analysis')
+    }
+
+    const settings = this.configStorage.getSettings()
+    const providerId = input.providerId ?? settings.activeProviderId
+    this.assertPreDispatchGuards(providerId, {
+      hasImages: true,
+      multimodalConsent: input.multimodalConsent,
+    })
+
+    const modelId = await this.resolveModelForProvider(providerId, input.modelId)
+    await this.assertVisionCapability(providerId, modelId)
+
+    const contextHeader = [
+      input.documentId ? `Document ID: ${input.documentId}` : null,
+      input.pageNumber ? `Page: ${input.pageNumber}` : null,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+
+    const promptText = contextHeader ? `[${contextHeader}]\n${input.prompt}` : input.prompt
+    const parts: AiContentPart[] = [
+      { type: 'text', text: promptText },
+      ...input.images.map((img) => ({
+        type: 'image_base64' as const,
+        mimeType: img.mimeType,
+        dataBase64: img.dataBase64,
+        ...(img.label ? { label: img.label } : {}),
+      })),
+    ]
+
+    const messages: AiMessage[] = [
+      {
+        role: 'system',
+        content:
+          'You are Portolan Multimodal Engineering Companion. Analyze the provided diagram, equation, scanned page, or handwritten note accurately. Separate verified visual observations from inferences and note any illegible or uncertain regions.',
+      },
+      {
+        role: 'user',
+        content: promptText,
+        parts,
+      },
+    ]
+
+    const response = await this.generate({
+      providerId,
+      caller: 'multimodal-vision',
+      multimodalConsent: input.multimodalConsent,
+      request: {
+        modelId,
+        messages,
+        temperature: 0.2,
+        boundary: {
+          maxContextTokens: 16000,
+          maxOutputTokens: 2048,
+          allowPrivateDocuments: true,
+          requireSourceCitations: true,
+        },
+        signal: input.signal,
+      },
+    })
+
+    return {
+      ...response,
+      ...(input.documentId !== undefined ? { documentId: input.documentId } : {}),
+      ...(input.pageNumber !== undefined ? { pageNumber: input.pageNumber } : {}),
     }
   }
 

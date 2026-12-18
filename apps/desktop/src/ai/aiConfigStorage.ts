@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS ai_provider_settings (
   active_provider_id TEXT NOT NULL DEFAULT 'deterministic',
   active_model_id TEXT NOT NULL DEFAULT 'mode-0-deterministic',
   consent_by_provider_json TEXT NOT NULL DEFAULT '{}',
+  multimodal_consent INTEGER NOT NULL DEFAULT 0,
   monthly_spend_limit_usd REAL,
   session_spend_limit_usd REAL,
   allow_explicit_fallback INTEGER NOT NULL DEFAULT 0,
@@ -62,6 +63,12 @@ export class AiConfigStorage {
     this.db = db
     this.sessionStartIso = sessionStartIso
     this.db.exec(AI_CONFIG_DDL)
+    try {
+      const cols = this.db.prepare(`PRAGMA table_info(ai_provider_settings)`).all() as Array<{ name?: string }>
+      if (!cols.some((c) => c.name === 'multimodal_consent')) {
+        this.db.exec(`ALTER TABLE ai_provider_settings ADD COLUMN multimodal_consent INTEGER NOT NULL DEFAULT 0`)
+      }
+    } catch {}
   }
 
   public getSettings(): AiProviderProfileSettings {
@@ -74,6 +81,7 @@ export class AiConfigStorage {
         activeProviderId: 'deterministic',
         activeModelId: 'mode-0-deterministic',
         consentByProvider: {},
+        multimodalConsent: false,
         monthlySpendLimitUsd: null,
         sessionSpendLimitUsd: null,
         allowExplicitFallback: false,
@@ -98,6 +106,7 @@ export class AiConfigStorage {
       activeProviderId,
       activeModelId: String(row.active_model_id || 'mode-0-deterministic'),
       consentByProvider,
+      multimodalConsent: Boolean(row.multimodal_consent),
       monthlySpendLimitUsd:
         typeof row.monthly_spend_limit_usd === 'number' ? row.monthly_spend_limit_usd : null,
       sessionSpendLimitUsd:
@@ -111,6 +120,7 @@ export class AiConfigStorage {
     readonly activeProviderId?: AiProviderId
     readonly activeModelId?: string
     readonly consentByProvider?: Readonly<Partial<Record<AiProviderId, boolean>>>
+    readonly multimodalConsent?: boolean
     readonly monthlySpendLimitUsd?: number | null
     readonly sessionSpendLimitUsd?: number | null
     readonly allowExplicitFallback?: boolean
@@ -122,6 +132,10 @@ export class AiConfigStorage {
       consentByProvider: patch.consentByProvider
         ? { ...current.consentByProvider, ...patch.consentByProvider }
         : current.consentByProvider,
+      multimodalConsent:
+        patch.multimodalConsent !== undefined
+          ? patch.multimodalConsent
+          : Boolean(current.multimodalConsent),
       monthlySpendLimitUsd:
         patch.monthlySpendLimitUsd !== undefined
           ? patch.monthlySpendLimitUsd
@@ -140,13 +154,14 @@ export class AiConfigStorage {
     this.db
       .prepare(
         `INSERT INTO ai_provider_settings (
-          id, active_provider_id, active_model_id, consent_by_provider_json,
+          id, active_provider_id, active_model_id, consent_by_provider_json, multimodal_consent,
           monthly_spend_limit_usd, session_spend_limit_usd, allow_explicit_fallback, updated_at
-        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           active_provider_id = excluded.active_provider_id,
           active_model_id = excluded.active_model_id,
           consent_by_provider_json = excluded.consent_by_provider_json,
+          multimodal_consent = excluded.multimodal_consent,
           monthly_spend_limit_usd = excluded.monthly_spend_limit_usd,
           session_spend_limit_usd = excluded.session_spend_limit_usd,
           allow_explicit_fallback = excluded.allow_explicit_fallback,
@@ -156,6 +171,7 @@ export class AiConfigStorage {
         next.activeProviderId,
         next.activeModelId,
         JSON.stringify(next.consentByProvider),
+        next.multimodalConsent ? 1 : 0,
         next.monthlySpendLimitUsd,
         next.sessionSpendLimitUsd,
         next.allowExplicitFallback ? 1 : 0,
@@ -163,6 +179,14 @@ export class AiConfigStorage {
       )
 
     return next
+  }
+
+  public isMultimodalConsentGranted(): boolean {
+    return Boolean(this.getSettings().multimodalConsent)
+  }
+
+  public setMultimodalConsent(granted: boolean): AiProviderProfileSettings {
+    return this.saveSettings({ multimodalConsent: granted })
   }
 
   public isConsentGranted(providerId: AiProviderId): boolean {

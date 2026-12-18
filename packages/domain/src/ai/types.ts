@@ -29,6 +29,7 @@ export type AiCapability =
   | 'STRUCTURED_JSON'
   | 'REASONING'
   | 'RESPONSES_API'
+  | 'VISION'
 
 export interface AiPrivacyPolicy {
   readonly egressAllowed: boolean
@@ -55,9 +56,21 @@ export interface AiContextBoundary {
   readonly requireSourceCitations: boolean
 }
 
+export type AiImageMimeType = 'image/png' | 'image/jpeg' | 'image/webp'
+
+export type AiContentPart =
+  | { readonly type: 'text'; readonly text: string }
+  | {
+      readonly type: 'image_base64'
+      readonly mimeType: AiImageMimeType
+      readonly dataBase64: string
+      readonly label?: string
+    }
+
 export interface AiMessage {
   readonly role: 'system' | 'user' | 'assistant'
   readonly content: string
+  readonly parts?: readonly AiContentPart[]
 }
 
 export interface AiRequest {
@@ -123,6 +136,7 @@ export interface AiProviderProfileSettings {
   readonly activeProviderId: AiProviderId
   readonly activeModelId: string
   readonly consentByProvider: Readonly<Partial<Record<AiProviderId, boolean>>>
+  readonly multimodalConsent?: boolean
   readonly monthlySpendLimitUsd: number | null
   readonly sessionSpendLimitUsd: number | null
   readonly allowExplicitFallback: boolean

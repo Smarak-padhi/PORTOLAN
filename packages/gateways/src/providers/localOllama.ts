@@ -57,6 +57,22 @@ export class LocalOllamaStreamError extends Error {
 export interface OllamaStreamMessage {
   readonly role: 'system' | 'user' | 'assistant'
   readonly content: string
+  readonly images?: readonly string[]
+}
+
+export function isOllamaVisionModel(modelName: string): boolean {
+  const lower = modelName.toLowerCase()
+  return (
+    lower.includes('vision') ||
+    lower.includes('llava') ||
+    lower.includes('bakllava') ||
+    lower.includes('moondream') ||
+    lower.includes('minicpm-v') ||
+    lower.includes('qwen2.5vl') ||
+    lower.includes('qwen2-vl') ||
+    lower.includes('gemma3') ||
+    lower.includes('mistral-small3.1')
+  )
 }
 
 export interface OllamaStreamRequest {
@@ -324,6 +340,7 @@ export class LocalOllamaAdapter implements ProviderAdapter, AiProviderAdapter {
         messages: request.messages.map((m) => ({
           role: m.role,
           content: m.content,
+          ...(m.images && m.images.length > 0 ? { images: m.images } : {}),
         })),
         max_tokens: request.maxTokens ?? 1024,
         temperature: request.temperature ?? 0.7,
@@ -535,7 +552,11 @@ export class LocalOllamaAdapter implements ProviderAdapter, AiProviderAdapter {
         },
         body: JSON.stringify({
           model: modelToUse,
-          messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
+          messages: request.messages.map((m) => ({
+            role: m.role,
+            content: m.content,
+            ...(m.images && m.images.length > 0 ? { images: m.images } : {}),
+          })),
           stream: true,
         }),
         redirect: 'error',
@@ -754,7 +775,9 @@ export class LocalOllamaAdapter implements ProviderAdapter, AiProviderAdapter {
       displayName: `${id} (Local Ollama)`,
       providerId: this.providerId,
       mode: this.mode,
-      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      capabilities: isOllamaVisionModel(id)
+        ? ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'VISION']
+        : ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
       contextWindowTokens: 8192,
     }))
     return {
@@ -780,7 +803,17 @@ export class LocalOllamaAdapter implements ProviderAdapter, AiProviderAdapter {
     const res = await this.execute(
       {
         model: request.modelId || this.defaultModel,
-        messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
+        messages: request.messages.map((m) => {
+          const images =
+            m.parts
+              ?.filter((p): p is Extract<typeof p, { type: 'image_base64' }> => p.type === 'image_base64')
+              .map((p) => p.dataBase64) ?? []
+          return {
+            role: m.role,
+            content: m.content,
+            ...(images.length > 0 ? { images } : {}),
+          }
+        }),
         temperature: request.temperature,
         maxTokens: request.boundary.maxOutputTokens,
       },
@@ -821,7 +854,17 @@ export class LocalOllamaAdapter implements ProviderAdapter, AiProviderAdapter {
   public async *stream(request: AiRequest): AsyncIterable<AiStreamChunk> {
     const gen = this.streamChat(
       {
-        messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
+        messages: request.messages.map((m) => {
+          const images =
+            m.parts
+              ?.filter((p): p is Extract<typeof p, { type: 'image_base64' }> => p.type === 'image_base64')
+              .map((p) => p.dataBase64) ?? []
+          return {
+            role: m.role,
+            content: m.content,
+            ...(images.length > 0 ? { images } : {}),
+          }
+        }),
         model: request.modelId || this.defaultModel,
       },
       {

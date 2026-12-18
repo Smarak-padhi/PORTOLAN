@@ -42,7 +42,7 @@ export const CHATGPT_SIWC_MODELS: readonly AiModelDescriptor[] = [
     displayName: 'GPT-4o mini (ChatGPT Plan)',
     providerId: CHATGPT_SIWC_PROVIDER_ID,
     mode: 'MANAGED',
-    capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'RESPONSES_API'],
+    capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'RESPONSES_API', 'VISION'],
     contextWindowTokens: 128000,
   },
   {
@@ -50,7 +50,7 @@ export const CHATGPT_SIWC_MODELS: readonly AiModelDescriptor[] = [
     displayName: 'GPT-4o (ChatGPT Plan)',
     providerId: CHATGPT_SIWC_PROVIDER_ID,
     mode: 'MANAGED',
-    capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'RESPONSES_API'],
+    capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'RESPONSES_API', 'VISION'],
     contextWindowTokens: 128000,
   },
   {
@@ -58,7 +58,7 @@ export const CHATGPT_SIWC_MODELS: readonly AiModelDescriptor[] = [
     displayName: 'o4-mini (ChatGPT Plan)',
     providerId: CHATGPT_SIWC_PROVIDER_ID,
     mode: 'MANAGED',
-    capabilities: ['CHAT_COMPLETION', 'STREAMING', 'REASONING', 'RESPONSES_API'],
+    capabilities: ['CHAT_COMPLETION', 'STREAMING', 'REASONING', 'RESPONSES_API', 'VISION'],
     contextWindowTokens: 200000,
   },
 ]
@@ -622,11 +622,33 @@ export class ChatGptSiwcAdapter implements AiProviderAdapter {
     const sanitized = request.messages.map((m) => ({
       role: m.role,
       content: m.role === 'user' ? redactOutboundPii(m.content) : m.content,
+      ...(m.parts
+        ? {
+            parts: m.parts.map((p) =>
+              p.type === 'text'
+                ? { type: 'text' as const, text: m.role === 'user' ? redactOutboundPii(p.text) : p.text }
+                : p
+            ),
+          }
+        : {}),
     }))
     const systemMsg = sanitized.find((m) => m.role === 'system')?.content
     const input = sanitized
       .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role, content: m.content }))
+      .map((m) => {
+        const hasImages = m.parts?.some((p) => p.type === 'image_base64')
+        if (!hasImages || !m.parts) {
+          return { role: m.role, content: m.content }
+        }
+        return {
+          role: m.role,
+          content: m.parts.map((p) =>
+            p.type === 'text'
+              ? { type: 'input_text', text: p.text }
+              : { type: 'input_image', image_url: `data:${p.mimeType};base64,${p.dataBase64}` }
+          ),
+        }
+      })
 
     return {
       model: request.modelId || 'gpt-4o-mini',

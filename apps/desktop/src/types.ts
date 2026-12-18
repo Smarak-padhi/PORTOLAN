@@ -1763,6 +1763,20 @@ export interface PortolanDesktopBridge {
     summary: import('@portolan/domain').AiUsageSummary
     recent: readonly import('@portolan/domain').AiUsageRecord[]
   }>
+  aiSetMultimodalConsent?(granted: boolean): Promise<import('@portolan/domain').AiProviderProfileSettings>
+  aiAnalyzeMultimodal?(input: {
+    prompt: string
+    images: readonly {
+      mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+      dataBase64: string
+      label?: string
+    }[]
+    providerId?: import('@portolan/domain').AiProviderId
+    modelId?: string
+    multimodalConsent?: boolean
+    documentId?: string
+    pageNumber?: number
+  }): Promise<import('@portolan/domain').AiResponse & { documentId?: string; pageNumber?: number }>
   dsaGetCurriculum?(): Promise<any>
   dsaGetDraft?(problemId: string): Promise<{ code: string | null }>
   dsaSaveDraft?(problemId: string, code: string): Promise<{ ok: boolean }>

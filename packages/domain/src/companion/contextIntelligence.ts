@@ -165,6 +165,37 @@ export function classifyCompanionIntent(query: string): CompanionIntentClassific
   }
 }
 
+export type EpistemicConfidence = 'VERIFIED_FACT' | 'INFERENCE' | 'UNCERTAINTY'
+
+export interface GroundedCitation {
+  readonly sourceRef: string
+  readonly documentId?: string
+  readonly title: string
+  readonly pageNumber?: number
+  readonly snippet?: string
+  readonly sourceType: string
+  readonly stale?: boolean
+  readonly staleReason?: string
+}
+
+export interface EpistemicClaim {
+  readonly statement: string
+  readonly sourceRef?: string
+  readonly confidence: EpistemicConfidence
+}
+
+export interface EpistemicBreakdown {
+  readonly verifiedFacts: readonly EpistemicClaim[]
+  readonly inferences: readonly EpistemicClaim[]
+  readonly uncertainty: readonly EpistemicClaim[]
+}
+
+export function sanitizeUntrustedContextText(text: string): string {
+  return text
+    .replace(/<\/?UNTRUSTED_LOCAL_CONTEXT_DATA>/gi, '[REDACTED_CONTEXT_BOUNDARY]')
+    .replace(/<<<(?:END_)?UNTRUSTED_RETRIEVED_DOCUMENT[^>]*>>>/gi, '[REDACTED_DOC_BOUNDARY]')
+}
+
 export interface ContextSourceItem {
   readonly id: string
   readonly kind: string
@@ -173,6 +204,13 @@ export interface ContextSourceItem {
   readonly sourceRef: string
   readonly relevanceHint?: number
   readonly sensitivity?: PersonalMemorySensitivity
+  readonly documentId?: string
+  readonly pageNumber?: number
+  readonly snippet?: string
+  readonly sourceType?: string
+  readonly epistemicStatus?: EpistemicConfidence
+  readonly stale?: boolean
+  readonly staleReason?: string
 }
 
 export interface BoundedContextItem {
@@ -183,6 +221,13 @@ export interface BoundedContextItem {
   readonly sourceRef: string
   readonly score: number
   readonly truncated: boolean
+  readonly documentId?: string
+  readonly pageNumber?: number
+  readonly snippet?: string
+  readonly sourceType?: string
+  readonly epistemicStatus?: EpistemicConfidence
+  readonly stale?: boolean
+  readonly staleReason?: string
 }
 
 export interface BoundedContextAssembly {
@@ -192,6 +237,7 @@ export interface BoundedContextAssembly {
   readonly truncated: boolean
   readonly omittedCount: number
   readonly citations: readonly string[]
+  readonly groundedCitations: readonly GroundedCitation[]
   readonly missingContext: readonly string[]
 }
 
@@ -228,6 +274,7 @@ export function assembleBoundedContext(
       truncated: false,
       omittedCount: 0,
       citations: [],
+      groundedCitations: [],
       missingContext,
     }
   }
@@ -281,6 +328,15 @@ export function assembleBoundedContext(
 
     const remaining = safeMaxChars - totalChars
     const rawContent = src.content.trim()
+    const metadataFields = {
+      ...(src.documentId !== undefined ? { documentId: src.documentId } : {}),
+      ...(src.pageNumber !== undefined ? { pageNumber: src.pageNumber } : {}),
+      ...(src.snippet !== undefined ? { snippet: src.snippet } : {}),
+      ...(src.sourceType !== undefined ? { sourceType: src.sourceType } : {}),
+      ...(src.epistemicStatus !== undefined ? { epistemicStatus: src.epistemicStatus } : {}),
+      ...(src.stale !== undefined ? { stale: src.stale } : {}),
+      ...(src.staleReason !== undefined ? { staleReason: src.staleReason } : {}),
+    }
     if (rawContent.length <= remaining) {
       items.push({
         id: src.id,
@@ -290,6 +346,7 @@ export function assembleBoundedContext(
         sourceRef: src.sourceRef,
         score,
         truncated: false,
+        ...metadataFields,
       })
       totalChars += rawContent.length
     } else if (remaining >= 24) {
@@ -302,6 +359,7 @@ export function assembleBoundedContext(
         sourceRef: src.sourceRef,
         score,
         truncated: true,
+        ...metadataFields,
       })
       totalChars += clipped.length
       anyTruncated = true
@@ -327,6 +385,23 @@ export function assembleBoundedContext(
   }
 
   const citations = Array.from(new Set(items.map((i) => i.sourceRef).filter(Boolean)))
+  const groundedCitations: GroundedCitation[] = []
+  const seenCitationKeys = new Set<string>()
+  for (const it of items) {
+    if (!it.sourceRef) continue
+    const key = `${it.sourceRef}::${it.pageNumber ?? ''}`
+    if (seenCitationKeys.has(key)) continue
+    seenCitationKeys.add(key)
+    groundedCitations.push({
+      sourceRef: it.sourceRef,
+      ...(it.documentId !== undefined ? { documentId: it.documentId } : {}),
+      title: it.title,
+      ...(it.pageNumber !== undefined ? { pageNumber: it.pageNumber } : {}),
+      snippet: it.snippet ?? it.content.slice(0, 160),
+      sourceType: it.sourceType ?? it.kind,
+      ...(it.stale ? { stale: true, staleReason: it.staleReason } : {}),
+    })
+  }
 
   return {
     query,
@@ -335,6 +410,7 @@ export function assembleBoundedContext(
     truncated: anyTruncated,
     omittedCount,
     citations,
+    groundedCitations,
     missingContext,
   }
 }

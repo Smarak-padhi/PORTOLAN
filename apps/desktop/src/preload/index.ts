@@ -784,6 +784,21 @@ const bridge: GravitasDesktopBridge = {
   aiSiwcDisconnect: async () => ipcRenderer.invoke('portolan:ai:siwc-disconnect'),
   aiSiwcRefresh: async () => ipcRenderer.invoke('portolan:ai:siwc-refresh'),
   aiUsageList: async (limit?: number) => ipcRenderer.invoke('portolan:ai:usage-list', limit),
+  aiSetMultimodalConsent: async (granted: boolean) =>
+    ipcRenderer.invoke('portolan:ai:set-multimodal-consent', { granted }),
+  aiAnalyzeMultimodal: async (input: {
+    prompt: string
+    images: readonly {
+      mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+      dataBase64: string
+      label?: string
+    }[]
+    providerId?: string
+    modelId?: string
+    multimodalConsent?: boolean
+    documentId?: string
+    pageNumber?: number
+  }) => ipcRenderer.invoke('portolan:ai:analyze-multimodal', input),
   dsaGetCurriculum: async () => ipcRenderer.invoke('portolan:dsa:get-curriculum'),
   dsaGetDraft: async (problemId: string) =>
     ipcRenderer.invoke('portolan:dsa:get-draft', { problemId }),

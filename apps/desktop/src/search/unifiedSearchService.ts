@@ -120,7 +120,7 @@ export class UnifiedSearchService {
         return { ...base, retrievalMode: 'fts5' }
       }
       const limit = options.limitPerCategory ?? 8
-      const vecHits = vecSvc.searchByEmbedding(queryVec, limit, 1.25)
+      const vecHits = vecSvc.searchByEmbedding(queryVec, limit, 1.22)
       if (vecHits.length === 0) {
         return { ...base, retrievalMode: 'fts5' }
       }
@@ -144,6 +144,7 @@ export class UnifiedSearchService {
             title: `Semantic Match (Page ${vecItem.pageNumber})`,
             subtitle: `Page ${vecItem.pageNumber} • Vector + RRF`,
             snippet: vecItem.content.slice(0, 140),
+            entityRef: `document:${vecItem.documentId}#page=${vecItem.pageNumber}`,
             documentId: vecItem.documentId,
             courseId: vecItem.courseId,
             pageNumber: vecItem.pageNumber,
@@ -400,6 +401,7 @@ export class UnifiedSearchService {
             title: r.heading || `Source Excerpt (Page ${r.page_number})`,
             subtitle: `Page ${r.page_number} • Citation Evidence`,
             snippet,
+            entityRef: `document:${String(r.document_id)}#page=${Number(r.page_number) || 1}`,
             documentId: String(r.document_id),
             courseId: r.course_id ? String(r.course_id) : undefined,
             pageNumber: Number(r.page_number) || 1,

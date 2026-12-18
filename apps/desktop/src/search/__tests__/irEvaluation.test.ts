@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { DatabaseSync } from 'node:sqlite'
 import { UnifiedSearchService } from '../unifiedSearchService.js'
+import { createLocalDeterministicEmbedder } from '../vectorSearchService.js'
 
 /**
  * Deterministic 32-query Academic IR Evaluation Harness
@@ -203,5 +204,78 @@ describe('Slice 4: UnifiedSearchService Hybrid RRF & 32-Query IR Evaluation', ()
     // Stale embedding cleanup
     vecSvc.deleteDocumentEmbeddings('d_algo')
     expect(vecSvc.countIndexedChunks()).toBe(CORPUS.length - 5)
+  })
+
+  it('evaluates zero-Ollama local deterministic n-gram embeddings + sqlite-vec vs FTS5 and reports footprint', async () => {
+    const db = new DatabaseSync(':memory:', { allowExtension: true })
+    db.exec(`
+      CREATE VIRTUAL TABLE document_chunks_fts USING fts5(
+        content, heading, page_number UNINDEXED, document_id UNINDEXED, course_id UNINDEXED
+      );
+    `)
+    const ins = db.prepare(
+      `INSERT INTO document_chunks_fts (rowid, content, heading, page_number, document_id, course_id) VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    CORPUS.forEach((c, i) => {
+      ins.run(i + 1, c.text, c.tags.join(' '), c.page, c.docId, c.courseId)
+    })
+
+    const dims = 256
+    const localEmbedder = createLocalDeterministicEmbedder(dims)
+    const searchSvc = new UnifiedSearchService(db, { vectorDimensions: dims, enableVec: true })
+    const vecSvc = searchSvc.getVectorService(dims)
+    expect(vecSvc.isAvailable()).toBe(true)
+
+    const embeddings = await localEmbedder(CORPUS.map((c) => `${c.text} ${c.tags.join(' ')}`))
+    CORPUS.forEach((c, i) => {
+      vecSvc.indexChunkEmbedding({
+        chunkId: `chunk_${i + 1}`,
+        documentId: c.docId,
+        courseId: c.courseId,
+        pageNumber: c.page,
+        content: c.text,
+        embedding: embeddings[i]!,
+      })
+    })
+
+    const footprint = vecSvc.getFootprintInfo()
+    expect(footprint.backend).toBe('sqlite-vec')
+    expect(footprint.indexedChunks).toBe(CORPUS.length)
+
+    const idToCorpusId = new Map(CORPUS.map((c, i) => [`chunk_${i + 1}`, c.id]))
+    const ftsEval: Array<{ expected: string | null; rankedDocIds: string[] }> = []
+    const hybridEval: Array<{ expected: string | null; rankedDocIds: string[] }> = []
+    const latenciesMs: number[] = []
+
+    for (const item of EVAL_QUERIES) {
+      const ftsRes = searchSvc.search(item.q, 5)
+      ftsEval.push({
+        expected: item.expected,
+        rankedDocIds: ftsRes.items.map((x) => idToCorpusId.get(x.id) ?? x.id),
+      })
+
+      const t0 = performance.now()
+      const hybRes = await searchSvc.searchHybrid(item.q, {
+        enableVector: true,
+        embedder: localEmbedder,
+        dimensions: dims,
+        limitPerCategory: 5,
+      })
+      latenciesMs.push(performance.now() - t0)
+      hybridEval.push({
+        expected: item.expected,
+        rankedDocIds: hybRes.items.map((x) => idToCorpusId.get(x.id) ?? x.id),
+      })
+    }
+
+    const ftsMetrics = computeMrrAndRecall(ftsEval)
+    const hybridMetrics = computeMrrAndRecall(hybridEval)
+    const sortedLat = [...latenciesMs].sort((a, b) => a - b)
+    const p95Ms = Number((sortedLat[Math.floor(sortedLat.length * 0.95)] ?? 0).toFixed(2))
+    console.log(JSON.stringify({ mode: 'local-deterministic-ngram', ftsMetrics, hybridMetrics, p95Ms, footprint }))
+
+    expect(hybridMetrics.recall5).toBeGreaterThanOrEqual(ftsMetrics.recall5)
+    expect(hybridMetrics.mrr5).toBeGreaterThanOrEqual(ftsMetrics.mrr5)
+    expect(p95Ms).toBeLessThan(50)
   })
 })

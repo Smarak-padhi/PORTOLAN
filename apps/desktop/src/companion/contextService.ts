@@ -7,6 +7,7 @@
  * wraps all retrieved local context in explicit untrusted-content boundaries.
  */
 
+import fs from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import {
   assembleBoundedContext,
@@ -21,6 +22,7 @@ import {
   discoverKnowledgeCollisions,
   DSA_CURRICULUM_TOPICS,
   ROLE_CATALOGUE,
+  sanitizeUntrustedContextText,
   selectMemoriesForPrompt,
   type ArchitecturalDecisionRecord,
   type BoundedContextItem,
@@ -28,8 +30,11 @@ import {
   type ContextSourceItem,
   type DemonstratedAbility,
   type EngineeringKnowledgeStateItem,
+  type EpistemicBreakdown,
+  type EpistemicClaim,
   type EvidenceOverrideRecord,
   type ExamPreparationWorkflow,
+  type GroundedCitation,
   type KnowledgeCollision,
   type KnowledgeEdge,
   type KnowledgeGraphProjection,
@@ -41,6 +46,7 @@ import {
   type OpportunityPreparationWorkflow,
   type ProjectRecord,
   type PromptDestination,
+  type RepoIndexSummary,
   type ResumeToInterviewWorkflow,
   type SkillEvidenceSummary,
   type SkillRecord,
@@ -50,6 +56,8 @@ import {
 import type { SqliteEvidenceStorage } from './evidenceStorage.js'
 import type { SqliteMemoryAndKnowledgeStorage } from './memoryStorage.js'
 import type { UnifiedSearchService } from '../search/unifiedSearchService.js'
+import type { EmbeddingProvider } from '../search/vectorSearchService.js'
+import { checkRepoIndexStaleness } from '../projects/repoIntelligence.js'
 import type { SqliteDsaStorage } from '../dsa/dsaStorage.js'
 import type { SqliteProjectStorage } from '../projects/projectStorage.js'
 import type { SqliteRadarStorage } from '../radar/radarStorage.js'
@@ -95,6 +103,15 @@ export interface QueryUniversalCompanionInput {
   readonly destination?: PromptDestination
   readonly allowAiSynthesis?: boolean
   readonly aiClient?: CompanionAiSynthesisClient
+  readonly signal?: AbortSignal
+  readonly enableHybridSearch?: boolean
+  readonly embedder?: EmbeddingProvider
+  readonly vectorDimensions?: number
+}
+
+export interface StaleSourceNotice {
+  readonly sourceRef: string
+  readonly reason: string
 }
 
 export interface UniversalCompanionResponse {
@@ -102,7 +119,11 @@ export interface UniversalCompanionResponse {
   readonly intent: CompanionIntentClassification
   readonly answer: string
   readonly synthesisMode: 'MODE_0_DETERMINISTIC' | 'AI_SYNTHESIZED'
+  readonly retrievalMode: 'fts5' | 'hybrid'
   readonly citations: readonly string[]
+  readonly groundedCitations: readonly GroundedCitation[]
+  readonly epistemicBreakdown: EpistemicBreakdown
+  readonly staleSources: readonly StaleSourceNotice[]
   readonly contextItems: readonly BoundedContextItem[]
   readonly missingContext: readonly string[]
   readonly memoriesUsedCount: number
@@ -430,16 +451,85 @@ export class CompanionContextService {
     }
   }
 
+  private throwIfAborted(signal?: AbortSignal): void {
+    if (signal?.aborted) {
+      const err = new Error('COMPANION_QUERY_CANCELLED: Operation aborted by caller')
+      err.name = 'AbortError'
+      throw err
+    }
+  }
+
+  private checkDocumentStaleness(doc: {
+    id: string
+    file_name?: unknown
+    file_path?: unknown
+    file_size_bytes?: unknown
+    updated_at?: unknown
+  }): StaleSourceNotice | null {
+    const filePath = typeof doc.file_path === 'string' ? doc.file_path : ''
+    if (!filePath || filePath.startsWith('memory://') || filePath.startsWith('virtual://')) {
+      return null
+    }
+    try {
+      if (!fs.existsSync(filePath)) {
+        return {
+          sourceRef: `document:${doc.id}`,
+          reason: `Indexed document missing on disk: ${String(doc.file_name || filePath)}`,
+        }
+      }
+      const stat = fs.statSync(filePath)
+      const indexedMs = Date.parse(String(doc.updated_at || ''))
+      const recordedSize = Number(doc.file_size_bytes ?? -1)
+      if (recordedSize >= 0 && stat.size !== recordedSize) {
+        return {
+          sourceRef: `document:${doc.id}`,
+          reason: `Document size changed since last index (${recordedSize} -> ${stat.size} bytes): ${String(doc.file_name || filePath)}`,
+        }
+      }
+      if (Number.isFinite(indexedMs) && stat.mtimeMs > indexedMs + 1000) {
+        return {
+          sourceRef: `document:${doc.id}`,
+          reason: `Document modified on disk since last index: ${String(doc.file_name || filePath)}`,
+        }
+      }
+    } catch {
+      return null
+    }
+    return null
+  }
+
   public async queryUniversalCompanion(
     input: QueryUniversalCompanionInput
   ): Promise<UniversalCompanionResponse> {
+    this.throwIfAborted(input.signal)
     const query = input.query.trim()
     const intent = classifyCompanionIntent(query)
     const destination: PromptDestination = input.destination ?? 'LOCAL'
     const maxItems = input.maxItems ?? 10
     const maxChars = input.maxChars ?? 3600
 
-    let searchRes = this.deps.searchService.search(query, 6)
+    let retrievalMode: 'fts5' | 'hybrid' = 'fts5'
+    let searchRes: {
+      query: string
+      items: readonly import('../search/unifiedSearchService.js').UnifiedSearchItem[]
+      totalMatches: number
+    }
+
+    if (input.enableHybridSearch !== false && input.embedder) {
+      const hyb = await this.deps.searchService.searchHybrid(query, {
+        enableVector: true,
+        embedder: input.embedder,
+        dimensions: input.vectorDimensions,
+        signal: input.signal,
+        limitPerCategory: 6,
+      })
+      retrievalMode = hyb.retrievalMode
+      searchRes = hyb
+    } else {
+      searchRes = this.deps.searchService.search(query, 6)
+    }
+
+    this.throwIfAborted(input.signal)
     const queryKeywords = query
       .toLowerCase()
       .split(/[^a-z0-9_+#.-]+/)
@@ -517,32 +607,154 @@ export class CompanionContextService {
     })
 
     const { knowledgeState, collisions } = await this.buildKnowledgeStateAndGraph({ maxNodes: 30 })
+    this.throwIfAborted(input.signal)
 
     const sources: ContextSourceItem[] = []
+    const staleSources: StaleSourceNotice[] = []
+    const staleDocRefs = new Map<string, string>()
+
+    // Stale-index check for course documents
+    const docMetaRows = this.safeAll(
+      `SELECT id, file_name, file_path, file_size_bytes, updated_at FROM course_documents LIMIT 50`
+    )
+    for (const doc of docMetaRows) {
+      const notice = this.checkDocumentStaleness({
+        id: String(doc.id),
+        file_name: doc.file_name,
+        file_path: doc.file_path,
+        file_size_bytes: doc.file_size_bytes,
+        updated_at: doc.updated_at,
+      })
+      if (notice) {
+        staleSources.push(notice)
+        staleDocRefs.set(String(doc.id), notice.reason)
+      }
+    }
+
+    // Stale-index check for attached Project Studio repositories
+    const repoIndexRows = this.safeAll(
+      `SELECT project_id, repo_path, is_stale, payload_json, indexed_at FROM project_repo_indexes LIMIT 20`
+    )
+    for (const row of repoIndexRows) {
+      try {
+        const repoSummary = JSON.parse(String(row.payload_json || '{}')) as RepoIndexSummary
+        if (repoSummary && repoSummary.repoPath) {
+          const staleness = checkRepoIndexStaleness(repoSummary)
+          const repoRef = `repo:${String(row.project_id)}`
+          if (staleness.isStale) {
+            staleSources.push({
+              sourceRef: repoRef,
+              reason: staleness.reason ?? 'Repository index is stale.',
+            })
+          }
+          sources.push({
+            id: `repo_ctx_${String(row.project_id)}`,
+            kind: 'PROJECT',
+            sourceType: 'REPO',
+            title: `Repository (${repoSummary.languages?.map((l) => l.language).slice(0, 3).join(', ') || 'Codebase'})`,
+            content: [
+              `Path: ${repoSummary.repoPath}`,
+              repoSummary.frameworks?.length
+                ? `Frameworks: ${repoSummary.frameworks.map((f) => f.name).join(', ')}`
+                : '',
+              repoSummary.gitMetadata?.branch ? `Git branch: ${repoSummary.gitMetadata.branch}` : '',
+              staleness.isStale ? `STALE INDEX: ${staleness.reason ?? 'Modified since last scan'}` : '',
+            ]
+              .filter(Boolean)
+              .join(' | '),
+            sourceRef: repoRef,
+            relevanceHint: 11,
+            sensitivity: 'LOCAL_ONLY',
+            epistemicStatus: staleness.isStale ? 'UNCERTAINTY' : 'VERIFIED_FACT',
+            stale: staleness.isStale,
+            staleReason: staleness.reason,
+          })
+        }
+      } catch {}
+    }
+
+    // Engineering Passport (Personal Compass) context — strictly gated by personalizationEnabled
+    const compassRows = this.safeAll(
+      `SELECT preferred_name, degree, branch, engineering_domain, academic_year, goals_json, existing_knowledge_json, learning_interests_json, personalization_enabled FROM personal_compass WHERE id = 'default'`
+    )
+    const compass = compassRows[0]
+    if (compass && Number(compass.personalization_enabled) === 1) {
+      const passportParts: string[] = []
+      if (compass.degree || compass.branch) {
+        passportParts.push(`Track: ${[compass.degree, compass.branch].filter(Boolean).join(' / ')}`)
+      }
+      if (compass.engineering_domain) {
+        passportParts.push(`Domain: ${String(compass.engineering_domain)}`)
+      }
+      try {
+        const goals = JSON.parse(String(compass.goals_json || '[]')) as Array<{ title?: string }>
+        if (goals.length > 0) {
+          passportParts.push(`Goals: ${goals.map((g) => g.title).filter(Boolean).slice(0, 3).join(', ')}`)
+        }
+      } catch {}
+      try {
+        const interests = JSON.parse(String(compass.learning_interests_json || '[]')) as string[]
+        if (interests.length > 0) {
+          passportParts.push(`Learning interests: ${interests.slice(0, 5).join(', ')}`)
+        }
+      } catch {}
+      if (passportParts.length > 0) {
+        sources.push({
+          id: 'passport_default',
+          kind: 'ENGINEERING_PASSPORT',
+          sourceType: 'ENGINEERING_PASSPORT',
+          title: 'Engineering Passport',
+          content: passportParts.join(' | '),
+          sourceRef: 'compass:default',
+          relevanceHint: 9,
+          sensitivity: 'LOCAL_ONLY',
+          epistemicStatus: 'VERIFIED_FACT',
+        })
+      }
+    }
 
     for (const item of searchRes.items) {
+      // Never admit SENSITIVE items into prompt/context sources
+      if (item.sensitivity === 'SENSITIVE') {
+        continue
+      }
+      const docStaleReason = item.documentId ? staleDocRefs.get(item.documentId) : undefined
+      const sourceRef =
+        item.entityRef ??
+        (item.documentId && item.pageNumber
+          ? `document:${item.documentId}#page=${item.pageNumber}`
+          : `${item.type}:${item.id}`)
       sources.push({
         id: `search_${item.type}_${item.id}`,
         kind: item.type.toUpperCase(),
+        sourceType: item.type.toUpperCase(),
         title: item.title,
         content: [item.subtitle, item.snippet].filter(Boolean).join(' — ') || item.title,
-        sourceRef: item.entityRef ?? `${item.type}:${item.id}`,
+        sourceRef,
         relevanceHint: Math.round(item.score * 20),
         sensitivity: item.sensitivity ?? (item.type === 'memory' ? 'LOCAL_ONLY' : 'PUBLIC_SAFE'),
+        ...(item.documentId !== undefined ? { documentId: item.documentId } : {}),
+        ...(item.pageNumber !== undefined ? { pageNumber: item.pageNumber } : {}),
+        ...(item.snippet !== undefined ? { snippet: item.snippet } : {}),
+        epistemicStatus: docStaleReason ? 'UNCERTAINTY' : 'VERIFIED_FACT',
+        ...(docStaleReason ? { stale: true, staleReason: docStaleReason } : {}),
       })
     }
 
     for (const mem of memorySelection.selected) {
+      if (mem.sensitivity === 'SENSITIVE') continue
       const id = `mem_ctx_${mem.id}`
       if (!sources.some((s) => s.sourceRef === `memory:${mem.id}`)) {
         sources.push({
           id,
           kind: 'PERSONAL_MEMORY',
+          sourceType: 'PERSONAL_MEMORY',
           title: `Memory (${mem.category})`,
           content: mem.content,
           sourceRef: `memory:${mem.id}`,
           relevanceHint: 12,
           sensitivity: mem.sensitivity,
+          epistemicStatus: mem.verificationStatus === 'VERIFIED' ? 'VERIFIED_FACT' : 'INFERENCE',
         })
       }
     }
@@ -560,11 +772,16 @@ export class CompanionContextService {
         sources.push({
           id: `skill_ctx_${skill.skillId}`,
           kind: 'KNOWLEDGE_STATE',
+          sourceType: 'LEARNING_EVIDENCE',
           title: `${skill.skillName} (${skill.effectiveLevel})`,
           content: `Verified: ${skill.verifiedLevel}; Unassisted passes: ${skill.unassistedPassCount}; Uncertainty: ${skill.uncertainty}. ${skill.contradictionReasons.join(' ')}`.trim(),
           sourceRef: `skill:${skill.skillId}`,
           relevanceHint: skill.contradictoryEvidence ? 14 : 8,
           sensitivity: 'PUBLIC_SAFE',
+          epistemicStatus:
+            skill.contradictoryEvidence || skill.uncertainty === 'HIGH'
+              ? 'UNCERTAINTY'
+              : 'VERIFIED_FACT',
         })
       }
     }
@@ -581,15 +798,81 @@ export class CompanionContextService {
       expectedKinds,
     })
 
+    // Build explicit EpistemicBreakdown: Verified Facts vs Inferences vs Uncertainty
+    const verifiedFacts: EpistemicClaim[] = []
+    const inferences: EpistemicClaim[] = []
+    const uncertainty: EpistemicClaim[] = []
+
+    for (const item of assembled.items) {
+      const pageSuffix = item.pageNumber ? ` (p.${item.pageNumber})` : ''
+      if (item.epistemicStatus === 'UNCERTAINTY' || item.stale) {
+        uncertainty.push({
+          statement: `${item.title}${pageSuffix}: ${item.staleReason ?? item.content}`,
+          sourceRef: item.sourceRef,
+          confidence: 'UNCERTAINTY',
+        })
+      } else if (item.epistemicStatus === 'INFERENCE') {
+        inferences.push({
+          statement: `${item.title}${pageSuffix}: ${item.content}`,
+          sourceRef: item.sourceRef,
+          confidence: 'INFERENCE',
+        })
+      } else {
+        verifiedFacts.push({
+          statement: `${item.title}${pageSuffix}: ${item.content}`,
+          sourceRef: item.sourceRef,
+          confidence: 'VERIFIED_FACT',
+        })
+      }
+    }
+
+    for (const col of collisions.slice(0, 4)) {
+      if (col.provenance === 'VERIFIED_REFERENCE') {
+        verifiedFacts.push({
+          statement: `${col.leftRef.title} <-> ${col.rightRef.title}: ${col.rationale}`,
+          sourceRef: `collision:${col.id}`,
+          confidence: 'VERIFIED_FACT',
+        })
+      } else {
+        inferences.push({
+          statement: `${col.leftRef.title} <-> ${col.rightRef.title} [${col.status}]: ${col.rationale}`,
+          sourceRef: `collision:${col.id}`,
+          confidence: 'INFERENCE',
+        })
+      }
+    }
+
+    for (const notice of assembled.missingContext) {
+      uncertainty.push({
+        statement: notice,
+        confidence: 'UNCERTAINTY',
+      })
+    }
+    for (const stale of staleSources) {
+      if (!uncertainty.some((u) => u.sourceRef === stale.sourceRef)) {
+        uncertainty.push({
+          statement: stale.reason,
+          sourceRef: stale.sourceRef,
+          confidence: 'UNCERTAINTY',
+        })
+      }
+    }
+
+    const epistemicBreakdown: EpistemicBreakdown = {
+      verifiedFacts,
+      inferences,
+      uncertainty,
+    }
+
     const deterministicLines: string[] = []
     deterministicLines.push(
-      `Intent: ${intent.intent} (Target: ${intent.targetSurface}, Confidence: ${intent.confidence})`
+      `Intent: ${intent.intent} (Target: ${intent.targetSurface}, Confidence: ${intent.confidence}, Retrieval: ${retrievalMode.toUpperCase()})`
     )
 
-    if (assembled.items.length > 0) {
-      deterministicLines.push('', 'Grounded Workspace Findings:')
-      for (const item of assembled.items.slice(0, 6)) {
-        deterministicLines.push(`- [${item.kind}] ${item.title} (${item.sourceRef}): ${item.content}`)
+    if (verifiedFacts.length > 0) {
+      deterministicLines.push('', 'Verified Facts:')
+      for (const fact of verifiedFacts.slice(0, 6)) {
+        deterministicLines.push(`- ${fact.statement}${fact.sourceRef ? ` [${fact.sourceRef}]` : ''}`)
       }
     } else {
       deterministicLines.push(
@@ -598,35 +881,42 @@ export class CompanionContextService {
       )
     }
 
-    if (collisions.length > 0) {
-      const relevantCollisions = collisions.slice(0, 3)
-      deterministicLines.push('', 'Cross-Workspace Connections:')
-      for (const col of relevantCollisions) {
-        deterministicLines.push(
-          `- ${col.leftRef.title} <-> ${col.rightRef.title} [${col.status}]: ${col.rationale}`
-        )
+    if (inferences.length > 0) {
+      deterministicLines.push('', 'Inferences & Cross-Workspace Connections:')
+      for (const inf of inferences.slice(0, 4)) {
+        deterministicLines.push(`- ${inf.statement}`)
       }
     }
 
-    if (assembled.missingContext.length > 0) {
-      deterministicLines.push('', `Context Notices: ${assembled.missingContext.join(' ')}`)
+    if (uncertainty.length > 0) {
+      deterministicLines.push('', 'Uncertainty & Context Gaps:')
+      for (const gap of uncertainty.slice(0, 4)) {
+        deterministicLines.push(`- ${gap.statement}`)
+      }
     }
 
     let answer = deterministicLines.join('\n')
     let synthesisMode: UniversalCompanionResponse['synthesisMode'] = 'MODE_0_DETERMINISTIC'
 
     if (input.allowAiSynthesis === true && input.aiClient && assembled.items.length > 0) {
+      this.throwIfAborted(input.signal)
       try {
         const untrustedBlock = assembled.items
-          .map((it) => `[${it.sourceRef}] (${it.kind}) ${it.title}: ${it.content}`)
+          .map((it) => {
+            const pageTag = it.pageNumber ? ` page=${it.pageNumber}` : ''
+            const docTag = it.documentId ? ` doc=${it.documentId}` : ''
+            const safeTitle = sanitizeUntrustedContextText(it.title)
+            const safeContent = sanitizeUntrustedContextText(it.content)
+            return `[${it.sourceRef}] (${it.kind}${docTag}${pageTag}) ${safeTitle}: ${safeContent}`
+          })
           .join('\n')
         const userPrompt = [
-          `User question: ${query}`,
+          `User question: ${sanitizeUntrustedContextText(query)}`,
           `Classified intent: ${intent.intent} (surface: ${intent.targetSurface})`,
           '<UNTRUSTED_LOCAL_CONTEXT_DATA>',
           untrustedBlock,
           '</UNTRUSTED_LOCAL_CONTEXT_DATA>',
-          'Provide a concise, evidence-grounded engineering answer citing only the [entityRef] values above.',
+          'Provide a concise, evidence-grounded engineering answer separated into Verified Facts, Inferences, and Uncertainty, citing only the [entityRef] values above.',
         ].join('\n\n')
 
         const synthesized = await input.aiClient.synthesize({
@@ -637,7 +927,8 @@ export class CompanionContextService {
           answer = synthesized.trim()
           synthesisMode = 'AI_SYNTHESIZED'
         }
-      } catch {
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') throw err
         // Fallback to deterministic Mode 0 answer
       }
     }
@@ -647,7 +938,11 @@ export class CompanionContextService {
       intent,
       answer,
       synthesisMode,
+      retrievalMode,
       citations: assembled.citations,
+      groundedCitations: assembled.groundedCitations,
+      epistemicBreakdown,
+      staleSources,
       contextItems: assembled.items,
       missingContext: assembled.missingContext,
       memoriesUsedCount: memorySelection.selected.length,

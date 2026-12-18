@@ -34,6 +34,12 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
   const [queryLoading, setQueryLoading] = useState(false)
   const [queryResponse, setQueryResponse] = useState<any | null>(null)
   const [queryError, setQueryError] = useState<string | null>(null)
+  const [attachedImage, setAttachedImage] = useState<{
+    mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
+    dataBase64: string
+    label: string
+  } | null>(null)
+  const [multimodalConsentChecked, setMultimodalConsentChecked] = useState(false)
 
   const [stateData, setStateData] = useState<any | null>(null)
   const [stateLoading, setStateLoading] = useState(true)
@@ -78,11 +84,61 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
     void loadState()
   }, [loadState])
 
+  const handleAttachImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const validMimes = new Set(['image/png', 'image/jpeg', 'image/webp'])
+    if (!validMimes.has(file.type)) {
+      setQueryError('Only PNG, JPEG, or WEBP images are supported for multimodal analysis.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : ''
+      const base64 = result.includes(',') ? result.split(',')[1] ?? '' : result
+      if (base64) {
+        setAttachedImage({
+          mimeType: file.type as 'image/png' | 'image/jpeg' | 'image/webp',
+          dataBase64: base64,
+          label: file.name,
+        })
+        setQueryError(null)
+      }
+    }
+    reader.readAsDataURL(file)
+  }
+
   const handleAsk = async (e: React.FormEvent) => {
     e.preventDefault()
     const q = queryInput.trim()
     if (!q) return
     const bridge = getDesktopBridge()
+    if (attachedImage) {
+      if (!bridge?.aiAnalyzeMultimodal) return
+      try {
+        setQueryLoading(true)
+        setQueryError(null)
+        const res = await bridge.aiAnalyzeMultimodal({
+          prompt: q,
+          images: [attachedImage],
+          multimodalConsent: multimodalConsentChecked,
+        })
+        setQueryResponse({
+          query: q,
+          intent: { intent: 'MULTIMODAL_VISION', targetSurface: 'COMPANION', confidence: 'HIGH', matchedSignals: [] },
+          answer: res.text,
+          synthesisMode: 'AI_SYNTHESIZED',
+          citations: [],
+          groundedCitations: [],
+          missingContext: [],
+        })
+      } catch (err) {
+        setQueryError(err instanceof Error ? err.message : 'Multimodal analysis failed.')
+      } finally {
+        setQueryLoading(false)
+      }
+      return
+    }
     if (!bridge?.companionQuery) return
     try {
       setQueryLoading(true)
@@ -297,7 +353,7 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
         {/* TAB 1: ASK COMPANION */}
         {activeTab === 'ASK' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <form onSubmit={handleAsk} style={{ display: 'flex', gap: '8px' }}>
+            <form onSubmit={handleAsk} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <input
                 type="text"
                 value={queryInput}
@@ -305,6 +361,7 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                 placeholder="Ask across courses, DSA mistakes, project ADRs, radar opportunities, career, or memories..."
                 style={{
                   flex: 1,
+                  minWidth: '240px',
                   padding: '10px 12px',
                   borderRadius: '6px',
                   border: `1px solid ${tokens.borderMuted}`,
@@ -313,6 +370,27 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                   fontSize: '13px',
                 }}
               />
+              <label
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderHairline}`,
+                  backgroundColor: tokens.bgSurface,
+                  color: tokens.textSecondary,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
+              >
+                Attach Diagram/Note
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleAttachImageFile}
+                  style={{ display: 'none' }}
+                />
+              </label>
               <button
                 type="submit"
                 disabled={queryLoading}
@@ -327,9 +405,52 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                {queryLoading ? 'Retrieving...' : 'Ask'}
+                {queryLoading ? 'Retrieving...' : attachedImage ? 'Analyze Image' : 'Ask'}
               </button>
             </form>
+
+            {attachedImage && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderHairline}`,
+                  backgroundColor: tokens.bgSurface,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  fontSize: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>Attached image: <strong>{attachedImage.label}</strong> ({attachedImage.mimeType})</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttachedImage(null)
+                      setMultimodalConsentChecked(false)
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: tokens.textMuted,
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: tokens.textSecondary, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={multimodalConsentChecked}
+                    onChange={(e) => setMultimodalConsentChecked(e.target.checked)}
+                  />
+                  <span>I explicitly consent to sending this image to the configured vision provider (external cloud providers require consent).</span>
+                </label>
+              </div>
+            )}
 
             {queryError && (
               <div style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #E06C75', color: '#E06C75', fontSize: '12px' }}>

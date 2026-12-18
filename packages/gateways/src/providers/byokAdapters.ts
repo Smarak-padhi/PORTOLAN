@@ -62,7 +62,7 @@ export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescrip
       displayName: 'GPT-4o mini (OpenAI BYOK)',
       providerId: 'openai',
       mode: 'BYOK_CLOUD',
-      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'VISION'],
       contextWindowTokens: 128000,
     },
     {
@@ -70,7 +70,7 @@ export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescrip
       displayName: 'GPT-4.1 mini (OpenAI BYOK)',
       providerId: 'openai',
       mode: 'BYOK_CLOUD',
-      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'VISION'],
       contextWindowTokens: 1000000,
     },
     {
@@ -78,7 +78,7 @@ export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescrip
       displayName: 'GPT-4o (OpenAI BYOK)',
       providerId: 'openai',
       mode: 'BYOK_CLOUD',
-      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'VISION'],
       contextWindowTokens: 128000,
     },
   ],
@@ -116,7 +116,7 @@ export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescrip
       displayName: 'Gemini 2.5 Flash (Google AI Studio BYOK)',
       providerId: 'gemini',
       mode: 'BYOK_CLOUD',
-      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'VISION'],
       contextWindowTokens: 1000000,
     },
     {
@@ -124,7 +124,7 @@ export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescrip
       displayName: 'Gemini 2.5 Pro (Google AI Studio BYOK)',
       providerId: 'gemini',
       mode: 'BYOK_CLOUD',
-      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'REASONING'],
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'REASONING', 'VISION'],
       contextWindowTokens: 1000000,
     },
   ],
@@ -134,7 +134,7 @@ export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescrip
       displayName: 'Claude 3.5 Haiku (Anthropic BYOK)',
       providerId: 'anthropic',
       mode: 'BYOK_CLOUD',
-      capabilities: ['CHAT_COMPLETION', 'STREAMING'],
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'VISION'],
       contextWindowTokens: 200000,
     },
     {
@@ -142,7 +142,7 @@ export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescrip
       displayName: 'Claude 3.7 Sonnet (Anthropic BYOK)',
       providerId: 'anthropic',
       mode: 'BYOK_CLOUD',
-      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'REASONING'],
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'REASONING', 'VISION'],
       contextWindowTokens: 200000,
     },
   ],
@@ -219,6 +219,15 @@ abstract class BaseByokAdapter implements AiProviderAdapter {
     return request.messages.map((m) => ({
       role: m.role,
       content: m.role === 'user' ? redactOutboundPii(m.content) : m.content,
+      ...(m.parts
+        ? {
+            parts: m.parts.map((p) =>
+              p.type === 'text'
+                ? { type: 'text' as const, text: m.role === 'user' ? redactOutboundPii(p.text) : p.text }
+                : p
+            ),
+          }
+        : {}),
     }))
   }
 
@@ -259,6 +268,28 @@ export class OpenAiCompatibleByokAdapter extends BaseByokAdapter {
     })
   }
 
+  private buildMessages(request: AiRequest) {
+    return this.sanitizeMessages(request).map((m) => {
+      const hasImages = m.parts?.some((p) => p.type === 'image_base64')
+      if (!hasImages || !m.parts) {
+        return { role: m.role, content: m.content }
+      }
+      return {
+        role: m.role,
+        content: m.parts.map((p) =>
+          p.type === 'text'
+            ? { type: 'text', text: p.text }
+            : {
+                type: 'image_url',
+                image_url: {
+                  url: `data:${p.mimeType};base64,${p.dataBase64}`,
+                },
+              }
+        ),
+      }
+    })
+  }
+
   public async generate(request: AiRequest): Promise<AiResponse> {
     const t0 = performance.now()
     const endpoint = OPENAI_COMPAT_ENDPOINTS[this.providerId as 'openai' | 'groq' | 'openrouter']
@@ -274,7 +305,7 @@ export class OpenAiCompatibleByokAdapter extends BaseByokAdapter {
         },
         body: JSON.stringify({
           model: request.modelId,
-          messages: this.sanitizeMessages(request),
+          messages: this.buildMessages(request),
           temperature: request.temperature ?? 0.2,
           max_tokens: request.boundary.maxOutputTokens,
         }),
@@ -320,7 +351,7 @@ export class OpenAiCompatibleByokAdapter extends BaseByokAdapter {
         },
         body: JSON.stringify({
           model: request.modelId,
-          messages: this.sanitizeMessages(request),
+          messages: this.buildMessages(request),
           temperature: request.temperature ?? 0.2,
           max_tokens: request.boundary.maxOutputTokens,
           stream: true,
@@ -371,7 +402,14 @@ export class GeminiByokAdapter extends BaseByokAdapter {
       .filter((m) => m.role !== 'system')
       .map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }],
+        parts:
+          m.parts && m.parts.length > 0
+            ? m.parts.map((p) =>
+                p.type === 'text'
+                  ? { text: p.text }
+                  : { inlineData: { mimeType: p.mimeType, data: p.dataBase64 } }
+              )
+            : [{ text: m.content }],
       }))
     return {
       ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
@@ -480,7 +518,27 @@ export class AnthropicByokAdapter extends BaseByokAdapter {
     const systemMsg = sanitized.find((m) => m.role === 'system')?.content
     const messages = sanitized
       .filter((m) => m.role !== 'system')
-      .map((m) => ({ role: m.role, content: m.content }))
+      .map((m) => {
+        const hasImages = m.parts?.some((p) => p.type === 'image_base64')
+        if (!hasImages || !m.parts) {
+          return { role: m.role, content: m.content }
+        }
+        return {
+          role: m.role,
+          content: m.parts.map((p) =>
+            p.type === 'text'
+              ? { type: 'text', text: p.text }
+              : {
+                  type: 'image',
+                  source: {
+                    type: 'base64',
+                    media_type: p.mimeType,
+                    data: p.dataBase64,
+                  },
+                }
+          ),
+        }
+      })
 
     return {
       model: request.modelId,

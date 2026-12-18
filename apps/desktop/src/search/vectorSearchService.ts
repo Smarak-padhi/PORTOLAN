@@ -113,6 +113,20 @@ export class VectorSearchService {
     return Number(row?.cnt ?? 0)
   }
 
+  public getFootprintInfo(): {
+    readonly available: boolean
+    readonly dimensions: number
+    readonly indexedChunks: number
+    readonly backend: 'sqlite-vec' | 'unavailable'
+  } {
+    return {
+      available: this.vecAvailable,
+      dimensions: this.dimensions,
+      indexedChunks: this.countIndexedChunks(),
+      backend: this.vecAvailable ? 'sqlite-vec' : 'unavailable',
+    }
+  }
+
   public searchByEmbedding(
     queryEmbedding: Float32Array,
     limit = 5,
@@ -177,4 +191,59 @@ export async function fetchLocalOllamaEmbeddings(
   }
   const data = (await response.json()) as { embeddings?: number[][] }
   return (data.embeddings ?? []).map((vec) => new Float32Array(vec))
+}
+
+function fnv1aHash(str: string): number {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return hash >>> 0
+}
+
+/**
+ * Zero-dependency deterministic local embedder using character 3/4-grams + word tokens.
+ * Never requires Ollama or network access; produces L2-normalized Float32Array vectors.
+ */
+export function createLocalDeterministicEmbedder(dimensions = 256): EmbeddingProvider {
+  const safeDims = Math.max(32, Math.min(2048, Math.floor(dimensions)))
+  return async (texts: readonly string[]): Promise<Float32Array[]> => {
+    return texts.map((raw) => {
+      const vec = new Float32Array(safeDims)
+      const normalized = raw.toLowerCase().replace(/[^a-z0-9_+*=>/()-]+/g, ' ').trim()
+      if (!normalized) return vec
+
+      const tokens = normalized.split(/\s+/).filter(Boolean)
+      for (const tok of tokens) {
+        // Word token boost (weight 2.0)
+        const tokIdx = fnv1aHash(`w:${tok}`) % safeDims
+        const tokSign = (fnv1aHash(`ws:${tok}`) & 1) === 0 ? 1 : -1
+        vec[tokIdx] += 2.0 * tokSign
+
+        // Character 3-grams and 4-grams for subword/formula resilience
+        const padded = `^${tok}$`
+        for (let n = 3; n <= 4; n++) {
+          for (let i = 0; i <= padded.length - n; i++) {
+            const gram = padded.slice(i, i + n)
+            const idx = fnv1aHash(`g${n}:${gram}`) % safeDims
+            const sign = (fnv1aHash(`gs${n}:${gram}`) & 1) === 0 ? 1 : -1
+            vec[idx] += 1.0 * sign
+          }
+        }
+      }
+
+      let normSq = 0
+      for (let i = 0; i < safeDims; i++) {
+        normSq += vec[i]! * vec[i]!
+      }
+      if (normSq > 0) {
+        const invNorm = 1 / Math.sqrt(normSq)
+        for (let i = 0; i < safeDims; i++) {
+          vec[i] = vec[i]! * invNorm
+        }
+      }
+      return vec
+    })
+  }
 }

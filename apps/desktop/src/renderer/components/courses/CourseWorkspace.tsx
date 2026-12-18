@@ -58,6 +58,13 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
   const [course, setCourse] = useState<CourseRecord | null>(null)
   const [documents, setDocuments] = useState<readonly CourseDocumentRecord[]>([])
   const [ocrRunningDocId, setOcrRunningDocId] = useState<string | null>(null)
+  const [visionDoc, setVisionDoc] = useState<CourseDocumentRecord | null>(null)
+  const [visionPrompt, setVisionPrompt] = useState('Explain the diagram, equations, or handwritten notes on this page.')
+  const [visionImage, setVisionImage] = useState<{ mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; dataBase64: string; label: string } | null>(null)
+  const [visionConsent, setVisionConsent] = useState(false)
+  const [visionResult, setVisionResult] = useState<string | null>(null)
+  const [visionError, setVisionError] = useState<string | null>(null)
+  const [visionRunning, setVisionRunning] = useState(false)
   const [plansByDocId, setPlansByDocId] = useState<Record<string, StudentAssignmentPlan>>({})
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'ASSIGNMENTS' | 'SEARCH' | 'NOTES'>('ASSIGNMENTS')
@@ -832,6 +839,27 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
                                 >
                                   {ocrRunningDocId === doc.id ? 'Running OCR…' : 'Run Local OCR'}
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setVisionDoc(doc)
+                                    setVisionResult(null)
+                                    setVisionError(null)
+                                  }}
+                                  style={{
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    padding: '2px 8px',
+                                    borderRadius: '4px',
+                                    border: `1px solid ${tokens.borderMuted}`,
+                                    backgroundColor: 'transparent',
+                                    color: tokens.textSecondary,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  Vision Analyze
+                                </button>
                               </span>
                             )}
                             {doc.extractionStatus === 'FAILED' && (
@@ -1439,6 +1467,138 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
       )}
 
       {/* ── DELETE DOCUMENT MODAL ── */}
+      {visionDoc && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 60,
+            padding: '16px',
+          }}
+          onClick={() => setVisionDoc(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '520px',
+              borderRadius: '10px',
+              border: `1px solid ${tokens.borderHairline}`,
+              backgroundColor: tokens.bgSurface,
+              padding: '20px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600 }}>
+                Multimodal Vision Analysis — {visionDoc.fileName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setVisionDoc(null)}
+                style={{ background: 'transparent', border: 'none', color: tokens.textMuted, cursor: 'pointer' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                const reader = new FileReader()
+                reader.onload = () => {
+                  const res = typeof reader.result === 'string' ? reader.result : ''
+                  const b64 = res.includes(',') ? res.split(',')[1] ?? '' : res
+                  if (b64) {
+                    setVisionImage({
+                      mimeType: (file.type || 'image/png') as 'image/png' | 'image/jpeg' | 'image/webp',
+                      dataBase64: b64,
+                      label: file.name,
+                    })
+                  }
+                }
+                reader.readAsDataURL(file)
+              }}
+            />
+            <textarea
+              value={visionPrompt}
+              onChange={(e) => setVisionPrompt(e.target.value)}
+              rows={3}
+              style={{
+                width: '100%',
+                padding: '8px',
+                borderRadius: '6px',
+                border: `1px solid ${tokens.borderMuted}`,
+                backgroundColor: tokens.bgMain,
+                color: tokens.textPrimary,
+                fontSize: '12.5px',
+              }}
+            />
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: tokens.textSecondary }}>
+              <input
+                type="checkbox"
+                checked={visionConsent}
+                onChange={(e) => setVisionConsent(e.target.checked)}
+              />
+              <span>Explicitly consent to sending this page image to the configured vision provider.</span>
+            </label>
+            {visionError && (
+              <div style={{ fontSize: '12px', color: '#E06C75' }}>{visionError}</div>
+            )}
+            {visionResult && (
+              <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: '12px', maxHeight: '220px', overflowY: 'auto', padding: '10px', borderRadius: '6px', backgroundColor: tokens.bgMain }}>
+                {visionResult}
+              </pre>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button
+                type="button"
+                disabled={visionRunning || !visionImage}
+                onClick={async () => {
+                  const bridge = getDesktopBridge()
+                  if (!bridge?.aiAnalyzeMultimodal || !visionImage) return
+                  setVisionRunning(true)
+                  setVisionError(null)
+                  try {
+                    const out = await bridge.aiAnalyzeMultimodal({
+                      prompt: visionPrompt,
+                      images: [visionImage],
+                      documentId: visionDoc.id,
+                      multimodalConsent: visionConsent,
+                    })
+                    setVisionResult(out.text)
+                  } catch (err) {
+                    setVisionError(err instanceof Error ? err.message : 'Vision analysis failed.')
+                  } finally {
+                    setVisionRunning(false)
+                  }
+                }}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  backgroundColor: tokens.accentBrass,
+                  color: '#101214',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                {visionRunning ? 'Analyzing…' : 'Run Vision Analysis'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {docToDelete && (
         <div
           style={{

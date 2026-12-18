@@ -9,6 +9,7 @@ import type { ProviderDescriptor } from '../models/types.js';
 export interface ProviderChatMessage {
   readonly role: 'system' | 'user' | 'assistant';
   readonly content: string;
+  readonly images?: readonly string[] | undefined;
 }
 
 export interface K3DispatchCapabilityGrant {
