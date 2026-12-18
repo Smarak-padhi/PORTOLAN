@@ -1,0 +1,21 @@
+# Phase 12 UI/UX Acceptance Report
+
+- **Target Commit:** `7036f80` (`main`)
+- **Automated Visual & DOM Audit (`verify-phase12-visuals.mjs`):**
+  - Viewports: `1366×768` (Celestial Astrolabe) & `1280×720` (Archival Portolan, Obsidian Black, Paper White)
+  - `overflowIssues`: `[]` (`0` horizontal overflow issues across all 6 workspaces)
+  - `focusToggled`: `true` (`Ctrl+Shift+F` Focus Mode verified)
+  - `bodyFont`: `"Plus Jakarta Sans"` verified computed on `document.body`
+  - `consoleErrors`: `0`
+  - `pageErrors`: `0`
+- **Packaged Portable CDP End-to-End Verification (`verify-phase12-portable.mjs` on `Portolan-Portable-x64.zip` with stripped `PATH`):**
+  - `A_coursesAndPassport`: `PASS`
+  - `B_dsaLab`: `PASS`
+  - `C_projectStudio`: `PASS`
+  - `D_radar`: `PASS`
+  - `E_career`: `PASS`
+  - `F_companionMemory`: `PASS`
+  - `G_offlineSearchAndCompass`: `PASS`
+  - `restartPersistence`: `PASS` (Passport `preferredName: "Aarav"` and corrected Personal Memory persisted across cold/warm restart)
+  - `consoleErrors`: `0`, `pageErrors`: `0`
+- **Design System Unit Tests (`apps/desktop/src/__tests__/phase12DesignSystem.test.ts`):** `6/6` tests passing, included in `npm test` (`146/146` files, `1385/1385` tests).

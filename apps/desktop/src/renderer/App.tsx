@@ -1219,9 +1219,10 @@ export const App: React.FC = () => {
                 Discovery Inbox
               </button>
               <button
+                id="portolan-tour-trigger"
                 type="button"
-                onClick={() => setIsOnboardingOpen(true)}
-                title="Replay Onboarding & Tour"
+                onClick={() => setIsSpotlightTourOpen(true)}
+                title="Start Interactive Spotlight Tour"
                 style={{
                   padding: '4px 10px',
                   borderRadius: '6px',
