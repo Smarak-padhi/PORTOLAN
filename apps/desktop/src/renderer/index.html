@@ -49,6 +49,13 @@
       font-style: italic;
       font-display: swap;
     }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('assets/fonts/Newsreader-600-italic.woff2') format('woff2');
+      font-weight: 600;
+      font-style: italic;
+      font-display: swap;
+    }
 
     @font-face {
       font-family: 'Plus Jakarta Sans';
@@ -122,8 +129,8 @@
     .folio-reading-content,
     .journal-entry-body {
       font-family: 'Newsreader', Georgia, 'Iowan Old Style', serif;
-      font-size: 15.5px;
-      line-height: 1.75;
+      font-size: calc(15.5px * var(--portolan-font-scale, 1));
+      line-height: var(--portolan-reading-lh, 1.7);
       letter-spacing: -0.003em;
       max-width: 68ch;
       margin: 0 auto;
@@ -202,7 +209,7 @@
     .journal-entry-body blockquote {
       margin: 18px 0;
       padding: 8px 18px;
-      border-left: 3px solid #D4A373;
+      border-left: 3px solid var(--portolan-accent, #D4A373);
       background-color: rgba(212, 163, 115, 0.06);
       border-radius: 0 6px 6px 0;
       font-style: italic;
@@ -258,7 +265,7 @@
       --badge-ready: #7DA684;
       --badge-waiting: #C79D5E;
       --badge-offline: #C96B61;
-      --font-stack: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-stack: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "Cascadia Code", Consolas, monospace;
     }
 
@@ -297,7 +304,7 @@
     }
 
     body {
-      font-family: var(--font-stack);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background-color: var(--bg-app);
       color: var(--text-primary);
       line-height: 1.55;

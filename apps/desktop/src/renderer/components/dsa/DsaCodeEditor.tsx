@@ -3,13 +3,20 @@ import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { bracketMatching, foldGutter, indentOnInput, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language'
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete'
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search'
 import { python } from '@codemirror/lang-python'
 import { javascript } from '@codemirror/lang-javascript'
 import { cpp } from '@codemirror/lang-cpp'
 import { java } from '@codemirror/lang-java'
 import { oneDark } from '@codemirror/theme-one-dark'
-import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
+import {
+  ARCHIVAL_PORTOLAN_TOKENS,
+  CELESTIAL_ASTROLABE_TOKENS,
+  OBSIDIAN_BLACK_TOKENS,
+  PAPER_WHITE_TOKENS,
+  type FolioThemeTokens,
+} from '../studio/telemetryCodexTokens.js'
 
 export interface DsaCodeEditorProps {
   readonly value: string
@@ -56,31 +63,42 @@ export const DsaCodeEditor: React.FC<DsaCodeEditorProps> = ({
 
   const useDark = editorTheme === 'dark' || (editorTheme === 'match' && tokens.isDark)
 
-  const buildThemeExt = (dark: boolean, sizePx: number) => [
-    ...(dark ? [oneDark] : [syntaxHighlighting(defaultHighlightStyle)]),
-    EditorView.theme(
-      {
-        '&': {
-          height: '100%',
-          fontSize: `${sizePx}px`,
-          fontFamily: tokens.fontMono,
-          backgroundColor: dark ? tokens.codeBg : '#FFFFFF',
-          color: dark ? '#F4F1EA' : '#171512',
+  const resolveEditorTokens = (dark: boolean): FolioThemeTokens => {
+    if (dark === tokens.isDark) return tokens
+    if (dark) {
+      return tokens.themeId === 'paper-white' ? OBSIDIAN_BLACK_TOKENS : CELESTIAL_ASTROLABE_TOKENS
+    }
+    return tokens.themeId === 'obsidian-black' ? PAPER_WHITE_TOKENS : ARCHIVAL_PORTOLAN_TOKENS
+  }
+
+  const buildThemeExt = (dark: boolean, sizePx: number) => {
+    const editorTokens = resolveEditorTokens(dark)
+    return [
+      ...(dark ? [oneDark] : [syntaxHighlighting(defaultHighlightStyle)]),
+      EditorView.theme(
+        {
+          '&': {
+            height: '100%',
+            fontSize: `${sizePx}px`,
+            fontFamily: editorTokens.fontMono,
+            backgroundColor: editorTokens.codeBg,
+            color: editorTokens.textPrimary,
+          },
+          '.cm-scroller': {
+            overflow: 'auto',
+            fontFamily: editorTokens.fontMono,
+            lineHeight: '1.6',
+          },
+          '.cm-gutters': {
+            backgroundColor: editorTokens.bgSurface,
+            borderRight: `1px solid ${editorTokens.borderHairline}`,
+            color: editorTokens.textMuted,
+          },
         },
-        '.cm-scroller': {
-          overflow: 'auto',
-          fontFamily: tokens.fontMono,
-          lineHeight: '1.6',
-        },
-        '.cm-gutters': {
-          backgroundColor: dark ? tokens.bgSurface : '#F5F5F5',
-          borderRight: `1px solid ${tokens.borderHairline}`,
-          color: tokens.textMuted,
-        },
-      },
-      { dark }
-    ),
-  ]
+        { dark }
+      ),
+    ]
+  }
 
   useEffect(() => {
     if (!hostRef.current) return
@@ -94,8 +112,17 @@ export const DsaCodeEditor: React.FC<DsaCodeEditorProps> = ({
         foldGutter(),
         indentOnInput(),
         bracketMatching(),
+        closeBrackets(),
+        autocompletion(),
         highlightSelectionMatches(),
-        keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+        keymap.of([
+          ...closeBracketsKeymap,
+          ...completionKeymap,
+          ...defaultKeymap,
+          ...historyKeymap,
+          ...searchKeymap,
+          indentWithTab,
+        ]),
         langCompartment.current.of(getLanguageExtension(language)),
         themeCompartment.current.of(buildThemeExt(useDark, fontSize)),
         EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
@@ -134,7 +161,7 @@ export const DsaCodeEditor: React.FC<DsaCodeEditorProps> = ({
         langCompartment.current.reconfigure(getLanguageExtension(language)),
       ],
     })
-  }, [useDark, fontSize, language, tokens.codeBg, tokens.bgSurface])
+  }, [useDark, fontSize, language, tokens.themeId, tokens.codeBg, tokens.bgSurface, tokens.textPrimary, tokens.borderHairline, tokens.textMuted])
 
   return (
     <div

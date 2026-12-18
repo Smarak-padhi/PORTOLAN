@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react'
 import type { ActivePanel, ChatMessage } from './components/studio/panelTypes.js'
-import { MascotId, MascotState, MascotBubbleData } from './components/studio/MascotFamily.js'
+import type { MascotId, MascotState, MascotBubbleData } from './components/studio/MascotFamily.js'
 import { parseAssistantCommand } from '../assistant/commandParser.js'
 import {
   SPECIALIST_CONFIGS,
@@ -15,10 +15,13 @@ import {
 import { InstrumentSpine, SurfaceMode } from './components/studio/InstrumentSpine.js'
 import {
   applyThemeCssVariables,
-  FolioTheme,
+  loadAppearancePreferences,
   normalizeThemeId,
   PORTOLAN_THEMES,
   resolveThemeTokens,
+  saveAppearancePreferences,
+  type AppearancePreferences,
+  type FolioTheme,
   type PortolanThemeId,
 } from './components/studio/telemetryCodexTokens.js'
 import { AdaStudyFolio } from './components/studio/AdaStudyFolio.js'
@@ -40,8 +43,11 @@ import { UnifiedSearchModal } from './components/search/UnifiedSearchModal.js'
 import { LearningSessionWorkspace } from './components/tutor/LearningSessionWorkspace.js'
 import { PersonalCompassModal } from './components/compass/PersonalCompassModal.js'
 import { DailyCompassView } from './components/compass/DailyCompassView.js'
-import { DsaWorkspace } from './components/dsa/DsaWorkspace.js'
-
+const DsaWorkspace = lazy(() =>
+  import('./components/dsa/DsaWorkspace.js').then((m) => ({
+    default: m.DsaWorkspace,
+  }))
+)
 const ProjectStudioWorkspace = lazy(() =>
   import('./components/projects/ProjectStudioWorkspace.js').then((m) => ({
     default: m.ProjectStudioWorkspace,
@@ -64,13 +70,57 @@ const UniversalCompanionView = lazy(() =>
   }))
 )
 import { PortolanOnboardingModal } from './components/onboarding/PortolanOnboardingModal.js'
+import { SpotlightTourOverlay } from './components/onboarding/SpotlightTourOverlay.js'
 import type { UnifiedSearchItem, ResumeLearningContext } from '../types.js'
 import { getDesktopBridge, isDesktopBridgeAvailable } from './bridge.js'
 
+function getWorkspaceBreadcrumb(surface: SurfaceMode, courseFlow: CourseFlowView): readonly string[] {
+  switch (surface) {
+    case 'COMPASS':
+      return ['Portolan', 'Compass']
+    case 'COURSES':
+      if (courseFlow.mode === 'WORKSPACE') return ['Portolan', 'Courses', 'Workspace']
+      if (courseFlow.mode === 'BREAKDOWN') return ['Portolan', 'Courses', 'Assignment Breakdown']
+      return ['Portolan', 'Courses']
+    case 'ADA_FOLIO':
+      return ['Portolan', 'Courses', 'Study Folio']
+    case 'LIBRARY':
+      return ['Portolan', 'Courses', 'Library']
+    case 'DISCOVERY':
+      return ['Portolan', 'Courses', 'Discovery Inbox']
+    case 'SESSIONS':
+      return ['Portolan', 'Courses', 'Socratic Session']
+    case 'MAP':
+      return ['Portolan', 'Courses', 'Concept Map']
+    case 'DSA':
+      return ['Portolan', 'Practice', 'DSA Lab']
+    case 'PROJECTS':
+      return ['Portolan', 'Projects', 'Studio']
+    case 'RADAR':
+      return ['Portolan', 'Radar']
+    case 'CAREER':
+      return ['Portolan', 'Career']
+    case 'COMPANION':
+      return ['Portolan', 'Companion']
+    default:
+      return ['Portolan']
+  }
+}
+
 export const App: React.FC = () => {
-  // Theme state
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  // Theme & Appearance state
   const [isReducedMotion, setIsReducedMotion] = useState(false)
+  const [isFocusMode, setIsFocusMode] = useState(false)
+  const [isSpotlightTourOpen, setIsSpotlightTourOpen] = useState(false)
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null)
+  const [appearancePrefs, setAppearancePrefs] = useState<AppearancePreferences>(() =>
+    loadAppearancePreferences(null)
+  )
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : true
+  )
   const [isMicMuted, setIsMicMuted] = useState(false)
   const [isListening, setIsListening] = useState(false)
   const [isExecuting, setIsExecuting] = useState(false)
@@ -88,14 +138,6 @@ export const App: React.FC = () => {
   // Telemetry Codex Surface & Theme State — Defaults to COMPASS (Daily Compass first-run home)
   const [activeSurface, setActiveSurface] = useState<SurfaceMode>('COMPASS')
   const [focusedMapPlaceId, setFocusedMapPlaceId] = useState<string | undefined>(undefined)
-  const [folioTheme, setFolioTheme] = useState<FolioTheme>(() => {
-    try {
-      const saved = localStorage.getItem('portolan_theme_id') as FolioTheme | null
-      return saved ?? 'celestial-astrolabe'
-    } catch {
-      return 'celestial-astrolabe'
-    }
-  })
   const [isDialogueFlapOpen, setIsDialogueFlapOpen] = useState<boolean>(false)
   const [activeFolioNoteId, setActiveFolioNoteId] = useState<string | undefined>('note_algorithms_core')
   const [activeWorkspaceContext, setActiveWorkspaceContext] = useState<WorkspaceContextInfo | null>(null)
@@ -121,6 +163,35 @@ export const App: React.FC = () => {
       return false
     }
   })
+
+  const updateAppearancePrefs = useCallback(
+    (patch: Partial<AppearancePreferences>) => {
+      setAppearancePrefs((prev) => {
+        const next: AppearancePreferences = {
+          ...prev,
+          ...patch,
+          themeId: normalizeThemeId(patch.themeId ?? prev.themeId),
+        }
+        saveAppearancePreferences(next, activeProfileId)
+        return next
+      })
+    },
+    [activeProfileId]
+  )
+
+  const folioTheme: FolioTheme =
+    appearancePrefs.themeMode === 'system'
+      ? systemPrefersDark
+        ? appearancePrefs.darkPairId
+        : appearancePrefs.lightPairId
+      : appearancePrefs.themeId
+  const setFolioTheme = useCallback(
+    (next: FolioTheme) => {
+      updateAppearancePrefs({ themeId: normalizeThemeId(next), themeMode: 'manual' })
+    },
+    [updateAppearancePrefs]
+  )
+  const effectiveReducedMotion = isReducedMotion || appearancePrefs.reducedMotion
   const currentTokens = resolveThemeTokens(folioTheme)
   const themeOrder = Object.keys(PORTOLAN_THEMES) as PortolanThemeId[]
   const cycleTheme = () => {
@@ -129,12 +200,18 @@ export const App: React.FC = () => {
     setFolioTheme(next)
   }
 
+  const activeSurfaceRef = useRef<SurfaceMode>(activeSurface)
+  activeSurfaceRef.current = activeSurface
+  const isSpotlightTourOpenRef = useRef<boolean>(isSpotlightTourOpen)
+  isSpotlightTourOpenRef.current = isSpotlightTourOpen
+
   useEffect(() => {
-    applyThemeCssVariables(currentTokens)
-    try {
-      localStorage.setItem('portolan_theme_id', currentTokens.themeId)
-    } catch {}
-  }, [currentTokens])
+    applyThemeCssVariables(currentTokens, {
+      fontSizeScale: appearancePrefs.fontSizeScale,
+      readingLineHeight: appearancePrefs.readingLineHeight,
+      reducedMotion: effectiveReducedMotion,
+    })
+  }, [currentTokens, appearancePrefs.fontSizeScale, appearancePrefs.readingLineHeight, effectiveReducedMotion])
 
   // Mascot states and activity bubbles
   const [agentStates, setAgentStates] = useState<Record<MascotId, MascotState>>({
@@ -294,11 +371,16 @@ export const App: React.FC = () => {
 
   // Initialize data from real SQLite databases & subscribe to Event Bus
   useEffect(() => {
-    // Check reduced motion media query
+    // Check reduced motion & color-scheme media queries
     const mql = window.matchMedia('(prefers-reduced-motion: reduce)')
     setIsReducedMotion(mql.matches)
     const handleMql = (e: MediaQueryListEvent) => setIsReducedMotion(e.matches)
     mql.addEventListener('change', handleMql)
+
+    const colorMql = window.matchMedia('(prefers-color-scheme: dark)')
+    setSystemPrefersDark(colorMql.matches)
+    const handleColorMql = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches)
+    colorMql.addEventListener('change', handleColorMql)
 
     // Load initial tasks & notes from SQLite bridge
     const bridge = getDesktopBridge()
@@ -455,6 +537,10 @@ export const App: React.FC = () => {
         bridgeForHealth
           .getActiveLocalProfile()
           .then((prof) => {
+            if (prof?.id) {
+              setActiveProfileId(prof.id)
+              setAppearancePrefs(loadAppearancePreferences(prof.id))
+            }
             if (prof?.displayName) setActiveProfileLabel(prof.displayName)
           })
           .catch(() => {})
@@ -475,11 +561,14 @@ export const App: React.FC = () => {
         .catch((err) => console.warn('Could not load resume context:', err))
     }
 
-    // Keyboard shortcut handlers (Ctrl+K / Ctrl+P: Universal Search, Alt+1..6: Destinations, Alt+Space: Dialogue, Esc: Close)
+    // Keyboard shortcut handlers (Ctrl+K / Ctrl+P: Universal Search, Ctrl+Shift+F: Focus Mode, Alt+1..6: Destinations, Alt+Space: Dialogue, Esc: Close)
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 'k' || e.key === 'K')) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault()
+        setIsFocusMode((prev) => !prev)
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 'k' || e.key === 'K')) {
         // If on map and key is 'k', let map handle local place filtering
-        if ((e.key === 'k' || e.key === 'K') && activeSurface === 'MAP') {
+        if ((e.key === 'k' || e.key === 'K') && activeSurfaceRef.current === 'MAP') {
           return
         }
         e.preventDefault()
@@ -504,6 +593,7 @@ export const App: React.FC = () => {
           setActivePanel('NONE')
         }
       } else if (e.key === 'Escape') {
+        if (isSpotlightTourOpenRef.current) return
         setIsSearchModalOpen(false)
         setIsCompassModalOpen(false)
         setActivePanel('NONE')
@@ -515,6 +605,7 @@ export const App: React.FC = () => {
 
     return () => {
       mql.removeEventListener('change', handleMql)
+      colorMql.removeEventListener('change', handleColorMql)
       window.removeEventListener('keydown', handleKeyDown)
       unsubTask()
       unsubApproval()
@@ -968,7 +1059,7 @@ export const App: React.FC = () => {
         height: '100vh',
         overflow: 'hidden',
         position: 'relative',
-        background: '#0B0D0F',
+        background: currentTokens.bgMain,
         display: 'flex',
         flexDirection: 'row',
         color: currentTokens.textPrimary,
@@ -976,22 +1067,24 @@ export const App: React.FC = () => {
       }}
     >
       {/* ── PRIMARY NAVIGATION SIDEBAR ── */}
-      <InstrumentSpine
-        activeSurface={activeSurface}
-        folioTheme={folioTheme}
-        tokens={currentTokens}
-        isDialogueFlapOpen={isDialogueFlapOpen}
-        isWalActive={isWalActive}
-        isIpcConnected={isIpcConnected}
-        reducedMotion={isReducedMotion}
-        onSelectSurface={(surface) => {
-          setPdfOverlayTarget(null)
-          setActiveSurface(surface)
-        }}
-        onToggleFolioTheme={cycleTheme}
-        onToggleDialogueFlap={() => setIsDialogueFlapOpen((open) => !open)}
-        onOpenSettings={() => setIsCompassModalOpen(true)}
-      />
+      {!isFocusMode && (
+        <InstrumentSpine
+          activeSurface={activeSurface}
+          folioTheme={folioTheme}
+          tokens={currentTokens}
+          isDialogueFlapOpen={isDialogueFlapOpen}
+          isWalActive={isWalActive}
+          isIpcConnected={isIpcConnected}
+          reducedMotion={effectiveReducedMotion}
+          onSelectSurface={(surface) => {
+            setPdfOverlayTarget(null)
+            setActiveSurface(surface)
+          }}
+          onToggleFolioTheme={cycleTheme}
+          onToggleDialogueFlap={() => setIsDialogueFlapOpen((open) => !open)}
+          onOpenSettings={() => setIsCompassModalOpen(true)}
+        />
+      )}
 
       {/* ── MAIN WORKSPACE SURFACE (FLEX 1) ── */}
       <div
@@ -1024,9 +1117,24 @@ export const App: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
-              <span style={{ fontSize: '13px', flexShrink: 0 }}>🧭</span>
-              {resumeContext && !isResumeBannerDismissed ? (
+              <nav aria-label="Workspace breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0, fontFamily: currentTokens.fontMono, fontSize: '11.5px', color: currentTokens.textMuted }}>
+                {getWorkspaceBreadcrumb(activeSurface, courseFlow).map((crumb, idx, arr) => (
+                  <React.Fragment key={`${crumb}-${idx}`}>
+                    <span
+                      style={{
+                        color: idx === arr.length - 1 ? currentTokens.textPrimary : currentTokens.textMuted,
+                        fontWeight: idx === arr.length - 1 ? 600 : 400,
+                      }}
+                    >
+                      {crumb}
+                    </span>
+                    {idx < arr.length - 1 && <span aria-hidden="true">/</span>}
+                  </React.Fragment>
+                ))}
+              </nav>
+              {resumeContext && !isResumeBannerDismissed && (
                 <>
+                  <span aria-hidden="true" style={{ color: currentTokens.borderMuted }}>|</span>
                   <span style={{ fontWeight: 600, color: currentTokens.accentBrass, flexShrink: 0 }}>Continue:</span>
                   {resumeContext.lastDocument ? (
                     <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: currentTokens.textPrimary }}>
@@ -1047,10 +1155,6 @@ export const App: React.FC = () => {
                     </span>
                   )}
                 </>
-              ) : (
-                <span style={{ fontWeight: 600, color: currentTokens.textSecondary }}>
-                  Portolan Local Academic Workspace
-                </span>
               )}
             </div>
 
@@ -1132,6 +1236,26 @@ export const App: React.FC = () => {
                 Tour
               </button>
               <button
+                id="portolan-focus-mode-toggle"
+                type="button"
+                aria-pressed={isFocusMode}
+                onClick={() => setIsFocusMode((prev) => !prev)}
+                title="Toggle Focus Mode (Ctrl+Shift+F)"
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: '6px',
+                  backgroundColor: isFocusMode ? currentTokens.accentBrassLight : currentTokens.bgElevated,
+                  color: isFocusMode ? currentTokens.accentBrass : currentTokens.textSecondary,
+                  border: `1px solid ${isFocusMode ? currentTokens.accentBrass : currentTokens.borderMuted}`,
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {isFocusMode ? 'Exit Focus' : 'Focus'}
+              </button>
+              <button
+                id="portolan-search-trigger"
                 type="button"
                 onClick={() => setIsSearchModalOpen(true)}
                 style={{
@@ -1432,7 +1556,28 @@ export const App: React.FC = () => {
               />
             )}
 
-            {activeSurface === 'DSA' && <DsaWorkspace tokens={currentTokens} />}
+            {activeSurface === 'DSA' && (
+              <Suspense
+                fallback={
+                  <div
+                    style={{
+                      padding: '32px',
+                      color: currentTokens.textSecondary,
+                      fontFamily: currentTokens.fontMono,
+                      fontSize: '13px',
+                    }}
+                  >
+                    Loading Practice Lab...
+                  </div>
+                }
+              >
+                <DsaWorkspace
+                  tokens={currentTokens}
+                  appearancePrefs={appearancePrefs}
+                  onUpdateAppearancePrefs={updateAppearancePrefs}
+                />
+              </Suspense>
+            )}
 
             {activeSurface === 'PROJECTS' && (
               <Suspense
@@ -1533,9 +1678,9 @@ export const App: React.FC = () => {
               maxWidth: '420px',
               padding: '10px 14px',
               borderRadius: '6px',
-              backgroundColor: '#1E1416',
-              border: '1px solid #E06C75',
-              color: '#F5D0D3',
+              backgroundColor: currentTokens.bgElevated,
+              border: `1px solid ${currentTokens.accentDanger}`,
+              color: currentTokens.textPrimary,
               fontSize: '12px',
               display: 'flex',
               alignItems: 'center',
@@ -1549,7 +1694,7 @@ export const App: React.FC = () => {
               style={{
                 background: 'none',
                 border: 'none',
-                color: '#F5D0D3',
+                color: currentTokens.accentDanger,
                 cursor: 'pointer',
                 fontSize: '12px',
               }}
@@ -1575,8 +1720,13 @@ export const App: React.FC = () => {
           isOpen={isCompassModalOpen}
           tokens={currentTokens}
           onSelectTheme={(id) => setFolioTheme(id)}
-          reducedMotion={isReducedMotion}
-          onToggleReducedMotion={(next) => setIsReducedMotion(next)}
+          reducedMotion={effectiveReducedMotion}
+          onToggleReducedMotion={(next) => {
+            setIsReducedMotion(next)
+            updateAppearancePrefs({ reducedMotion: next })
+          }}
+          appearancePrefs={appearancePrefs}
+          onUpdateAppearancePrefs={updateAppearancePrefs}
           onClose={() => setIsCompassModalOpen(false)}
           onProfileSwitched={() => {
             window.location.reload()
@@ -1587,7 +1737,9 @@ export const App: React.FC = () => {
           isOpen={isOnboardingOpen}
           tokens={currentTokens}
           currentThemeId={normalizeThemeId(folioTheme)}
+          reducedMotion={effectiveReducedMotion}
           onSelectTheme={(id) => setFolioTheme(id)}
+          onStartSpotlightTour={() => setIsSpotlightTourOpen(true)}
           onClose={() => setIsOnboardingOpen(false)}
           onOpenCourses={() => setActiveSurface('COURSES')}
           onOpenLibrary={() => setActiveSurface('LIBRARY')}
@@ -1597,7 +1749,7 @@ export const App: React.FC = () => {
 
       {/* ── 300PX COMPANION DIALOGUE FLAP (DOCKED ALONGSIDE WORKSPACE, NOT OCCLUDING) ── */}
       <CompanionDialogueFlap
-        isOpen={isDialogueFlapOpen}
+        isOpen={isDialogueFlapOpen && !isFocusMode}
         tokens={currentTokens}
         activeCompanion={activeSpecialist}
         messages={messagesByAgent[activeSpecialist] || []}
@@ -1617,6 +1769,14 @@ export const App: React.FC = () => {
         tokens={currentTokens}
         onClose={() => setIsSearchModalOpen(false)}
         onSelectResult={handleSelectSearchResult}
+      />
+
+      {/* ── INTERACTIVE SPOTLIGHT TOUR OVERLAY ── */}
+      <SpotlightTourOverlay
+        isOpen={isSpotlightTourOpen}
+        tokens={currentTokens}
+        reducedMotion={effectiveReducedMotion}
+        onClose={() => setIsSpotlightTourOpen(false)}
       />
     </div>
   )

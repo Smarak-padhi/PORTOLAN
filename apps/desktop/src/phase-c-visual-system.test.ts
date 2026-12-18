@@ -114,16 +114,16 @@ describe('Phase C: Consistent Desktop Visual System & Design Tokens', () => {
     expect(companionHtml).toContain('--accent-sage: #3C6E52')
   })
 
-  it('3. Verifies Geist and Geist Mono font declarations in both windows', () => {
-    // Local font-face definitions
-    expect(indexHtml).toContain("font-family: 'Geist'")
-    expect(indexHtml).toContain("font-family: 'Geist Mono'")
+  it('3. Verifies approved local font declarations in both windows', () => {
+    // Local font-face definitions (Phase 12 typography in index.html, Geist in companion.html)
+    expect(indexHtml).toContain("font-family: 'Plus Jakarta Sans'")
+    expect(indexHtml).toContain("font-family: 'JetBrains Mono'")
     expect(companionHtml).toContain("font-family: 'Geist'")
     expect(companionHtml).toContain("font-family: 'Geist Mono'")
 
     // Font stack usage
-    expect(indexHtml).toContain('--font-stack: "Geist"')
-    expect(indexHtml).toContain('--font-mono: "Geist Mono"')
+    expect(indexHtml).toContain('Plus Jakarta Sans')
+    expect(indexHtml).toContain('JetBrains Mono')
     expect(companionHtml).toContain('--font-stack: "Geist"')
     expect(companionHtml).toContain('--font-mono: "Geist Mono"')
   })

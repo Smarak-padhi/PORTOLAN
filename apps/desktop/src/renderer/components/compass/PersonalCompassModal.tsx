@@ -9,7 +9,13 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react'
-import { PORTOLAN_THEMES, type FolioThemeTokens, type PortolanThemeId } from '../studio/telemetryCodexTokens.js'
+import {
+  PORTOLAN_THEMES,
+  DEFAULT_APPEARANCE_PREFERENCES,
+  type AppearancePreferences,
+  type FolioThemeTokens,
+  type PortolanThemeId,
+} from '../studio/telemetryCodexTokens.js'
 import { getDesktopBridge } from '../../bridge.js'
 import type { LocalProfileRecord } from '@gravitas/core'
 import type {
@@ -27,6 +33,8 @@ export interface PersonalCompassModalProps {
   readonly onSelectTheme?: (themeId: PortolanThemeId) => void
   readonly reducedMotion?: boolean
   readonly onToggleReducedMotion?: (next: boolean) => void
+  readonly appearancePrefs?: AppearancePreferences
+  readonly onUpdateAppearancePrefs?: (patch: Partial<AppearancePreferences>) => void
   readonly onClose: () => void
   readonly onProfileSwitched?: () => void
 }
@@ -44,6 +52,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   onSelectTheme,
   reducedMotion = false,
   onToggleReducedMotion,
+  appearancePrefs = DEFAULT_APPEARANCE_PREFERENCES,
+  onUpdateAppearancePrefs,
   onClose,
   onProfileSwitched,
 }) => {
@@ -259,7 +269,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Compass size={18} color="#D4A373" />
+            <Compass size={18} color={tokens.accentBrass} />
             <span style={{ fontWeight: 700, fontSize: '15px' }}>Student Profile & Personal Compass</span>
           </div>
           <button
@@ -278,9 +288,9 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
             style={{
               padding: '5px 10px',
               borderRadius: '6px',
-              border: activeTab === 'COMPASS' ? '1px solid #D4A373' : `1px solid ${tokens.borderMuted}`,
-              backgroundColor: activeTab === 'COMPASS' ? 'rgba(212, 163, 115, 0.14)' : 'transparent',
-              color: activeTab === 'COMPASS' ? '#D4A373' : tokens.textSecondary,
+              border: activeTab === 'COMPASS' ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderMuted}`,
+              backgroundColor: activeTab === 'COMPASS' ? tokens.accentBrassLight : 'transparent',
+              color: activeTab === 'COMPASS' ? tokens.accentBrass : tokens.textSecondary,
               fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -294,9 +304,9 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
             style={{
               padding: '5px 10px',
               borderRadius: '6px',
-              border: activeTab === 'EVIDENCE' ? '1px solid #D4A373' : `1px solid ${tokens.borderMuted}`,
-              backgroundColor: activeTab === 'EVIDENCE' ? 'rgba(212, 163, 115, 0.14)' : 'transparent',
-              color: activeTab === 'EVIDENCE' ? '#D4A373' : tokens.textSecondary,
+              border: activeTab === 'EVIDENCE' ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderMuted}`,
+              backgroundColor: activeTab === 'EVIDENCE' ? tokens.accentBrassLight : 'transparent',
+              color: activeTab === 'EVIDENCE' ? tokens.accentBrass : tokens.textSecondary,
               fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -310,9 +320,9 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
             style={{
               padding: '5px 10px',
               borderRadius: '6px',
-              border: activeTab === 'AI_GATEWAY' ? '1px solid #D4A373' : `1px solid ${tokens.borderMuted}`,
-              backgroundColor: activeTab === 'AI_GATEWAY' ? 'rgba(212, 163, 115, 0.14)' : 'transparent',
-              color: activeTab === 'AI_GATEWAY' ? '#D4A373' : tokens.textSecondary,
+              border: activeTab === 'AI_GATEWAY' ? `1px solid ${tokens.accentBrass}` : `1px solid ${tokens.borderMuted}`,
+              backgroundColor: activeTab === 'AI_GATEWAY' ? tokens.accentBrassLight : 'transparent',
+              color: activeTab === 'AI_GATEWAY' ? tokens.accentBrass : tokens.textSecondary,
               fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -383,14 +393,95 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
                 )
               })}
             </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={reducedMotion}
-                onChange={(e) => onToggleReducedMotion?.(e.target.checked)}
-              />
-              <span>Reduce animations &amp; character motion</span>
-            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Theme Mode</span>
+                <select
+                  aria-label="Theme mode"
+                  value={appearancePrefs.themeMode}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ themeMode: e.target.value as AppearancePreferences['themeMode'] })}
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}
+                >
+                  <option value="manual">Manual</option>
+                  <option value="system">Follow System (Light / Dark)</option>
+                </select>
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Code Editor Theme</span>
+                <select
+                  aria-label="Code editor theme"
+                  value={appearancePrefs.editorTheme}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ editorTheme: e.target.value as AppearancePreferences['editorTheme'] })}
+                  style={{ padding: '6px 8px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, backgroundColor: tokens.bgMain, color: tokens.textPrimary, fontSize: '12px' }}
+                >
+                  <option value="match">Match Workspace Theme</option>
+                  <option value="dark">Always Dark</option>
+                  <option value="light">Always Light</option>
+                </select>
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Reading Font Scale ({appearancePrefs.fontSizeScale.toFixed(2)}x)</span>
+                <input
+                  type="range"
+                  min={0.85}
+                  max={1.3}
+                  step={0.05}
+                  value={appearancePrefs.fontSizeScale}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ fontSizeScale: Number(e.target.value) })}
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Reading Line Height ({appearancePrefs.readingLineHeight.toFixed(2)})</span>
+                <input
+                  type="range"
+                  min={1.4}
+                  max={2.0}
+                  step={0.05}
+                  value={appearancePrefs.readingLineHeight}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ readingLineHeight: Number(e.target.value) })}
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px', color: tokens.textSecondary }}>
+                <span>Editor Font Size ({appearancePrefs.editorFontSize}px)</span>
+                <input
+                  type="range"
+                  min={11}
+                  max={18}
+                  step={0.5}
+                  value={appearancePrefs.editorFontSize}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ editorFontSize: Number(e.target.value) })}
+                />
+              </label>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={reducedMotion}
+                  onChange={(e) => {
+                    onToggleReducedMotion?.(e.target.checked)
+                    onUpdateAppearancePrefs?.({ reducedMotion: e.target.checked })
+                  }}
+                />
+                <span>Reduce animations &amp; character motion</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={appearancePrefs.decorativeIllustrations}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ decorativeIllustrations: e.target.checked })}
+                />
+                <span>Show decorative Folio illustrations</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: tokens.textPrimary, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={appearancePrefs.lowMemoryMode}
+                  onChange={(e) => onUpdateAppearancePrefs?.({ lowMemoryMode: e.target.checked })}
+                />
+                <span>Low-memory mode (defer heavy background caches)</span>
+              </label>
+            </div>
           </div>
         ) : (
           <>
@@ -405,10 +496,10 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
               marginBottom: '12px',
               padding: '8px 12px',
               borderRadius: '6px',
-              backgroundColor: 'rgba(86, 182, 194, 0.14)',
-              border: '1px solid #56B6C2',
+              backgroundColor: tokens.accentTelemetryBg,
+              border: `1px solid ${tokens.accentTelemetry}`,
               fontSize: '12px',
-              color: '#A5E3EB',
+              color: tokens.textPrimary,
             }}
           >
             {statusMessage}
@@ -418,7 +509,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
         {/* Local Profiles Section */}
         <section style={{ marginBottom: '18px', padding: '12px', borderRadius: '8px', backgroundColor: tokens.bgElevated, border: `1px solid ${tokens.borderHairline}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, marginBottom: '8px' }}>
-            <User size={14} color="#56B6C2" />
+            <User size={14} color={tokens.accentTelemetry} />
             <span>Local Profiles (Physically Isolated Databases)</span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
@@ -433,9 +524,9 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
                     borderRadius: '5px',
                     fontSize: '11.5px',
                     cursor: 'pointer',
-                    border: `1px solid ${isActive ? '#D4A373' : tokens.borderHairline}`,
-                    backgroundColor: isActive ? 'rgba(212, 163, 115, 0.16)' : tokens.bgMain,
-                    color: isActive ? '#D4A373' : tokens.textSecondary,
+                    border: `1px solid ${isActive ? tokens.accentBrass : tokens.borderHairline}`,
+                    backgroundColor: isActive ? tokens.accentBrassLight : tokens.bgMain,
+                    color: isActive ? tokens.accentBrass : tokens.textSecondary,
                   }}
                 >
                   {p.displayName} {isActive ? '(Active)' : ''}
@@ -468,8 +559,8 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
                 padding: '6px 12px',
                 borderRadius: '5px',
                 border: 'none',
-                backgroundColor: '#56B6C2',
-                color: '#0B0D0F',
+                backgroundColor: tokens.accentBrass,
+                color: tokens.textOnAccent,
                 fontWeight: 600,
                 fontSize: '12px',
                 cursor: 'pointer',
@@ -545,7 +636,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button onClick={handleResetCompass} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: 'transparent', color: '#E06C75', fontSize: '12px', cursor: 'pointer' }}>
+            <button onClick={handleResetCompass} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '5px', border: `1px solid ${tokens.borderHairline}`, backgroundColor: 'transparent', color: tokens.accentDanger, fontSize: '12px', cursor: 'pointer' }}>
               <RotateCcw size={13} />
               <span>Reset</span>
             </button>

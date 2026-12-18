@@ -9,7 +9,7 @@ import type {
   ExternalPlatformId,
   ExternalProblemLink,
 } from '@portolan/domain'
-import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
+import type { AppearancePreferences, FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { AlgorithmVisualizer, pickVisualizerForTopic } from './AlgorithmVisualizer.js'
 import { PrimmParsonsPanel } from './PrimmParsonsPanel.js'
 
@@ -17,6 +17,8 @@ const DsaCodeEditor = lazy(() => import('./DsaCodeEditor.js'))
 
 interface DsaWorkspaceProps {
   tokens: FolioThemeTokens
+  appearancePrefs?: AppearancePreferences
+  onUpdateAppearancePrefs?: (patch: Partial<AppearancePreferences>) => void
 }
 
 interface CoachingResponse {
@@ -47,7 +49,11 @@ interface MistakeObs {
 
 type WorkspaceTab = 'PRACTICE' | 'VISUALIZE' | 'REVIEWS' | 'EXTERNAL'
 
-export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
+export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
+  tokens,
+  appearancePrefs,
+  onUpdateAppearancePrefs,
+}) => {
   const [topics, setTopics] = useState<DsaTopic[]>([])
   const [problems, setProblems] = useState<DsaProblem[]>([])
   const [runtimeAvailable, setRuntimeAvailable] = useState<boolean>(true)
@@ -56,8 +62,21 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
   const [selectedProblemId, setSelectedProblemId] = useState<string>('')
 
   const [code, setCode] = useState<string>('')
-  const [editorTheme, setEditorTheme] = useState<'match' | 'dark' | 'light'>('match')
-  const [editorFontSize, setEditorFontSize] = useState<number>(13.5)
+  const [editorTheme, setEditorTheme] = useState<'match' | 'dark' | 'light'>(
+    appearancePrefs?.editorTheme ?? 'match'
+  )
+  const [editorFontSize, setEditorFontSize] = useState<number>(
+    appearancePrefs?.editorFontSize ?? 13.5
+  )
+
+  useEffect(() => {
+    if (appearancePrefs?.editorTheme) {
+      setEditorTheme(appearancePrefs.editorTheme)
+    }
+    if (typeof appearancePrefs?.editorFontSize === 'number') {
+      setEditorFontSize(appearancePrefs.editorFontSize)
+    }
+  }, [appearancePrefs?.editorTheme, appearancePrefs?.editorFontSize])
   const [revealedHints, setRevealedHints] = useState<number>(0)
   const [showReference, setShowReference] = useState<boolean>(false)
   const [assistanceLevel, setAssistanceLevel] = useState<AssistanceLevel>(0)
@@ -577,7 +596,11 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                   <select
                     aria-label="Editor theme"
                     value={editorTheme}
-                    onChange={(e) => setEditorTheme(e.target.value as 'match' | 'dark' | 'light')}
+                    onChange={(e) => {
+                      const next = e.target.value as 'match' | 'dark' | 'light'
+                      setEditorTheme(next)
+                      onUpdateAppearancePrefs?.({ editorTheme: next })
+                    }}
                     style={{ ...btnStyle, padding: '3px 6px' }}
                   >
                     <option value="match">Theme: Match App</option>
@@ -587,7 +610,11 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({ tokens }) => {
                   <select
                     aria-label="Editor font size"
                     value={editorFontSize}
-                    onChange={(e) => setEditorFontSize(Number(e.target.value))}
+                    onChange={(e) => {
+                      const next = Number(e.target.value)
+                      setEditorFontSize(next)
+                      onUpdateAppearancePrefs?.({ editorFontSize: next })
+                    }}
                     style={{ ...btnStyle, padding: '3px 6px' }}
                   >
                     <option value={12}>12px</option>

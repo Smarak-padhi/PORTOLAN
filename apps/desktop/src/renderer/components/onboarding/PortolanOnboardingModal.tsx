@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Compass, Cpu, CheckCircle2, X, Palette, Sparkles } from 'lucide-react'
+import { Compass, Cpu, CheckCircle2, X, Palette, Sparkles, FolderOpen } from 'lucide-react'
 import {
   PORTOLAN_THEMES,
   type FolioThemeTokens,
@@ -7,13 +7,16 @@ import {
 } from '../studio/telemetryCodexTokens.js'
 import { PortolanLogo } from '../brand/PortolanLogo.js'
 import { MeridianAvatar } from '../brand/MeridianAvatar.js'
+import { SpotlightTourOverlay } from './SpotlightTourOverlay.js'
 import { getDesktopBridge } from '../../bridge.js'
 
 export interface PortolanOnboardingModalProps {
   readonly tokens: FolioThemeTokens
   readonly isOpen: boolean
   readonly currentThemeId?: PortolanThemeId
+  readonly reducedMotion?: boolean
   readonly onSelectTheme?: (themeId: PortolanThemeId) => void
+  readonly onStartSpotlightTour?: () => void
   readonly onClose: () => void
   readonly onOpenCourses: () => void
   readonly onOpenLibrary: () => void
@@ -31,33 +34,38 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
   tokens,
   isOpen,
   currentThemeId,
+  reducedMotion = false,
   onSelectTheme,
+  onStartSpotlightTour,
   onClose,
   onOpenCourses,
   onOpenCompass,
 }) => {
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1)
   const [preferredName, setPreferredName] = useState('')
   const [domain, setDomain] = useState('')
   const [university, setUniversity] = useState('')
   const [semester, setSemester] = useState('')
   const [selectedGoals, setSelectedGoals] = useState<string[]>(['Study', 'DSA'])
+  const [importedFolderPath, setImportedFolderPath] = useState<string | null>(null)
+  const [syllabusText, setSyllabusText] = useState('')
+  const [importStatus, setImportStatus] = useState<string | null>(null)
   const [aiStatus, setAiStatus] = useState<{ daemonAvailable: boolean; models: readonly string[] } | null>(null)
   const [showSpotlightTour, setShowSpotlightTour] = useState(false)
 
   useEffect(() => {
     if (!isOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        finish()
+      if (e.key === 'Escape' && !showSpotlightTour) {
+        void finish()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen])
+  }, [isOpen, showSpotlightTour])
 
   useEffect(() => {
-    if (!isOpen || step !== 4) return
+    if (!isOpen || step !== 5) return
     const bridge = getDesktopBridge()
     if (bridge?.getLocalAiStatus) {
       bridge
@@ -125,7 +133,7 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <span style={{ fontSize: '11px', fontFamily: tokens.fontMono, color: tokens.accentBrass }}>
-            CHART YOUR OWN COURSE · STEP {step} OF 5
+            CHART YOUR OWN COURSE · STEP {step} OF 6
           </span>
           <button
             type="button"
@@ -150,7 +158,13 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
               <PortolanLogo tokens={tokens} size={42} showWordmark showTagline />
-              <MeridianAvatar state="GUIDING" variant="avatar" size={64} tokens={tokens} />
+              <MeridianAvatar
+                state="GUIDING"
+                variant="avatar"
+                size={64}
+                tokens={tokens}
+                reducedMotion={reducedMotion}
+              />
             </div>
             <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '22px', fontWeight: 600 }}>
               Your engineering journey, guided by Meridian.
@@ -309,6 +323,108 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
         {step === 4 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <FolderOpen size={18} style={{ color: tokens.accentBrass }} />
+              <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '19px' }}>
+                Import Syllabus or Study Folder (Optional)
+              </h2>
+            </div>
+            <p style={{ margin: 0, fontSize: '12.5px', color: tokens.textSecondary, lineHeight: 1.6 }}>
+              Link a local study folder or paste a course syllabus snippet to seed your Courses workspace. You can skip this and import anytime later.
+            </p>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={async () => {
+                  const bridge = getDesktopBridge()
+                  if (!bridge?.selectInboxFolder) {
+                    setImportStatus('Folder picker is available in the desktop app.')
+                    return
+                  }
+                  try {
+                    const res = await bridge.selectInboxFolder()
+                    if (res.selected && res.folderPath) {
+                      setImportedFolderPath(res.folderPath)
+                      setImportStatus(`Linked folder: ${res.folderPath}`)
+                    }
+                  } catch {
+                    setImportStatus('Could not open folder picker.')
+                  }
+                }}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: '6px',
+                  border: `1px solid ${tokens.borderMuted}`,
+                  backgroundColor: tokens.bgMain,
+                  color: tokens.textPrimary,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                Choose Local Folder...
+              </button>
+              {importedFolderPath && (
+                <span style={{ fontSize: '11.5px', color: tokens.accentSuccess, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {importedFolderPath}
+                </span>
+              )}
+            </div>
+            <textarea
+              value={syllabusText}
+              onChange={(e) => setSyllabusText(e.target.value)}
+              placeholder="Optional: paste a syllabus outline or course topics here..."
+              aria-label="Syllabus text"
+              rows={3}
+              style={{
+                width: '100%',
+                padding: '8px 10px',
+                borderRadius: '6px',
+                border: `1px solid ${tokens.borderMuted}`,
+                backgroundColor: tokens.bgMain,
+                color: tokens.textPrimary,
+                fontSize: '12px',
+                resize: 'vertical',
+              }}
+            />
+            {importStatus && (
+              <div style={{ fontSize: '11.5px', color: tokens.accentTelemetry }}>{importStatus}</div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+              <button type="button" onClick={() => setStep(3)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textSecondary, cursor: 'pointer' }}>Back</button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button type="button" onClick={() => setStep(5)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textSecondary, cursor: 'pointer' }}>Skip step</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const bridge = getDesktopBridge()
+                    if (importedFolderPath && bridge?.discoverAcademicSubjects) {
+                      try {
+                        await bridge.discoverAcademicSubjects([importedFolderPath])
+                      } catch {}
+                    }
+                    if (syllabusText.trim()) {
+                      try {
+                        if (bridge?.academicParseSyllabusPreview && bridge?.academicSaveSyllabus) {
+                          const preview = await bridge.academicParseSyllabusPreview({ rawText: syllabusText.trim(), courseName: 'Imported Syllabus' })
+                          if (preview?.syllabus) {
+                            await bridge.academicSaveSyllabus(preview.syllabus)
+                          }
+                        }
+                      } catch {}
+                    }
+                    setStep(5)
+                  }}
+                  style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  Continue
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <Cpu size={18} style={{ color: tokens.accentTelemetry }} />
               <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '19px' }}>Offline & AI Mode</h2>
             </div>
@@ -322,33 +438,35 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
                 : 'Not running (Mode 0 offline active)'}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
-              <button type="button" onClick={() => setStep(3)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textSecondary, cursor: 'pointer' }}>Back</button>
-              <button type="button" onClick={() => setStep(5)} style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, cursor: 'pointer' }}>Next</button>
+              <button type="button" onClick={() => setStep(4)} style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.textSecondary, cursor: 'pointer' }}>Back</button>
+              <button type="button" onClick={() => setStep(6)} style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', backgroundColor: tokens.accentBrass, color: tokens.textOnAccent, fontWeight: 600, cursor: 'pointer' }}>Next</button>
             </div>
           </div>
         )}
 
-        {step === 5 && (
+        {step === 6 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <CheckCircle2 size={18} style={{ color: tokens.accentSuccess }} />
               <h2 style={{ margin: 0, fontFamily: tokens.fontFolio, fontSize: '19px' }}>Ready to chart your course</h2>
             </div>
             <p style={{ margin: 0, fontSize: '12.5px', color: tokens.textSecondary, lineHeight: 1.6 }}>
-              Start in <strong>Daily Compass</strong> to see today&apos;s focused plan, or jump straight into importing a course syllabus.
+              Start in <strong>Daily Compass</strong> to see today&apos;s focused plan, or launch the interactive spotlight tour of the workspace.
             </p>
-            {showSpotlightTour && (
-              <div style={{ padding: '10px 12px', borderRadius: '8px', border: `1px solid ${tokens.accentTelemetry}`, backgroundColor: tokens.accentTelemetryBg, fontSize: '12px', lineHeight: 1.55 }}>
-                <strong>Quick Tour:</strong> Left rail switches your 6 workspaces (Compass, Courses, Practice, Projects, Career &amp; Radar, Companion). Press <code>Ctrl+K</code> anytime to search everything offline.
-              </div>
-            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
               <button
                 type="button"
-                onClick={() => setShowSpotlightTour((v) => !v)}
+                onClick={() => {
+                  if (onStartSpotlightTour) {
+                    void finish(true)
+                    onStartSpotlightTour()
+                  } else {
+                    setShowSpotlightTour((v) => !v)
+                  }
+                }}
                 style={{ padding: '7px 12px', borderRadius: '6px', border: `1px solid ${tokens.borderMuted}`, background: 'transparent', color: tokens.accentTelemetry, cursor: 'pointer', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
               >
-                <Sparkles size={13} /> {showSpotlightTour ? 'Hide Tour' : 'Preview Tour'}
+                <Sparkles size={13} /> {showSpotlightTour ? 'Hide Tour' : 'Start Spotlight Tour'}
               </button>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button
@@ -376,6 +494,12 @@ export const PortolanOnboardingModal: React.FC<PortolanOnboardingModalProps> = (
           </div>
         )}
       </div>
+      <SpotlightTourOverlay
+        isOpen={showSpotlightTour}
+        tokens={tokens}
+        reducedMotion={reducedMotion}
+        onClose={() => setShowSpotlightTour(false)}
+      />
     </div>
   )
 }

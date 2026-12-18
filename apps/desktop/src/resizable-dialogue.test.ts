@@ -26,7 +26,7 @@ describe('Gate B & Gate D — Resizable Dialogue & Engineering Precision Suite',
     // Verify workspace space remaining
     const remainingWorkspace = 1280 - SPINE_WIDTH - width
     expect(remainingWorkspace).toBeGreaterThanOrEqual(MIN_WORKSPACE_WIDTH)
-    expect(remainingWorkspace).toBe(1280 - 44 - 320) // 916px workspace available
+    expect(remainingWorkspace).toBe(1280 - SPINE_WIDTH - 320)
   })
 
   it('2. Compact 1024x640 layout auto-clamps dialogue flap to 260px without crushing workspace', () => {
@@ -34,7 +34,7 @@ describe('Gate B & Gate D — Resizable Dialogue & Engineering Precision Suite',
     expect(width).toBe(260)
     const remainingWorkspace = 1024 - SPINE_WIDTH - width
     expect(remainingWorkspace).toBeGreaterThanOrEqual(MIN_WORKSPACE_WIDTH)
-    expect(remainingWorkspace).toBe(1024 - 44 - 260) // 720px workspace preserved
+    expect(remainingWorkspace).toBe(1024 - SPINE_WIDTH - 260)
   })
 
   it('3. Dynamic max width prevents expanding dialogue flap beyond workspace minimum (440px)', () => {

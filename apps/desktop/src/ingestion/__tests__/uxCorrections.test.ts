@@ -166,12 +166,12 @@ describe('REBASE-IMPLEMENTATION-004: UX Corrections & Regression Suite', () => {
   })
 
   describe('DEF-001: Default Surface Mode in App State Contract', () => {
-    it('verifies that default surface mode is set to COURSES in renderer App', async () => {
+    it('verifies that default surface mode is set to COMPASS in renderer App', async () => {
       const appSourcePath = path.resolve(__dirname, '../../renderer/App.tsx')
       const content = fs.readFileSync(appSourcePath, 'utf-8')
 
-      // Verifies activeSurface defaults to COURSES
-      expect(content).toContain("const [activeSurface, setActiveSurface] = useState<SurfaceMode>('COURSES')")
+      // Verifies activeSurface defaults to COMPASS (Daily Compass first-run home)
+      expect(content).toContain("const [activeSurface, setActiveSurface] = useState<SurfaceMode>('COMPASS')")
     })
   })
 

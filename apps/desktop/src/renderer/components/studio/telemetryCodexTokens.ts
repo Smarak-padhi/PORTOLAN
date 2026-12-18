@@ -262,11 +262,68 @@ export function resolveThemeTokens(theme: FolioTheme): FolioThemeTokens {
   return PORTOLAN_THEMES[normalizeThemeId(theme)]
 }
 
+export function getAppearanceStorageKey(profileId?: string | null): string {
+  return profileId ? `portolan_appearance_${profileId}` : 'portolan_appearance_default'
+}
+
+export function loadAppearancePreferences(profileId?: string | null): AppearancePreferences {
+  try {
+    if (typeof localStorage === 'undefined') return DEFAULT_APPEARANCE_PREFERENCES
+    const key = getAppearanceStorageKey(profileId)
+    const raw = localStorage.getItem(key)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<AppearancePreferences>
+      const themeId = normalizeThemeId(parsed.themeId ?? DEFAULT_APPEARANCE_PREFERENCES.themeId)
+      return {
+        ...DEFAULT_APPEARANCE_PREFERENCES,
+        ...parsed,
+        themeId,
+        fontSizeScale:
+          typeof parsed.fontSizeScale === 'number' && Number.isFinite(parsed.fontSizeScale)
+            ? Math.min(1.4, Math.max(0.8, parsed.fontSizeScale))
+            : DEFAULT_APPEARANCE_PREFERENCES.fontSizeScale,
+        editorFontSize:
+          typeof parsed.editorFontSize === 'number' && Number.isFinite(parsed.editorFontSize)
+            ? Math.min(22, Math.max(10, parsed.editorFontSize))
+            : DEFAULT_APPEARANCE_PREFERENCES.editorFontSize,
+        readingLineHeight:
+          typeof parsed.readingLineHeight === 'number' && Number.isFinite(parsed.readingLineHeight)
+            ? Math.min(2.2, Math.max(1.3, parsed.readingLineHeight))
+            : DEFAULT_APPEARANCE_PREFERENCES.readingLineHeight,
+      }
+    }
+    if (!profileId) {
+      const legacyTheme = localStorage.getItem('portolan_theme_id') as FolioTheme | null
+      if (legacyTheme) {
+        return {
+          ...DEFAULT_APPEARANCE_PREFERENCES,
+          themeId: normalizeThemeId(legacyTheme),
+        }
+      }
+    }
+  } catch {}
+  return DEFAULT_APPEARANCE_PREFERENCES
+}
+
+export function saveAppearancePreferences(prefs: AppearancePreferences, profileId?: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.setItem(getAppearanceStorageKey(profileId), JSON.stringify(prefs))
+    localStorage.setItem('portolan_theme_id', prefs.themeId)
+  } catch {}
+}
+
 export function applyThemeCssVariables(
   tokens: FolioThemeTokens,
-  prefs: Pick<AppearancePreferences, 'fontSizeScale' | 'readingLineHeight' | 'reducedMotion'> = DEFAULT_APPEARANCE_PREFERENCES
+  prefsOrReducedMotion:
+    | boolean
+    | Partial<Pick<AppearancePreferences, 'fontSizeScale' | 'readingLineHeight' | 'reducedMotion'>> = DEFAULT_APPEARANCE_PREFERENCES
 ): void {
   if (typeof document === 'undefined') return
+  const prefs =
+    typeof prefsOrReducedMotion === 'boolean'
+      ? { ...DEFAULT_APPEARANCE_PREFERENCES, reducedMotion: prefsOrReducedMotion }
+      : { ...DEFAULT_APPEARANCE_PREFERENCES, ...prefsOrReducedMotion }
   const root = document.documentElement
   root.dataset.portolanTheme = tokens.themeId
   root.dataset.reducedMotion = prefs.reducedMotion ? 'true' : 'false'
@@ -281,6 +338,7 @@ export function applyThemeCssVariables(
   s.setProperty('--portolan-text-primary', tokens.textPrimary)
   s.setProperty('--portolan-text-secondary', tokens.textSecondary)
   s.setProperty('--portolan-text-muted', tokens.textMuted)
+  s.setProperty('--portolan-accent', tokens.accentBrass)
   s.setProperty('--portolan-accent-primary', tokens.accentBrass)
   s.setProperty('--portolan-accent-secondary', tokens.accentTelemetry)
   s.setProperty('--portolan-text-on-accent', tokens.textOnAccent)
