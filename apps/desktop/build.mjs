@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { copyFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,6 +15,7 @@ const sharedAliases = {
 }
 
 async function run() {
+  rmSync(join(__dirname, 'dist'), { recursive: true, force: true })
   mkdirSync(join(__dirname, 'dist/renderer'), { recursive: true })
 
   await Promise.all([
