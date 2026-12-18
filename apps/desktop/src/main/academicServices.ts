@@ -8,7 +8,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { safeStorage, shell } from 'electron'
 import { resolvePortolanDataRoot, LocalProfileRegistry } from '@gravitas/core'
+import { ModelCredentialBroker, SiwcAuthService } from '@gravitas/gateways'
+import { AiConfigStorage } from '../ai/aiConfigStorage.js'
+import { AiRouterService } from '../ai/aiRouterService.js'
+import { createProfileCredentialPersistence } from '../ai/credentialVault.js'
 import { IdeasVaultStore } from '../assistant/ideasVault.js'
 import { PersonalCompassStorage } from '../compass/personalCompassStorage.js'
 import { DocumentIngestionService, IngestionStorage } from '../ingestion/index.js'
@@ -71,6 +76,9 @@ let activeAcademicIntelligenceStorage: SqliteAcademicIntelligenceStorage | null 
 let activeDiscoveryStorage: DiscoveryStorage | null = null
 let activeTopicDiscoveryService: TopicDiscoveryService | null = null
 let activeConnectionSuggestionService: ConnectionSuggestionService | null = null
+let activeAiConfigStorage: AiConfigStorage | null = null
+let activeAiRouterService: AiRouterService | null = null
+let activeCredentialBroker: ModelCredentialBroker | null = null
 
 export const activeTutorQueries = new Map<string, AbortController>()
 
@@ -118,6 +126,12 @@ export function resetAllAcademicProfileServices(onResetExtra?: () => void): void
   activeTopicDiscoveryService = null
   activeConnectionSuggestionService = null
   activePersonalCompassStorage = null
+  activeAiConfigStorage = null
+  activeAiRouterService = null
+  try {
+    activeCredentialBroker?.clearAll()
+  } catch {}
+  activeCredentialBroker = null
   onResetExtra?.()
 }
 
@@ -182,6 +196,54 @@ export function resetDocumentIngestionService(service?: DocumentIngestionService
   activeDocumentIngestionService = service ?? null
 }
 
+export function getAiConfigStorage(customDataRoot?: string): AiConfigStorage {
+  if (!customDataRoot && activeAiConfigStorage) {
+    return activeAiConfigStorage
+  }
+  const db = getSharedProfileDatabase(customDataRoot)
+  const store = new AiConfigStorage(db)
+  if (!customDataRoot) {
+    activeAiConfigStorage = store
+  }
+  return store
+}
+
+export function getAiRouterService(customDataRoot?: string): AiRouterService {
+  if (!customDataRoot && activeAiRouterService) {
+    return activeAiRouterService
+  }
+  const profileRoot = path.resolve(customDataRoot || getActiveProfileDataRoot())
+  const persistence = createProfileCredentialPersistence({
+    profileDataRoot: profileRoot,
+    safeStorage: safeStorage ?? null,
+  })
+  const broker = new ModelCredentialBroker(persistence)
+  const siwcAuthService = new SiwcAuthService({
+    broker,
+    openExternalUrl: async (url) => {
+      if (shell?.openExternal) {
+        await shell.openExternal(url)
+      }
+    },
+  })
+  const configStorage = getAiConfigStorage(customDataRoot)
+  const router = new AiRouterService({
+    configStorage,
+    broker,
+    siwcAuthService,
+    isSafeStorageAvailable: () => persistence.isEncryptionAvailable(),
+  })
+  if (!customDataRoot) {
+    activeCredentialBroker = broker
+    activeAiRouterService = router
+  }
+  return router
+}
+
+export function resetAiRouterService(service?: AiRouterService | null): void {
+  activeAiRouterService = service ?? null
+}
+
 export function getAssignmentBreakerEngine(
   customDataRoot?: string,
   llmClient?: AssignmentAnalysisLlmClient
@@ -190,7 +252,8 @@ export function getAssignmentBreakerEngine(
     return activeAssignmentBreakerEngine
   }
   const ingestionSvc = getDocumentIngestionService(customDataRoot)
-  activeAssignmentBreakerEngine = new AssignmentBreakerEngine(ingestionSvc.getStorage(), llmClient)
+  const client = llmClient ?? getAiRouterService(customDataRoot).asAnalysisLlmClient('analyzer')
+  activeAssignmentBreakerEngine = new AssignmentBreakerEngine(ingestionSvc.getStorage(), client)
   return activeAssignmentBreakerEngine
 }
 
@@ -206,7 +269,8 @@ export function getSocraticTutorEngine(
     return activeSocraticTutorEngine
   }
   const ingestionSvc = getDocumentIngestionService(customDataRoot)
-  activeSocraticTutorEngine = new SocraticTutorEngine(ingestionSvc.getStorage(), llmClient)
+  const client = llmClient ?? getAiRouterService(customDataRoot).asAnalysisLlmClient('tutor')
+  activeSocraticTutorEngine = new SocraticTutorEngine(ingestionSvc.getStorage(), client)
   return activeSocraticTutorEngine
 }
 

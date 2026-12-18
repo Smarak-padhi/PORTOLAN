@@ -6,7 +6,8 @@
  * - Strict networkContainment allowlisting
  * - PII & credential redaction on outbound payloads
  * - Untrusted retrieved-document delimiters
- * - AbortSignal cancellation & timeout enforcement
+ * - Real SSE streaming across OpenAI-compatible, Gemini, and Anthropic
+ * - AbortSignal cancellation, timeout enforcement & HTTP 429 rate-limit taxonomy
  */
 
 import type {
@@ -20,6 +21,7 @@ import type {
 } from '@portolan/domain'
 import { ModelCredentialBroker } from '../credentials/modelCredentialBroker.js'
 import { assertAllowedProviderEndpoint } from '../security/networkContainment.js'
+import { AiGatewayError, iterateSseEvents, throwMappedHttpError } from './sseUtils.js'
 
 export type ByokProviderId = 'openai' | 'groq' | 'openrouter' | 'gemini' | 'anthropic'
 
@@ -53,11 +55,27 @@ const OPENAI_COMPAT_ENDPOINTS: Record<'openai' | 'groq' | 'openrouter', string> 
   openrouter: 'https://openrouter.ai/api/v1/chat/completions',
 }
 
-const DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescriptor[]> = {
+export const BYOK_DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescriptor[]> = {
   openai: [
     {
       id: 'gpt-4o-mini',
       displayName: 'GPT-4o mini (OpenAI BYOK)',
+      providerId: 'openai',
+      mode: 'BYOK_CLOUD',
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      contextWindowTokens: 128000,
+    },
+    {
+      id: 'gpt-4.1-mini',
+      displayName: 'GPT-4.1 mini (OpenAI BYOK)',
+      providerId: 'openai',
+      mode: 'BYOK_CLOUD',
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      contextWindowTokens: 1000000,
+    },
+    {
+      id: 'gpt-4o',
+      displayName: 'GPT-4o (OpenAI BYOK)',
       providerId: 'openai',
       mode: 'BYOK_CLOUD',
       capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
@@ -68,6 +86,14 @@ const DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescriptor[]> = {
     {
       id: 'llama-3.3-70b-versatile',
       displayName: 'Llama 3.3 70B (Groq BYOK)',
+      providerId: 'groq',
+      mode: 'BYOK_CLOUD',
+      capabilities: ['CHAT_COMPLETION', 'STREAMING'],
+      contextWindowTokens: 128000,
+    },
+    {
+      id: 'llama-3.1-8b-instant',
+      displayName: 'Llama 3.1 8B Instant (Groq BYOK)',
       providerId: 'groq',
       mode: 'BYOK_CLOUD',
       capabilities: ['CHAT_COMPLETION', 'STREAMING'],
@@ -93,6 +119,14 @@ const DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescriptor[]> = {
       capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
       contextWindowTokens: 1000000,
     },
+    {
+      id: 'gemini-2.5-pro',
+      displayName: 'Gemini 2.5 Pro (Google AI Studio BYOK)',
+      providerId: 'gemini',
+      mode: 'BYOK_CLOUD',
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON', 'REASONING'],
+      contextWindowTokens: 1000000,
+    },
   ],
   anthropic: [
     {
@@ -101,6 +135,14 @@ const DEFAULT_MODELS: Record<ByokProviderId, readonly AiModelDescriptor[]> = {
       providerId: 'anthropic',
       mode: 'BYOK_CLOUD',
       capabilities: ['CHAT_COMPLETION', 'STREAMING'],
+      contextWindowTokens: 200000,
+    },
+    {
+      id: 'claude-3-7-sonnet-latest',
+      displayName: 'Claude 3.7 Sonnet (Anthropic BYOK)',
+      providerId: 'anthropic',
+      mode: 'BYOK_CLOUD',
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'REASONING'],
       contextWindowTokens: 200000,
     },
   ],
@@ -137,7 +179,7 @@ abstract class BaseByokAdapter implements AiProviderAdapter {
       providerId: this.providerId,
       mode: this.mode,
       available: consent && handle.isAvailable,
-      models: DEFAULT_MODELS[this.providerId],
+      models: BYOK_DEFAULT_MODELS[this.providerId],
       reason: !consent
         ? 'Explicit user consent required for external cloud egress.'
         : !handle.isAvailable
@@ -150,14 +192,23 @@ abstract class BaseByokAdapter implements AiProviderAdapter {
     endpoint: string,
     callerSignal?: AbortSignal
   ): { apiKey: string; signal: AbortSignal } {
+    if (callerSignal?.aborted) {
+      throw new AiGatewayError('CANCELLED', 'Request was cancelled before dispatch')
+    }
     if (!this.isConsentGranted()) {
-      throw new Error('EGRESS_BLOCKED: External provider consent has not been granted by the user.')
+      throw new AiGatewayError(
+        'EGRESS_BLOCKED',
+        'External provider consent has not been granted by the user.'
+      )
     }
     assertAllowedProviderEndpoint(this.providerId, endpoint)
     const handle = this.broker.getCredentialHandle(this.providerId)
     const apiKey = handle.isAvailable ? this.broker.resolveSecret(handle.credentialRef) : null
     if (!apiKey) {
-      throw new Error(`AUTH_REQUIRED: Missing API key for provider '${this.providerId}'.`)
+      throw new AiGatewayError(
+        'AUTH_REQUIRED',
+        `Missing API key for provider '${this.providerId}'.`
+      )
     }
     const timeoutSignal = AbortSignal.timeout(this.timeoutMs)
     const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal
@@ -171,7 +222,32 @@ abstract class BaseByokAdapter implements AiProviderAdapter {
     }))
   }
 
+  protected async performFetch(
+    endpoint: string,
+    init: RequestInit,
+    callerSignal?: AbortSignal
+  ): Promise<Response> {
+    try {
+      return await this.fetchImpl(endpoint, init)
+    } catch (err: any) {
+      if (callerSignal?.aborted) {
+        throw new AiGatewayError('CANCELLED', `${this.providerId} request cancelled`)
+      }
+      if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+        throw new AiGatewayError('TIMEOUT', `${this.providerId} request timed out`, {
+          retryable: true,
+        })
+      }
+      throw new AiGatewayError(
+        'UNAVAILABLE',
+        this.broker.redactSensitive(err?.message || `${this.providerId} network error`),
+        { retryable: true }
+      )
+    }
+  }
+
   public abstract generate(request: AiRequest): Promise<AiResponse>
+  public abstract stream(request: AiRequest): AsyncIterable<AiStreamChunk>
 }
 
 export class OpenAiCompatibleByokAdapter extends BaseByokAdapter {
@@ -188,23 +264,27 @@ export class OpenAiCompatibleByokAdapter extends BaseByokAdapter {
     const endpoint = OPENAI_COMPAT_ENDPOINTS[this.providerId as 'openai' | 'groq' | 'openrouter']
     const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
 
-    const res = await this.fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
+    const res = await this.performFetch(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: request.modelId,
+          messages: this.sanitizeMessages(request),
+          temperature: request.temperature ?? 0.2,
+          max_tokens: request.boundary.maxOutputTokens,
+        }),
+        signal,
       },
-      body: JSON.stringify({
-        model: request.modelId,
-        messages: this.sanitizeMessages(request),
-        temperature: request.temperature ?? 0.2,
-        max_tokens: request.boundary.maxOutputTokens,
-      }),
-      signal,
-    })
+      request.signal
+    )
 
     if (!res.ok) {
-      throw new Error(`PROVIDER_HTTP_${res.status}: ${this.providerId} request failed`)
+      await throwMappedHttpError(res, this.providerId, this.broker)
     }
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>
@@ -226,8 +306,56 @@ export class OpenAiCompatibleByokAdapter extends BaseByokAdapter {
   }
 
   public async *stream(request: AiRequest): AsyncIterable<AiStreamChunk> {
-    const res = await this.generate(request)
-    yield { delta: res.text, done: true }
+    const endpoint = OPENAI_COMPAT_ENDPOINTS[this.providerId as 'openai' | 'groq' | 'openrouter']
+    const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
+
+    const res = await this.performFetch(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: request.modelId,
+          messages: this.sanitizeMessages(request),
+          temperature: request.temperature ?? 0.2,
+          max_tokens: request.boundary.maxOutputTokens,
+          stream: true,
+        }),
+        signal,
+      },
+      request.signal
+    )
+
+    if (!res.ok) {
+      await throwMappedHttpError(res, this.providerId, this.broker)
+    }
+
+    if (!res.body) {
+      throw new AiGatewayError('INVALID_RESPONSE', `${this.providerId} returned empty stream body`)
+    }
+
+    for await (const ev of iterateSseEvents(res.body, signal)) {
+      if (ev.data === '[DONE]') {
+        yield { delta: '', done: true }
+        return
+      }
+      try {
+        const parsed = JSON.parse(ev.data) as {
+          choices?: Array<{ delta?: { content?: string } }>
+        }
+        const delta = parsed.choices?.[0]?.delta?.content
+        if (typeof delta === 'string' && delta.length > 0) {
+          yield { delta, done: false }
+        }
+      } catch {
+        // Ignore non-JSON keepalive comments
+      }
+    }
+    yield { delta: '', done: true }
   }
 }
 
@@ -236,11 +364,7 @@ export class GeminiByokAdapter extends BaseByokAdapter {
     super({ ...options, providerId: 'gemini' }, { trainingOptOutGuaranteed: false })
   }
 
-  public async generate(request: AiRequest): Promise<AiResponse> {
-    const t0 = performance.now()
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(request.modelId)}:generateContent`
-    const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
-
+  private buildPayload(request: AiRequest) {
     const sanitized = this.sanitizeMessages(request)
     const systemMsg = sanitized.find((m) => m.role === 'system')?.content
     const contents = sanitized
@@ -249,26 +373,37 @@ export class GeminiByokAdapter extends BaseByokAdapter {
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }],
       }))
-
-    const res = await this.fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+    return {
+      ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
+      contents,
+      generationConfig: {
+        temperature: request.temperature ?? 0.2,
+        maxOutputTokens: request.boundary.maxOutputTokens,
       },
-      body: JSON.stringify({
-        ...(systemMsg ? { systemInstruction: { parts: [{ text: systemMsg }] } } : {}),
-        contents,
-        generationConfig: {
-          temperature: request.temperature ?? 0.2,
-          maxOutputTokens: request.boundary.maxOutputTokens,
+    }
+  }
+
+  public async generate(request: AiRequest): Promise<AiResponse> {
+    const t0 = performance.now()
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(request.modelId)}:generateContent`
+    const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
+
+    const res = await this.performFetch(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
         },
-      }),
-      signal,
-    })
+        body: JSON.stringify(this.buildPayload(request)),
+        signal,
+      },
+      request.signal
+    )
 
     if (!res.ok) {
-      throw new Error(`PROVIDER_HTTP_${res.status}: gemini request failed`)
+      await throwMappedHttpError(res, 'gemini', this.broker)
     }
     const data = (await res.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
@@ -288,6 +423,51 @@ export class GeminiByokAdapter extends BaseByokAdapter {
       latencyMs: Math.round(performance.now() - t0),
     }
   }
+
+  public async *stream(request: AiRequest): AsyncIterable<AiStreamChunk> {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(request.modelId)}:streamGenerateContent?alt=sse`
+    const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
+
+    const res = await this.performFetch(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(this.buildPayload(request)),
+        signal,
+      },
+      request.signal
+    )
+
+    if (!res.ok) {
+      await throwMappedHttpError(res, 'gemini', this.broker)
+    }
+
+    if (!res.body) {
+      throw new AiGatewayError('INVALID_RESPONSE', 'gemini returned empty stream body')
+    }
+
+    for await (const ev of iterateSseEvents(res.body, signal)) {
+      if (ev.data === '[DONE]') {
+        yield { delta: '', done: true }
+        return
+      }
+      try {
+        const parsed = JSON.parse(ev.data) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+        }
+        const delta = parsed.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
+        if (delta.length > 0) {
+          yield { delta, done: false }
+        }
+      } catch {}
+    }
+    yield { delta: '', done: true }
+  }
 }
 
 export class AnthropicByokAdapter extends BaseByokAdapter {
@@ -295,35 +475,44 @@ export class AnthropicByokAdapter extends BaseByokAdapter {
     super({ ...options, providerId: 'anthropic' }, { trainingOptOutGuaranteed: true })
   }
 
-  public async generate(request: AiRequest): Promise<AiResponse> {
-    const t0 = performance.now()
-    const endpoint = 'https://api.anthropic.com/v1/messages'
-    const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
-
+  private buildPayload(request: AiRequest, stream: boolean) {
     const sanitized = this.sanitizeMessages(request)
     const systemMsg = sanitized.find((m) => m.role === 'system')?.content
     const messages = sanitized
       .filter((m) => m.role !== 'system')
       .map((m) => ({ role: m.role, content: m.content }))
 
-    const res = await this.fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
+    return {
+      model: request.modelId,
+      max_tokens: request.boundary.maxOutputTokens,
+      ...(systemMsg ? { system: systemMsg } : {}),
+      messages,
+      ...(stream ? { stream: true } : {}),
+    }
+  }
+
+  public async generate(request: AiRequest): Promise<AiResponse> {
+    const t0 = performance.now()
+    const endpoint = 'https://api.anthropic.com/v1/messages'
+    const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
+
+    const res = await this.performFetch(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify(this.buildPayload(request, false)),
+        signal,
       },
-      body: JSON.stringify({
-        model: request.modelId,
-        max_tokens: request.boundary.maxOutputTokens,
-        ...(systemMsg ? { system: systemMsg } : {}),
-        messages,
-      }),
-      signal,
-    })
+      request.signal
+    )
 
     if (!res.ok) {
-      throw new Error(`PROVIDER_HTTP_${res.status}: anthropic request failed`)
+      await throwMappedHttpError(res, 'anthropic', this.broker)
     }
     const data = (await res.json()) as {
       content?: Array<{ text?: string }>
@@ -342,6 +531,52 @@ export class AnthropicByokAdapter extends BaseByokAdapter {
         : undefined,
       latencyMs: Math.round(performance.now() - t0),
     }
+  }
+
+  public async *stream(request: AiRequest): AsyncIterable<AiStreamChunk> {
+    const endpoint = 'https://api.anthropic.com/v1/messages'
+    const { apiKey, signal } = this.resolveAuthorizedKeyAndSignal(endpoint, request.signal)
+
+    const res = await this.performFetch(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify(this.buildPayload(request, true)),
+        signal,
+      },
+      request.signal
+    )
+
+    if (!res.ok) {
+      await throwMappedHttpError(res, 'anthropic', this.broker)
+    }
+
+    if (!res.body) {
+      throw new AiGatewayError('INVALID_RESPONSE', 'anthropic returned empty stream body')
+    }
+
+    for await (const ev of iterateSseEvents(res.body, signal)) {
+      if (ev.event === 'message_stop') {
+        yield { delta: '', done: true }
+        return
+      }
+      try {
+        const parsed = JSON.parse(ev.data) as {
+          type?: string
+          delta?: { type?: string; text?: string }
+        }
+        if (parsed.type === 'content_block_delta' && typeof parsed.delta?.text === 'string' && parsed.delta.text.length > 0) {
+          yield { delta: parsed.delta.text, done: false }
+        }
+      } catch {}
+    }
+    yield { delta: '', done: true }
   }
 }
 

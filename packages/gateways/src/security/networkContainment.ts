@@ -11,6 +11,7 @@
 
 export const ALLOWED_PROVIDER_HOSTS: Record<string, readonly string[]> = {
   'nvidia-nim': ['integrate.api.nvidia.com'],
+  'chatgpt-siwc': ['auth.openai.com', 'api.openai.com'],
   openai: ['api.openai.com'],
   groq: ['api.groq.com'],
   openrouter: ['openrouter.ai'],

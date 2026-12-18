@@ -1,14 +1,21 @@
-import { safeStorage, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import path from 'node:path'
-import fs from 'node:fs'
 import { LocalProfileRegistry } from '@gravitas/core'
-import { ModelCredentialBroker, createByokAdapter, type ByokProviderId } from '@gravitas/gateways'
-import { buildDailyCompass, diagnoseStalledProjects, type CompassDisposition } from '@portolan/domain'
+import { type ByokProviderId } from '@gravitas/gateways'
+import {
+  buildDailyCompass,
+  diagnoseStalledProjects,
+  type AiProviderId,
+  type CompassDisposition,
+} from '@portolan/domain'
 import { extractPdfWithOcr } from '../../ingestion/ocrService.js'
 import { IdeasVaultStore } from '../../assistant/ideasVault.js'
 import type { SavePersonalCompassInput, CompassResetSection } from '../../compass/personalCompassStorage.js'
+import { VALID_AI_PROVIDER_IDS } from '../../ai/aiConfigStorage.js'
+import type { AiRouterService } from '../../ai/aiRouterService.js'
 import {
   getActiveProfileDataRoot,
+  getAiRouterService,
   getBaseDataRoot,
   getCareerStorage,
   getDocumentIngestionService,
@@ -41,6 +48,7 @@ export interface StudyDataIpcDeps {
   readonly resolveSuggestions: () => ConnectionSuggestionService
   readonly resetAllProfileBoundServices: () => void
   readonly onProfileSwitched: (newDataRoot: string) => Promise<void>
+  readonly resolveAiRouter?: () => AiRouterService
 }
 
 export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
@@ -526,63 +534,15 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     return updatedDispositions
   })
 
-  // ── Mode 3 BYOK AI Provider Configuration (safeStorage + Explicit Consent) ─
+  // ── Unified Production AI Gateway & Official Sign in with ChatGPT (11B/11C) ──
   const byokProviders: readonly ByokProviderId[] = ['openai', 'groq', 'openrouter', 'gemini', 'anthropic']
-  const byokConsentByProvider = new Map<ByokProviderId, boolean>()
-  const byokBroker = ModelCredentialBroker.getInstance()
-
-  const credStorePath = () => path.join(getBaseDataRoot(), 'byok-credentials.enc.json')
-  byokBroker.attachPersistence({
-    loadAll: () => {
-      try {
-        if (!fs.existsSync(credStorePath())) return {}
-        const raw = JSON.parse(fs.readFileSync(credStorePath(), 'utf8')) as Record<string, string>
-        const out: Record<string, string> = {}
-        for (const [k, enc] of Object.entries(raw)) {
-          if (safeStorage?.isEncryptionAvailable?.()) {
-            out[k] = safeStorage.decryptString(Buffer.from(enc, 'base64'))
-          }
-        }
-        return out
-      } catch {
-        return {}
-      }
-    },
-    save: (ref, secret) => {
-      try {
-        if (!safeStorage?.isEncryptionAvailable?.()) return
-        let existing: Record<string, string> = {}
-        if (fs.existsSync(credStorePath())) {
-          existing = JSON.parse(fs.readFileSync(credStorePath(), 'utf8'))
-        }
-        existing[ref] = safeStorage.encryptString(secret).toString('base64')
-        fs.mkdirSync(path.dirname(credStorePath()), { recursive: true })
-        fs.writeFileSync(credStorePath(), JSON.stringify(existing, null, 2), 'utf8')
-      } catch {}
-    },
-    remove: (ref) => {
-      try {
-        if (!fs.existsSync(credStorePath())) return
-        const existing = JSON.parse(fs.readFileSync(credStorePath(), 'utf8')) as Record<string, string>
-        delete existing[ref]
-        fs.writeFileSync(credStorePath(), JSON.stringify(existing, null, 2), 'utf8')
-      } catch {}
-    },
-  })
+  const resolveRouter = (): AiRouterService =>
+    deps.resolveAiRouter ? deps.resolveAiRouter() : getAiRouterService()
 
   handle('gravitas:ai-byok-status', async (event) => {
     assertSender(event)
-    const results = await Promise.all(
-      byokProviders.map(async (providerId) => {
-        const adapter = createByokAdapter({
-          providerId,
-          broker: byokBroker,
-          isConsentGranted: () => byokConsentByProvider.get(providerId) === true,
-        })
-        return adapter.checkHealth()
-      })
-    )
-    return results
+    const router = resolveRouter()
+    return Promise.all(byokProviders.map((id) => router.getAdapter(id).checkHealth()))
   })
 
   handle('gravitas:ai-byok-configure', async (event, payload: unknown) => {
@@ -596,16 +556,17 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
       throw new Error('INVALID_ARGUMENT: valid BYOK providerId is required')
     }
     const providerId = p.providerId as ByokProviderId
+    const router = resolveRouter()
     if (typeof p.consentGranted === 'boolean') {
-      byokConsentByProvider.set(providerId, p.consentGranted)
+      router.getConfigStorage().setProviderConsent(providerId, p.consentGranted)
     }
     if (typeof p.apiKey === 'string' && p.apiKey.trim()) {
-      byokBroker.registerSecret(providerId, p.apiKey.trim())
+      router.getBroker().registerSecret(providerId, p.apiKey.trim())
     }
-    const handleInfo = byokBroker.getCredentialHandle(providerId)
+    const handleInfo = router.getBroker().getCredentialHandle(providerId)
     return {
       providerId,
-      consentGranted: byokConsentByProvider.get(providerId) === true,
+      consentGranted: router.getConfigStorage().isConsentGranted(providerId),
       hasCredential: handleInfo.isAvailable,
     }
   })
@@ -615,7 +576,189 @@ export function registerStudyDataIpcHandlers(deps: StudyDataIpcDeps): void {
     if (typeof providerId !== 'string' || !byokProviders.includes(providerId as ByokProviderId)) {
       throw new Error('INVALID_ARGUMENT: valid BYOK providerId is required')
     }
-    byokConsentByProvider.set(providerId as ByokProviderId, false)
-    return byokBroker.clearSecret(providerId)
+    const router = resolveRouter()
+    router.getConfigStorage().setProviderConsent(providerId as ByokProviderId, false)
+    return router.getBroker().clearSecret(providerId)
+  })
+
+  handle('portolan:ai:get-state', async (event) => {
+    assertSender(event)
+    const router = resolveRouter()
+    const providers = await router.listAllProviderHealth()
+    return {
+      settings: router.getSettings(),
+      providers,
+      usageSummary: router.getUsageSummary(),
+      siwcStatus: router.getSiwcStatus(),
+      safeStorageAvailable: router.isSafeStorageAvailable(),
+    }
+  })
+
+  handle('portolan:ai:update-settings', async (event, payload: unknown) => {
+    assertSender(event)
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new Error('INVALID_ARGUMENT: settings payload must be an object')
+    }
+    const p = payload as Record<string, unknown>
+    const patch: Record<string, unknown> = {}
+
+    if (p.activeProviderId !== undefined) {
+      if (
+        typeof p.activeProviderId !== 'string' ||
+        !VALID_AI_PROVIDER_IDS.includes(p.activeProviderId as AiProviderId)
+      ) {
+        throw new Error('INVALID_ARGUMENT: invalid activeProviderId')
+      }
+      patch.activeProviderId = p.activeProviderId
+    }
+    if (p.activeModelId !== undefined) {
+      if (typeof p.activeModelId !== 'string' || !p.activeModelId.trim()) {
+        throw new Error('INVALID_ARGUMENT: activeModelId must be a non-empty string')
+      }
+      patch.activeModelId = p.activeModelId.trim()
+    }
+    if (p.monthlySpendLimitUsd !== undefined) {
+      if (
+        p.monthlySpendLimitUsd !== null &&
+        (typeof p.monthlySpendLimitUsd !== 'number' ||
+          !Number.isFinite(p.monthlySpendLimitUsd) ||
+          p.monthlySpendLimitUsd < 0)
+      ) {
+        throw new Error('INVALID_ARGUMENT: monthlySpendLimitUsd must be null or a non-negative number')
+      }
+      patch.monthlySpendLimitUsd = p.monthlySpendLimitUsd
+    }
+    if (p.sessionSpendLimitUsd !== undefined) {
+      if (
+        p.sessionSpendLimitUsd !== null &&
+        (typeof p.sessionSpendLimitUsd !== 'number' ||
+          !Number.isFinite(p.sessionSpendLimitUsd) ||
+          p.sessionSpendLimitUsd < 0)
+      ) {
+        throw new Error('INVALID_ARGUMENT: sessionSpendLimitUsd must be null or a non-negative number')
+      }
+      patch.sessionSpendLimitUsd = p.sessionSpendLimitUsd
+    }
+    if (p.allowExplicitFallback !== undefined) {
+      if (typeof p.allowExplicitFallback !== 'boolean') {
+        throw new Error('INVALID_ARGUMENT: allowExplicitFallback must be a boolean')
+      }
+      patch.allowExplicitFallback = p.allowExplicitFallback
+    }
+    if (p.consentByProvider !== undefined) {
+      if (!p.consentByProvider || typeof p.consentByProvider !== 'object' || Array.isArray(p.consentByProvider)) {
+        throw new Error('INVALID_ARGUMENT: consentByProvider must be an object')
+      }
+      const validatedConsent: Partial<Record<AiProviderId, boolean>> = {}
+      for (const [k, v] of Object.entries(p.consentByProvider as Record<string, unknown>)) {
+        if (!VALID_AI_PROVIDER_IDS.includes(k as AiProviderId) || typeof v !== 'boolean') {
+          throw new Error('INVALID_ARGUMENT: consentByProvider entries must map valid providerIds to booleans')
+        }
+        validatedConsent[k as AiProviderId] = v
+      }
+      patch.consentByProvider = validatedConsent
+    }
+
+    return resolveRouter().updateSettings(patch as any)
+  })
+
+  handle('portolan:ai:set-consent', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { providerId?: unknown; granted?: unknown } | undefined
+    if (
+      !p ||
+      typeof p.providerId !== 'string' ||
+      !VALID_AI_PROVIDER_IDS.includes(p.providerId as AiProviderId) ||
+      typeof p.granted !== 'boolean'
+    ) {
+      throw new Error('INVALID_ARGUMENT: providerId and boolean granted are required')
+    }
+    return resolveRouter().getConfigStorage().setProviderConsent(p.providerId as AiProviderId, p.granted)
+  })
+
+  handle('portolan:ai:configure-byok', async (event, payload: unknown) => {
+    assertSender(event)
+    const p = payload as { providerId?: unknown; apiKey?: unknown; consentGranted?: unknown } | undefined
+    if (
+      !p ||
+      typeof p.providerId !== 'string' ||
+      !byokProviders.includes(p.providerId as ByokProviderId)
+    ) {
+      throw new Error('INVALID_ARGUMENT: valid BYOK providerId is required')
+    }
+    const providerId = p.providerId as ByokProviderId
+    const router = resolveRouter()
+    if (typeof p.apiKey === 'string' && p.apiKey.trim()) {
+      router.getBroker().registerSecret(providerId, p.apiKey.trim())
+    }
+    if (typeof p.consentGranted === 'boolean') {
+      router.getConfigStorage().setProviderConsent(providerId, p.consentGranted)
+    }
+    const handleInfo = router.getBroker().getCredentialHandle(providerId)
+    return {
+      providerId,
+      consentGranted: router.getConfigStorage().isConsentGranted(providerId),
+      hasCredential: handleInfo.isAvailable,
+      safeStorageAvailable: router.isSafeStorageAvailable(),
+    }
+  })
+
+  handle('portolan:ai:clear-byok', async (event, providerId: unknown) => {
+    assertSender(event)
+    if (typeof providerId !== 'string' || !byokProviders.includes(providerId as ByokProviderId)) {
+      throw new Error('INVALID_ARGUMENT: valid BYOK providerId is required')
+    }
+    const router = resolveRouter()
+    router.getConfigStorage().setProviderConsent(providerId as ByokProviderId, false)
+    return router.getBroker().clearSecret(providerId)
+  })
+
+  handle('portolan:ai:test-connection', async (event, providerId: unknown) => {
+    assertSender(event)
+    if (
+      typeof providerId !== 'string' ||
+      !VALID_AI_PROVIDER_IDS.includes(providerId as AiProviderId)
+    ) {
+      throw new Error('INVALID_ARGUMENT: valid providerId is required')
+    }
+    return resolveRouter().testConnection(providerId as AiProviderId)
+  })
+
+  handle('portolan:ai:siwc-connect', async (event) => {
+    assertSender(event)
+    const router = resolveRouter()
+    const status = await router.getSiwcAuthService().connectInteractive()
+    return status
+  })
+
+  handle('portolan:ai:siwc-disconnect', async (event) => {
+    assertSender(event)
+    const router = resolveRouter()
+    await router.getSiwcAuthService().disconnect()
+    router.getConfigStorage().setProviderConsent('chatgpt-siwc', false)
+    if (router.getSettings().activeProviderId === 'chatgpt-siwc') {
+      router.updateSettings({
+        activeProviderId: 'deterministic',
+        activeModelId: 'mode-0-deterministic',
+      })
+    }
+    return router.getSiwcStatus()
+  })
+
+  handle('portolan:ai:siwc-refresh', async (event) => {
+    assertSender(event)
+    const router = resolveRouter()
+    await router.getSiwcAuthService().refreshAccessToken()
+    return router.getSiwcStatus()
+  })
+
+  handle('portolan:ai:usage-list', async (event, limit: unknown) => {
+    assertSender(event)
+    const router = resolveRouter()
+    const safeLimit = typeof limit === 'number' && Number.isFinite(limit) ? limit : 25
+    return {
+      summary: router.getUsageSummary(),
+      recent: router.getConfigStorage().listRecentUsage(safeLimit),
+    }
   })
 }

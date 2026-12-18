@@ -61,8 +61,8 @@ export class ModelCredentialBroker {
     }
     const cleanSecret = secretValue.trim();
     const ref = `vault:cred:${providerId}`;
-    this.vault.set(ref, cleanSecret);
     this.persistence?.save(ref, cleanSecret);
+    this.vault.set(ref, cleanSecret);
     return ref;
   }
 

@@ -19,6 +19,7 @@ export interface LlmCompletionRequest {
 
 export interface AssignmentAnalysisLlmClient {
   complete(req: LlmCompletionRequest): Promise<string>
+  isDeterministicMode0?: () => boolean
 }
 
 export class AnalysisLlmError extends Error {

@@ -1,4 +1,5 @@
 export * from './ai/types.js'
+export * from './ai/budget.js'
 export * from './academic/index.js'
 export * from './companion/index.js'
 export * from './dsa/index.js'

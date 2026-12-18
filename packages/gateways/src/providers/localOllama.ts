@@ -18,6 +18,15 @@ import type {
   ProviderInferenceResponse,
   ProviderErrorTaxonomy,
 } from './types.js'
+import type {
+  AiModelDescriptor,
+  AiPrivacyPolicy,
+  AiProviderAdapter,
+  AiProviderHealth,
+  AiRequest,
+  AiResponse,
+  AiStreamChunk,
+} from '@portolan/domain'
 import type { ProviderDescriptor } from '../models/types.js'
 import { ModelCredentialBroker } from '../credentials/modelCredentialBroker.js'
 
@@ -134,8 +143,16 @@ export interface LocalLlmConfig {
   readonly timeoutMs?: number
 }
 
-export class LocalOllamaAdapter implements ProviderAdapter {
+export class LocalOllamaAdapter implements ProviderAdapter, AiProviderAdapter {
   public readonly providerId = LOCAL_OLLAMA_PROVIDER_ID
+  public readonly mode = 'LOCAL_LLM' as const
+  public readonly privacyPolicy: AiPrivacyPolicy = {
+    egressAllowed: false,
+    requiresExplicitUserConsent: false,
+    providerRetainsData: false,
+    trainingOptOutGuaranteed: true,
+    piiRedactionRequired: false,
+  }
   public readonly descriptor: ProviderDescriptor
   private readonly baseUrl: string
   private readonly defaultModel: string
@@ -278,10 +295,26 @@ export class LocalOllamaAdapter implements ProviderAdapter {
     const modelToUse = request.model || this.defaultModel
     const timeout = options?.timeoutMs ?? this.timeoutMs
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), timeout)
+    let timedOut = false
+    let cancelled = Boolean(options?.signal?.aborted)
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, timeout)
 
     if (options?.signal) {
-      options.signal.addEventListener('abort', () => controller.abort(), { once: true })
+      if (options.signal.aborted) {
+        controller.abort()
+      } else {
+        options.signal.addEventListener(
+          'abort',
+          () => {
+            cancelled = true
+            controller.abort()
+          },
+          { once: true }
+        )
+      }
     }
 
     try {
@@ -370,8 +403,13 @@ export class LocalOllamaAdapter implements ProviderAdapter {
     } catch (err: any) {
       clearTimeout(timer)
       const latencyMs = Date.now() - startTime
-      const isTimeout = err?.name === 'AbortError'
-      const errorTaxonomy: ProviderErrorTaxonomy = isTimeout ? 'TIMEOUT' : 'PROVIDER_UNAVAILABLE'
+      const isCancelled = cancelled || Boolean(options?.signal?.aborted)
+      const isTimeout = !isCancelled && (timedOut || err?.name === 'AbortError')
+      const errorTaxonomy: ProviderErrorTaxonomy = isCancelled
+        ? 'CANCELLED'
+        : isTimeout
+        ? 'TIMEOUT'
+        : 'PROVIDER_UNAVAILABLE'
       const sanitized = this.credentialBroker.redactSensitive(String(err?.message || err))
 
       return {
@@ -379,9 +417,11 @@ export class LocalOllamaAdapter implements ProviderAdapter {
         requestedModel: modelToUse,
         actualModel: modelToUse,
         latencyMs,
-        terminationStatus: isTimeout ? 'TIMED_OUT' : 'ERROR',
+        terminationStatus: isCancelled ? 'CANCELLED' : isTimeout ? 'TIMED_OUT' : 'ERROR',
         errorTaxonomy,
-        errorMessage: isTimeout
+        errorMessage: isCancelled
+          ? 'Local LLM request was cancelled'
+          : isTimeout
           ? `Local LLM request timed out after ${timeout}ms`
           : `Local LLM unavailable: ${sanitized}`,
         transport: 'DIRECT',
@@ -701,5 +741,99 @@ export class LocalOllamaAdapter implements ProviderAdapter {
         }
       }
     }
+  }
+
+  /**
+   * Unified @portolan/domain AiProviderAdapter.checkHealth() implementation.
+   * Discovers locally installed models via loopback-only /api/tags or /v1/models.
+   */
+  public async checkHealth(): Promise<AiProviderHealth> {
+    const discovered = await this.listModels(1500)
+    const models: AiModelDescriptor[] = discovered.models.map((id) => ({
+      id,
+      displayName: `${id} (Local Ollama)`,
+      providerId: this.providerId,
+      mode: this.mode,
+      capabilities: ['CHAT_COMPLETION', 'STREAMING', 'STRUCTURED_JSON'],
+      contextWindowTokens: 8192,
+    }))
+    return {
+      providerId: this.providerId,
+      mode: this.mode,
+      available: discovered.daemonAvailable,
+      models,
+      reason: discovered.daemonAvailable
+        ? discovered.models.length === 0
+          ? 'Local Ollama is running, but no models are installed.'
+          : undefined
+        : discovered.error || 'Local Ollama daemon is not reachable on loopback.',
+    }
+  }
+
+  /**
+   * Unified @portolan/domain AiProviderAdapter.generate() implementation.
+   */
+  public async generate(request: AiRequest): Promise<AiResponse> {
+    if (request.signal?.aborted) {
+      throw new LocalOllamaStreamError('CANCELLED', 'Local Ollama request was aborted')
+    }
+    const res = await this.execute(
+      {
+        model: request.modelId || this.defaultModel,
+        messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
+        temperature: request.temperature,
+        maxTokens: request.boundary.maxOutputTokens,
+      },
+      {
+        timeoutMs: Math.max(this.timeoutMs, 90000),
+        signal: request.signal,
+      }
+    )
+    if (res.terminationStatus !== 'COMPLETED') {
+      throw new LocalOllamaStreamError(
+        res.errorTaxonomy === 'CANCELLED'
+          ? 'CANCELLED'
+          : res.errorTaxonomy === 'MODEL_NOT_FOUND'
+          ? 'MODEL_NOT_FOUND'
+          : res.errorTaxonomy === 'TIMEOUT'
+          ? 'TIMEOUT'
+          : 'DAEMON_UNAVAILABLE',
+        res.errorMessage || 'Local Ollama execution failed'
+      )
+    }
+    return {
+      text: res.outputContent || '',
+      modelId: res.actualModel,
+      providerId: this.providerId,
+      usage: res.tokenUsage
+        ? {
+            promptTokens: res.tokenUsage.promptTokens,
+            completionTokens: res.tokenUsage.completionTokens,
+          }
+        : undefined,
+      latencyMs: res.latencyMs,
+    }
+  }
+
+  /**
+   * Unified @portolan/domain AiProviderAdapter.stream() implementation.
+   */
+  public async *stream(request: AiRequest): AsyncIterable<AiStreamChunk> {
+    const gen = this.streamChat(
+      {
+        messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
+        model: request.modelId || this.defaultModel,
+      },
+      {
+        signal: request.signal,
+        initialLoadTimeoutMs: 90000,
+        timeoutMs: 20000,
+        absoluteDeadlineMs: 120000,
+      }
+    )
+    for await (const chunk of gen) {
+      yield { delta: chunk.delta, done: false }
+    }
+    yield { delta: '', done: true }
   }
 }

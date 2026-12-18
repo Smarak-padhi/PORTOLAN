@@ -1726,6 +1726,43 @@ export interface PortolanDesktopBridge {
     consentGranted?: boolean
   }): Promise<{ providerId: string; consentGranted: boolean; hasCredential: boolean }>
   clearByokAiProvider?(providerId: string): Promise<boolean>
+
+  // Phase 11B & 11C — Unified Production AI Gateway & Sign in with ChatGPT
+  aiGetState?(): Promise<{
+    settings: import('@portolan/domain').AiProviderProfileSettings
+    providers: readonly import('@portolan/domain').AiProviderHealth[]
+    usageSummary: import('@portolan/domain').AiUsageSummary
+    siwcStatus: import('@gravitas/gateways').SiwcPublicStatus
+    safeStorageAvailable: boolean
+  }>
+  aiUpdateSettings?(input: {
+    activeProviderId?: import('@portolan/domain').AiProviderId
+    activeModelId?: string
+    monthlySpendLimitUsd?: number | null
+    sessionSpendLimitUsd?: number | null
+    allowExplicitFallback?: boolean
+    consentByProvider?: Partial<Record<import('@portolan/domain').AiProviderId, boolean>>
+  }): Promise<import('@portolan/domain').AiProviderProfileSettings>
+  aiSetConsent?(providerId: import('@portolan/domain').AiProviderId, granted: boolean): Promise<import('@portolan/domain').AiProviderProfileSettings>
+  aiConfigureByok?(input: {
+    providerId: string
+    apiKey?: string
+    consentGranted?: boolean
+  }): Promise<{ providerId: string; consentGranted: boolean; hasCredential: boolean; safeStorageAvailable: boolean }>
+  aiClearByok?(providerId: string): Promise<boolean>
+  aiTestConnection?(providerId: import('@portolan/domain').AiProviderId): Promise<{
+    providerId: import('@portolan/domain').AiProviderId
+    ok: boolean
+    message: string
+    health: import('@portolan/domain').AiProviderHealth
+  }>
+  aiSiwcConnect?(): Promise<import('@gravitas/gateways').SiwcPublicStatus>
+  aiSiwcDisconnect?(): Promise<import('@gravitas/gateways').SiwcPublicStatus>
+  aiSiwcRefresh?(): Promise<import('@gravitas/gateways').SiwcPublicStatus>
+  aiUsageList?(limit?: number): Promise<{
+    summary: import('@portolan/domain').AiUsageSummary
+    recent: readonly import('@portolan/domain').AiUsageRecord[]
+  }>
   dsaGetCurriculum?(): Promise<any>
   dsaGetDraft?(problemId: string): Promise<{ code: string | null }>
   dsaSaveDraft?(problemId: string, code: string): Promise<{ ok: boolean }>

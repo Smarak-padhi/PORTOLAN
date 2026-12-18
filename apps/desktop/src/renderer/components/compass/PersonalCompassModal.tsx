@@ -19,6 +19,7 @@ import type {
 } from '../../../compass/personalCompassStorage.js'
 import { Compass, User, Plus, RotateCcw, Download, X, Check } from 'lucide-react'
 import { LearningEvidencePanel } from './LearningEvidencePanel.js'
+import { AiProviderSettingsPanel } from '../ai/AiProviderSettingsPanel.js'
 
 export interface PersonalCompassModalProps {
   readonly isOpen: boolean
@@ -67,7 +68,7 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
   const [certainty, setCertainty] = useState<CompassCertainty>('EXPLORING')
   const [personalizationEnabled, setPersonalizationEnabled] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'COMPASS' | 'EVIDENCE'>('COMPASS')
+  const [activeTab, setActiveTab] = useState<'COMPASS' | 'EVIDENCE' | 'AI_GATEWAY'>('COMPASS')
 
   const loadData = useCallback(async () => {
     const bridge = getDesktopBridge()
@@ -297,10 +298,28 @@ export const PersonalCompassModal: React.FC<PersonalCompassModalProps> = ({
           >
             Learning Evidence
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('AI_GATEWAY')}
+            style={{
+              padding: '5px 10px',
+              borderRadius: '6px',
+              border: activeTab === 'AI_GATEWAY' ? '1px solid #D4A373' : `1px solid ${tokens.borderMuted}`,
+              backgroundColor: activeTab === 'AI_GATEWAY' ? 'rgba(212, 163, 115, 0.14)' : 'transparent',
+              color: activeTab === 'AI_GATEWAY' ? '#D4A373' : tokens.textSecondary,
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            AI Providers
+          </button>
         </div>
 
         {activeTab === 'EVIDENCE' ? (
           <LearningEvidencePanel tokens={tokens} />
+        ) : activeTab === 'AI_GATEWAY' ? (
+          <AiProviderSettingsPanel tokens={tokens} />
         ) : (
           <>
 

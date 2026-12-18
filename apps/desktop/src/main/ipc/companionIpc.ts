@@ -14,6 +14,7 @@ import {
   type ToolAuthorizationDecision,
 } from '@portolan/domain'
 import {
+  getAiRouterService,
   getCompanionContextService,
   getMemoryAndKnowledgeStorage,
 } from '../academicServices.js'
@@ -67,13 +68,19 @@ export function registerCompanionIpcHandlers(deps: CompanionIpcDeps): void {
     if (!payload || typeof payload.query !== 'string') {
       throw new Error('Invalid companion query payload.')
     }
+    const router = getAiRouterService()
+    const activeProvider = router.getSettings().activeProviderId
+    const shouldAllowAi =
+      typeof payload.allowAiSynthesis === 'boolean'
+        ? payload.allowAiSynthesis
+        : activeProvider !== 'deterministic'
     return ctxService().queryUniversalCompanion({
       query: payload.query,
       maxItems: payload.maxItems,
       maxChars: payload.maxChars,
       destination: payload.destination ?? 'LOCAL',
-      // Mode 0 deterministic by default unless explicitly opted-in
-      allowAiSynthesis: Boolean(payload.allowAiSynthesis),
+      allowAiSynthesis: shouldAllowAi,
+      aiClient: router,
     })
   })
 

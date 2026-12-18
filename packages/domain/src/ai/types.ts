@@ -4,6 +4,16 @@
  * Strictly zero Electron, Node.js, SQLite, or vendor SDK dependencies.
  */
 
+export type AiProviderId =
+  | 'deterministic'
+  | 'local-ollama'
+  | 'chatgpt-siwc'
+  | 'openai'
+  | 'groq'
+  | 'openrouter'
+  | 'gemini'
+  | 'anthropic'
+
 export type AiMode =
   | 'DETERMINISTIC'
   | 'LOCAL_MICRO'
@@ -17,6 +27,8 @@ export type AiCapability =
   | 'EMBEDDINGS'
   | 'TOOL_CALLING'
   | 'STRUCTURED_JSON'
+  | 'REASONING'
+  | 'RESPONSES_API'
 
 export interface AiPrivacyPolicy {
   readonly egressAllowed: boolean
@@ -78,6 +90,7 @@ export type AiProviderErrorCode =
   | 'RATE_LIMITED'
   | 'CONTEXT_EXCEEDED'
   | 'EGRESS_BLOCKED'
+  | 'SPENDING_LIMIT_EXCEEDED'
   | 'CANCELLED'
   | 'TIMEOUT'
   | 'INVALID_RESPONSE'
@@ -86,6 +99,7 @@ export interface AiProviderError {
   readonly code: AiProviderErrorCode
   readonly message: string
   readonly retryable: boolean
+  readonly retryAfterMs?: number
 }
 
 export interface AiProviderHealth {
@@ -103,4 +117,53 @@ export interface AiProviderAdapter {
   checkHealth(): Promise<AiProviderHealth>
   generate(request: AiRequest): Promise<AiResponse>
   stream?(request: AiRequest): AsyncIterable<AiStreamChunk>
+}
+
+export interface AiProviderProfileSettings {
+  readonly activeProviderId: AiProviderId
+  readonly activeModelId: string
+  readonly consentByProvider: Readonly<Partial<Record<AiProviderId, boolean>>>
+  readonly monthlySpendLimitUsd: number | null
+  readonly sessionSpendLimitUsd: number | null
+  readonly allowExplicitFallback: boolean
+  readonly updatedAt: string
+}
+
+export interface AiUsageRecord {
+  readonly id: string
+  readonly providerId: AiProviderId
+  readonly modelId: string
+  readonly caller: string
+  readonly promptTokens: number
+  readonly completionTokens: number
+  readonly estimatedCostUsd: number
+  readonly latencyMs: number
+  readonly createdAt: string
+}
+
+export interface AiUsageSummary {
+  readonly totalPromptTokens: number
+  readonly totalCompletionTokens: number
+  readonly totalEstimatedCostUsd: number
+  readonly monthlyEstimatedCostUsd: number
+  readonly sessionEstimatedCostUsd: number
+  readonly requestCount: number
+  readonly byProvider: Readonly<
+    Record<
+      string,
+      {
+        readonly requestCount: number
+        readonly promptTokens: number
+        readonly completionTokens: number
+        readonly estimatedCostUsd: number
+      }
+    >
+  >
+}
+
+export interface AiContextBudgetResult {
+  readonly messages: readonly AiMessage[]
+  readonly estimatedInputTokens: number
+  readonly truncated: boolean
+  readonly omittedMessagesCount: number
 }

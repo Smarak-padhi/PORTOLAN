@@ -127,6 +127,114 @@ export class AssignmentBreakerEngine {
     const courseId = input.courseId || doc.courseId
     const course = retrieval.course
 
+    // Deterministic Mode 0 offline breakdown (zero LLM dependency, grounded in real page text)
+    if (this.llmClient.isDeterministicMode0?.()) {
+      const firstPage = retrieval.pages[0]
+      const firstLines = (firstPage?.text || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length >= 12)
+      const excerpt = firstLines[0]?.slice(0, 180) || doc.fileName
+      const groundedEvidence = firstPage
+        ? [
+            {
+              documentId: doc.id,
+              pageNumber: firstPage.pageNumber,
+              excerpt,
+              classification: 'explicit' as const,
+              verified: true,
+            },
+          ]
+        : []
+
+      const deterministicAnalysis: AssignmentAnalysis = {
+        version: '1.0.0',
+        documentId: doc.id,
+        courseId,
+        overview: {
+          assignmentTitle: doc.fileName,
+          summary: `Mode 0 deterministic breakdown of "${doc.fileName}" (${retrieval.pages.length} page(s)). Connect Local Ollama, ChatGPT, or a BYOK provider in AI Settings for semantic extraction.`,
+          assignmentType: 'Assignment',
+          courseId,
+          courseCode: course?.code ?? null,
+          confidenceScore: 0.5,
+          confidenceRationale: 'Generated deterministically offline from document text without generative AI.',
+          submissionDeadline: null,
+        },
+        deliverables: [
+          {
+            id: 'deliv_mode0_1',
+            title: 'Primary Assignment Submission',
+            description: `Complete the deliverables specified in ${doc.fileName}.`,
+            submissionFormat: null,
+            classification: 'inferred',
+            evidence: groundedEvidence,
+          },
+        ],
+        requirements: firstLines.slice(0, 4).map((line, idx) => ({
+          id: `req_mode0_${idx + 1}`,
+          statement: line.slice(0, 200),
+          category: 'functional' as const,
+          importance: 'mandatory' as const,
+          classification: 'explicit' as const,
+          evidence: firstPage
+            ? [
+                {
+                  documentId: doc.id,
+                  pageNumber: firstPage.pageNumber,
+                  excerpt: line.slice(0, 180),
+                  classification: 'explicit' as const,
+                  verified: true,
+                },
+              ]
+            : [],
+        })),
+        constraints: [],
+        conceptsToLearn: [],
+        prerequisites: [],
+        suggestedMilestones: [
+          {
+            id: 'ms_mode0_1',
+            title: '1. Review Prompt & Constraints',
+            goal: 'Read all pages and identify mandatory submission rules.',
+            description: `Review ${retrieval.pages.length} page(s) of ${doc.fileName}.`,
+            completionCriteria: ['All requirements listed'],
+            relatedDeliverableIds: ['deliv_mode0_1'],
+            relatedRequirementIds: firstLines.length > 0 ? ['req_mode0_1'] : [],
+            classification: 'suggested',
+            evidence: groundedEvidence,
+          },
+          {
+            id: 'ms_mode0_2',
+            title: '2. Implement & Verify Solution',
+            goal: 'Build and test against the assignment requirements.',
+            description: 'Draft solution, run local checks, and verify submission format.',
+            completionCriteria: ['Requirements verified'],
+            relatedDeliverableIds: ['deliv_mode0_1'],
+            relatedRequirementIds: [],
+            classification: 'suggested',
+            evidence: [],
+          },
+        ],
+        ambiguities: [],
+        metadata: {
+          analyzedAt: new Date().toISOString(),
+          modelUsed: 'mode-0-deterministic',
+          totalSourcePages: retrieval.pages.length,
+          validationSummary: {
+            totalCitations: groundedEvidence.length + Math.min(4, firstLines.length),
+            verifiedCitations: groundedEvidence.length + Math.min(4, firstLines.length),
+            unverifiedCitations: 0,
+            correctedPageCitations: 0,
+          },
+        },
+      }
+      try {
+        this.storage.saveAssignmentAnalysis(deterministicAnalysis)
+      } catch {}
+      return { success: true, analysis: deterministicAnalysis }
+    }
+
     // 3. Assemble prompt
     const userPrompt = buildAssignmentUserPrompt({
       documentId: doc.id,

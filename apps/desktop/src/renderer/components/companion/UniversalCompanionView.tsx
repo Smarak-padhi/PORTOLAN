@@ -9,13 +9,14 @@ import {
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import type { SurfaceMode } from '../studio/InstrumentSpine.js'
 import { getDesktopBridge } from '../../bridge.js'
+import { AiProviderSettingsPanel } from '../ai/AiProviderSettingsPanel.js'
 
 export interface UniversalCompanionViewProps {
   readonly tokens: FolioThemeTokens
   readonly onNavigateSurface: (surface: SurfaceMode) => void
 }
 
-type CompanionTab = 'ASK' | 'KNOWLEDGE' | 'MEMORY' | 'WORKFLOWS'
+type CompanionTab = 'ASK' | 'KNOWLEDGE' | 'MEMORY' | 'WORKFLOWS' | 'AI_PROVIDERS'
 
 type WorkflowKind =
   | 'EXAM_PREP'
@@ -277,8 +278,15 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
             <button type="button" style={tabButtonStyle(activeTab === 'WORKFLOWS')} onClick={() => setActiveTab('WORKFLOWS')}>
               Workflows &amp; Reflection
             </button>
+            <button type="button" style={tabButtonStyle(activeTab === 'AI_PROVIDERS')} onClick={() => setActiveTab('AI_PROVIDERS')}>
+              AI Providers
+            </button>
           </div>
         </div>
+
+        {activeTab === 'AI_PROVIDERS' && (
+          <AiProviderSettingsPanel tokens={tokens} />
+        )}
 
         {stateError && (
           <div style={{ padding: '10px 12px', borderRadius: '6px', border: '1px solid #E06C75', color: '#E06C75', fontSize: '12px' }}>

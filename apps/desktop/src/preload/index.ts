@@ -771,6 +771,19 @@ const bridge: GravitasDesktopBridge = {
   clearByokAiProvider: async (providerId: string) => {
     return ipcRenderer.invoke('gravitas:ai-byok-clear', providerId)
   },
+  aiGetState: async () => ipcRenderer.invoke('portolan:ai:get-state'),
+  aiUpdateSettings: async (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('portolan:ai:update-settings', input),
+  aiSetConsent: async (providerId: string, granted: boolean) =>
+    ipcRenderer.invoke('portolan:ai:set-consent', { providerId, granted }),
+  aiConfigureByok: async (input: { providerId: string; apiKey?: string; consentGranted?: boolean }) =>
+    ipcRenderer.invoke('portolan:ai:configure-byok', input),
+  aiClearByok: async (providerId: string) => ipcRenderer.invoke('portolan:ai:clear-byok', providerId),
+  aiTestConnection: async (providerId: string) => ipcRenderer.invoke('portolan:ai:test-connection', providerId),
+  aiSiwcConnect: async () => ipcRenderer.invoke('portolan:ai:siwc-connect'),
+  aiSiwcDisconnect: async () => ipcRenderer.invoke('portolan:ai:siwc-disconnect'),
+  aiSiwcRefresh: async () => ipcRenderer.invoke('portolan:ai:siwc-refresh'),
+  aiUsageList: async (limit?: number) => ipcRenderer.invoke('portolan:ai:usage-list', limit),
   dsaGetCurriculum: async () => ipcRenderer.invoke('portolan:dsa:get-curriculum'),
   dsaGetDraft: async (problemId: string) =>
     ipcRenderer.invoke('portolan:dsa:get-draft', { problemId }),
