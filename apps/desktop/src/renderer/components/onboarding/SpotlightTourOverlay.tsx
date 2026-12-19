@@ -98,22 +98,36 @@ export const SpotlightTourOverlay: React.FC<SpotlightTourOverlayProps> = ({
 
   const currentStep = steps[stepIndex] ?? steps[0]
 
+  const wasOpenRef = useRef(false)
+  if (isOpen && !wasOpenRef.current && typeof document !== 'undefined') {
+    const active = document.activeElement as HTMLElement | null
+    if (active && active !== document.body && active !== document.documentElement) {
+      previousFocusRef.current = active
+    }
+  }
+  wasOpenRef.current = isOpen
+
   const handleClose = () => {
     const prev = previousFocusRef.current
+    if (prev && typeof prev.focus === 'function' && prev.isConnected) {
+      try {
+        prev.focus({ preventScroll: true })
+      } catch {}
+    }
     onCloseRef.current()
     if (prev && typeof prev.focus === 'function') {
       setTimeout(() => {
         try {
-          prev.focus()
+          if (prev.isConnected) prev.focus({ preventScroll: true })
         } catch {}
-      }, 0)
+      }, 25)
     }
   }
 
   useEffect(() => {
     if (!isOpen) return
     setStepIndex(0)
-    if (typeof document !== 'undefined') {
+    if (!previousFocusRef.current && typeof document !== 'undefined') {
       previousFocusRef.current = document.activeElement as HTMLElement | null
     }
     const focusTimer = setTimeout(() => {

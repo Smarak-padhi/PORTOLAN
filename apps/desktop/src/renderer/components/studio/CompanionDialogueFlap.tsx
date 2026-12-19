@@ -324,23 +324,23 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
       {/* ── 1. MERIDIAN IDENTITY & HONEST CONNECTION STATUS ── */}
       <header
         style={{
-          padding: isCompact ? '8px 12px' : '12px 14px',
+          padding: isCompact ? '8px 10px' : '10px 12px',
           borderBottom: `1px solid ${tokens.borderHairline}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           backgroundColor: tokens.bgElevated,
-          gap: '8px',
+          gap: '6px',
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
           {!meridianQuiet && meridianMode !== 'hidden' && (
             <MeridianAvatar
               state={isGenerating ? 'THINKING' : isAiConnected ? 'IDLE' : 'OFFLINE'}
               tokens={tokens}
               variant="avatar"
-              size={isCompact ? 34 : 44}
+              size={isCompact ? 32 : 36}
               reducedMotion={reducedMotion}
               staticMode={meridianMode === 'static'}
             />
@@ -367,7 +367,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                 textOverflow: 'ellipsis',
               }}
             >
-              Studio companion
+              Companion
             </div>
           </div>
         </div>
@@ -943,8 +943,8 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
             padding: isCompact ? '6px 8px' : '8px 10px',
             borderTop: `1px solid ${tokens.borderHairline}`,
             display: 'flex',
+            flexWrap: 'wrap',
             gap: '6px',
-            overflowX: 'auto',
             backgroundColor: tokens.bgElevated,
             flexShrink: 0,
           }}

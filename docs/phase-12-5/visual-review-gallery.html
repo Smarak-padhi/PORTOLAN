@@ -243,7 +243,8 @@
           <h3>Critique &amp; Refine Fixes Applied</h3>
           <ul>
             <li>Replaced leftover <code>"I'm Grav, your studio coordinator"</code> greeting in <code>SpecialistEngine.ts</code> with Meridian copy.</li>
-            <li>Shortened <code>CompanionDialogueFlap.tsx</code> subtitle to <code>"Studio companion"</code> to prevent header ellipsis truncation at 320px width.</li>
+            <li>Shortened <code>CompanionDialogueFlap.tsx</code> header subtitle to <code>"Companion"</code>, tightened header spacing, and wrapped <code>#flap-quick-prompts</code> so neither the subtitle nor quick-prompt pills clip at 320px width.</li>
+            <li>Fixed <code>SpotlightTourOverlay.tsx</code> focus capture &amp; restoration so <code>Escape</code> reliably returns focus to <code>#portolan-tour-trigger</code>.</li>
           </ul>
         </div>
       </div>
@@ -372,17 +373,17 @@
     }
 
     const clips = [
-      ['01-sidebar-collapse.webp', '1. InstrumentSpine Expand / Collapse', '20.5 KB', 'Toggles left navigation rail between expanded and collapsed states.'],
-      ['02-command-palette.webp', '2. Command Palette (Ctrl+K)', '46.0 KB', 'Opens Unified Search / Command Palette and tests >, @, #, ?, and Escape dismissal.'],
-      ['03-daily-compass-tasks.webp', '3. Daily Compass Task Actions', '15.8 KB', 'Checks/reorders/postpones Daily Compass items with undo toast support.'],
-      ['04-resizable-split-pane.webp', '4. ResizableSplitPane Resize & Reset', '49.9 KB', 'Keyboard ArrowRight resize and double-click reset in Practice Lab.'],
-      ['05-meridian-motion.webp', '5. Meridian Character Motion States', '34.8 KB', 'Opens Meridian Companion Flap and triggers active response motion.'],
-      ['06-meridian-activity-bar.webp', '6. MeridianActivityBar Focus & Cancel', '54.7 KB', 'Triggers 25m Focus Sprint, expands activity popover, and cancels cleanly.'],
-      ['07-theme-switching.webp', '7. Theme Switching View Transition', '58.6 KB', 'Switches between Celestial Astrolabe and Archival Portolan.'],
-      ['08-flashcard-reveal.webp', '8. Flashcard Review Answer Reveal', '12.2 KB', 'Creates/opens flashcard in Study Folio and reveals answer.'],
-      ['09-algorithm-visualizer.webp', '9. AlgorithmVisualizer Controls', '33.8 KB', 'Steps forward, plays, and resets in PRIMM & Visualizer.'],
-      ['10-onboarding-spotlight.webp', '10. Onboarding & Spotlight Tour', '58.1 KB', 'Launches SpotlightTourOverlay, steps through anchors, and closes with Escape.'],
-      ['11-companion-pipeline.webp', '11. Companion Composer & Activity Drawer', '69.2 KB', 'Sends a Mode 0 offline query and expands the View activity pipeline drawer.']
+      ['01-sidebar-collapse.webp', '1. InstrumentSpine Expand / Collapse', '127.5 KB (5 frames)', 'Toggles left navigation rail between expanded and collapsed states.'],
+      ['02-command-palette.webp', '2. Command Palette (Ctrl+K)', '140.7 KB (7 frames)', 'Opens Unified Search / Command Palette and tests >, @, #, ?, and Escape dismissal.'],
+      ['03-daily-compass-tasks.webp', '3. Daily Compass Task Actions', '213.7 KB (5 frames)', 'Checks/reorders/postpones seeded Daily Compass recommendation cards with undo toast support.'],
+      ['04-resizable-split-pane.webp', '4. ResizableSplitPane Resize & Reset', '370.1 KB (6 frames)', 'Keyboard ArrowRight resize and double-click reset in Practice Lab.'],
+      ['05-meridian-motion.webp', '5. Meridian Character Motion States', '264.1 KB (5 frames)', 'Opens Meridian Companion Flap and triggers active response motion.'],
+      ['06-meridian-activity-bar.webp', '6. MeridianActivityBar Focus & Cancel', '241.9 KB (4 frames)', 'Triggers 25m Focus Sprint, expands activity popover, and cancels cleanly.'],
+      ['07-theme-switching.webp', '7. Theme Switching View Transition', '237.0 KB (4 frames)', 'Switches between Celestial Astrolabe, Archival Portolan, and Obsidian Black.'],
+      ['08-flashcard-reveal.webp', '8. Flashcard Review Answer Reveal', '104.9 KB (4 frames)', 'Creates flashcard in Study Folio, opens card, reveals solution, and rates Good.'],
+      ['09-algorithm-visualizer.webp', '9. AlgorithmVisualizer Controls', '283.0 KB (5 frames)', 'Steps Next/Prev, changes speed, and resets in PRIMM & Visualizer.'],
+      ['10-onboarding-spotlight.webp', '10. Onboarding & Spotlight Tour', '159.9 KB (6 frames)', 'Launches SpotlightTourOverlay, steps through anchors, and closes with Escape.'],
+      ['11-companion-pipeline.webp', '11. Companion Composer & Activity Drawer', '201.6 KB (4 frames)', 'Sends a Mode 0 offline query and expands the View activity pipeline drawer.']
     ];
 
     const clipsGrid = document.getElementById('clips-grid');
