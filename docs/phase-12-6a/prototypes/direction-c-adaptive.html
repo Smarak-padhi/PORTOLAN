@@ -556,13 +556,24 @@
       border: 1px solid var(--border-hairline);
       display: flex;
       justify-content: space-between;
-      gap: 16px;
+      flex-wrap: wrap;
+      gap: 10px 16px;
       align-items: center;
     }
+
+    .b-val.over { color: #F87171; }
+    [data-theme="archival"] .b-val.over { color: #B91C1C; }
 
     button:focus-visible {
       outline: 2px solid var(--accent-primary);
       outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
     }
 
     @media (max-width: 820px) {
@@ -674,9 +685,9 @@
               </div>
             </div>
             <div class="budget-presets" role="group" aria-label="Session window presets">
-              <button class="preset-chip" data-min="60" type="button">60m</button>
-              <button class="preset-chip active" data-min="90" type="button">90m</button>
-              <button class="preset-chip" data-min="120" type="button">120m</button>
+              <button class="preset-chip" data-min="60" type="button" aria-pressed="false">60m</button>
+              <button class="preset-chip active" data-min="90" type="button" aria-pressed="true">90m</button>
+              <button class="preset-chip" data-min="120" type="button" aria-pressed="false">120m</button>
             </div>
           </div>
           <div class="budget-bar" aria-hidden="true">
@@ -756,11 +767,13 @@
     function updateBudget() {
       const doneMin = TASKS.filter(t => t.done).reduce((s, t) => s + t.minutes, 0);
       const plannedMin = TASKS.filter(t => !t.done).reduce((s, t) => s + t.minutes, 0);
-      const buffer = availableMinutes - plannedMin;
+      const buffer = availableMinutes - (doneMin + plannedMin);
 
       document.getElementById('avail-val').textContent = `${availableMinutes} min`;
       document.getElementById('planned-val').textContent = `${plannedMin} min`;
-      document.getElementById('buffer-val').textContent = buffer >= 0 ? `${buffer} min` : `${buffer} min (over)`;
+      const bufEl = document.getElementById('buffer-val');
+      bufEl.textContent = buffer >= 0 ? `${buffer} min` : `${buffer} min (over)`;
+      bufEl.classList.toggle('over', buffer < 0);
       document.getElementById('done-counter').textContent = `${TASKS.filter(t => t.done).length} / ${TASKS.length} completed`;
 
       const denom = Math.max(availableMinutes, doneMin + plannedMin, 1);
@@ -790,7 +803,7 @@
           <div class="task-drawer">
             <div class="drawer-inner">
               <div><strong>Why now:</strong> ${task.rationale}</div>
-              <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--accent-primary);white-space:nowrap;">${task.checkpoint}</div>
+              <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--accent-primary);">${task.checkpoint}</div>
             </div>
           </div>
         `;
@@ -803,6 +816,10 @@
           task.expanded = !task.expanded;
           renderTasks();
         });
+        li.querySelector('.btn-start').addEventListener('click', () => {
+          document.getElementById('meridian-state').textContent = task.done ? 'Meridian · Reviewing' : 'Meridian · Active Waypoint';
+          document.getElementById('meridian-prompt').textContent = `${task.title} (${task.minutes} min) — ${task.checkpoint}.`;
+        });
         list.appendChild(li);
       }
     }
@@ -810,7 +827,11 @@
     document.querySelectorAll('.preset-chip').forEach(btn => {
       btn.addEventListener('click', () => {
         availableMinutes = Number(btn.dataset.min);
-        document.querySelectorAll('.preset-chip').forEach(c => c.classList.toggle('active', c === btn));
+        document.querySelectorAll('.preset-chip').forEach(c => {
+          const active = c === btn;
+          c.classList.toggle('active', active);
+          c.setAttribute('aria-pressed', String(active));
+        });
         updateBudget();
       });
     });

@@ -453,6 +453,18 @@
       .sidebar { display: none; }
       .hero-observatory, .lower-deck { grid-template-columns: 1fr; }
     }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -610,7 +622,7 @@
       const buffer = avail - remaining;
       document.getElementById('avail-val').textContent = `${avail} min`;
       document.getElementById('planned-val').textContent = `${remaining} min`;
-      document.getElementById('buffer-val').textContent = `${buffer} min`;
+      document.getElementById('buffer-val').textContent = buffer >= 0 ? `${buffer} min` : `${buffer} min (over)`;
       document.getElementById('range-readout').textContent = `${avail}m`;
       document.getElementById('done-meta').textContent = `${TASKS.filter(t => t.done).length} of ${TASKS.length} charted`;
     }

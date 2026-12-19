@@ -466,6 +466,18 @@
       .spine { display: none; }
       .budget-strip { grid-template-columns: repeat(2, 1fr); }
     }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -628,6 +640,9 @@
           task.done = !task.done;
           renderTasks();
           updateMetrics();
+        });
+        li.querySelector('.start-link').addEventListener('click', () => {
+          document.getElementById('meridian-msg').innerHTML = `<strong>Meridian:</strong> ${task.done ? 'Reviewing' : 'Focused on'} <em>${task.title}</em> (${task.minutes} min).`;
         });
         ul.appendChild(li);
       }
