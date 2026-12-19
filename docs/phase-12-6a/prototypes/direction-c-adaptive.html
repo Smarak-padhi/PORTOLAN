@@ -27,13 +27,6 @@
       font-display: swap;
     }
     @font-face {
-      font-family: 'Newsreader';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-400-italic.woff2') format('woff2');
-      font-weight: 400;
-      font-style: italic;
-      font-display: swap;
-    }
-    @font-face {
       font-family: 'Plus Jakarta Sans';
       src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-400.woff2') format('woff2');
       font-weight: 400;
@@ -79,40 +72,36 @@
       --text-primary: #F4F1EA;
       --text-secondary: #B3C0D4;
       --text-muted: #7E8FA8;
-      --border-hairline: rgba(244, 241, 234, 0.09);
-      --border-strong: rgba(244, 241, 234, 0.17);
-      --accent-soft: rgba(232, 184, 109, 0.12);
-      --secondary-soft: rgba(135, 182, 244, 0.12);
-      --motif-stroke: rgba(232, 184, 109, 0.18);
-      --motif-line: rgba(135, 182, 244, 0.14);
+      --border-hairline: rgba(244, 241, 234, 0.10);
+      --border-strong: rgba(244, 241, 234, 0.18);
+      --success: #4ADE80;
+      --warning: #F59E0B;
       --text-on-accent: #090E18;
       --font-display: 'Cinzel', Georgia, serif;
       --font-serif: 'Newsreader', Georgia, serif;
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --sidebar-w: 208px;
     }
 
     [data-theme="archival"] {
       --bg-main: #FAF7EF;
       --bg-rail: #F2EDDF;
       --bg-surface: #FFFDF8;
-      --bg-elevated: #F5F0E5;
+      --bg-elevated: #EFE9DA;
       --accent-primary: #176A62;
       --accent-secondary: #914D24;
       --text-primary: #171512;
       --text-secondary: #4E463B;
       --text-muted: #6E6456;
-      --border-hairline: rgba(23, 21, 18, 0.10);
-      --border-strong: rgba(23, 21, 18, 0.20);
-      --accent-soft: rgba(23, 106, 98, 0.10);
-      --secondary-soft: rgba(145, 77, 36, 0.10);
-      --motif-stroke: rgba(23, 106, 98, 0.20);
-      --motif-line: rgba(145, 77, 36, 0.15);
-      --text-on-accent: #FAF7EF;
+      --border-hairline: rgba(23, 21, 18, 0.11);
+      --border-strong: rgba(23, 21, 18, 0.22);
+      --success: #15803D;
+      --warning: #B45309;
+      --text-on-accent: #FFFDF8;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html, body {
       height: 100%;
       background: var(--bg-main);
@@ -125,726 +114,897 @@
 
     .app-shell {
       display: grid;
-      grid-template-columns: 58px 1fr;
+      grid-template-columns: var(--sidebar-w) 1fr;
+      grid-template-rows: 44px 1fr;
       min-height: 100vh;
+      transition: grid-template-columns 180ms ease;
     }
+    .app-shell.collapsed { --sidebar-w: 56px; }
 
-    /* Calm Instrument Spine */
-    .spine {
+    /* Collapsible 208px / 56px Sidebar */
+    .sidebar {
+      grid-row: 1 / -1;
       background: var(--bg-rail);
       border-right: 1px solid var(--border-hairline);
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 10px;
+      overflow: hidden;
+    }
+    .sidebar-top {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .brand-row {
+      display: flex;
       align-items: center;
-      padding: 16px 0;
-      gap: 8px;
+      justify-content: space-between;
+      padding: 4px 6px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+      margin-bottom: 8px;
     }
-
-    .spine-logo {
-      width: 34px;
-      height: 34px;
-      display: grid;
-      place-items: center;
-      color: var(--accent-primary);
-      margin-bottom: 10px;
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
     }
-
-    .spine-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 9px;
-      border: 1px solid transparent;
+    .brand-icon { color: var(--accent-primary); flex-shrink: 0; }
+    .wordmark {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      white-space: nowrap;
+    }
+    .collapse-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      border: 1px solid var(--border-hairline);
       background: transparent;
       color: var(--text-muted);
       display: grid;
       place-items: center;
       cursor: pointer;
-      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+      flex-shrink: 0;
     }
+    .collapse-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
 
-    .spine-btn:hover {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-    }
-
-    .spine-btn.active {
-      background: var(--bg-elevated);
-      color: var(--accent-primary);
-      border-color: var(--border-hairline);
-    }
-
-    .spine-spacer { flex: 1; }
-
-    .workspace {
+    .nav-btn {
       display: flex;
-      flex-direction: column;
-      min-width: 0;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 9px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: left;
     }
+    .nav-btn:hover { background: var(--bg-surface); color: var(--text-primary); }
+    .nav-btn.active {
+      background: var(--bg-surface);
+      border-color: var(--border-hairline);
+      color: var(--accent-primary);
+      font-weight: 600;
+    }
+    .nav-btn svg { flex-shrink: 0; }
 
+    .app-shell.collapsed .wordmark,
+    .app-shell.collapsed .nav-label,
+    .app-shell.collapsed .sidebar-footer-text {
+      display: none;
+    }
+    .app-shell.collapsed .brand-row {
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 10px;
+    }
+    .app-shell.collapsed .nav-btn { justify-content: center; padding: 8px 0; }
+
+    .sidebar-footer {
+      padding: 10px 8px 2px;
+      border-top: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .offline-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+    .app-shell.collapsed .sidebar-footer { justify-content: center; padding: 10px 0 2px; }
+
+    /* Topbar */
     .topbar {
-      height: 46px;
-      padding: 0 28px;
+      grid-column: 2;
+      height: 44px;
       border-bottom: 1px solid var(--border-hairline);
+      padding: 0 28px;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      background: var(--bg-main);
     }
-
-    .crumb {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    .topbar-left {
       font-size: 12.5px;
-      color: var(--text-muted);
-    }
-
-    .wordmark {
-      font-family: var(--font-display);
-      font-size: 13px;
-      letter-spacing: 0.14em;
-      color: var(--text-primary);
-    }
-
-    .top-actions {
+      color: var(--text-secondary);
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
-
-    .mode-badge {
+    .topbar-left strong { color: var(--text-primary); font-weight: 600; }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--bg-elevated);
+      color: var(--accent-primary);
+      font-weight: 600;
+    }
+    .status-pill {
       font-family: var(--font-mono);
       font-size: 11px;
-      padding: 3px 9px;
-      border-radius: 99px;
-      background: var(--secondary-soft);
-      color: var(--accent-secondary);
+      color: var(--text-secondary);
+      padding: 4px 9px;
+      border: 1px solid var(--border-hairline);
+      border-radius: 999px;
     }
-
-    .btn-ghost {
+    .theme-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
       font-family: var(--font-sans);
       font-size: 12px;
       font-weight: 500;
-      padding: 5px 11px;
-      border-radius: 7px;
-      border: 1px solid var(--border-hairline);
-      background: var(--bg-surface);
-      color: var(--text-secondary);
+      padding: 4px 11px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: border-color 150ms ease, color 150ms ease;
+    }
+    .theme-btn:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+
+    /* Main Canvas */
+    .main-wrap {
+      grid-column: 2;
+      padding: 20px 28px 28px;
+      max-width: 1140px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
     }
 
-    .btn-ghost:hover {
-      border-color: var(--border-strong);
-      color: var(--text-primary);
-    }
-
-    .container {
-      width: 100%;
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 26px 28px 40px;
-    }
-
-    /* Immersive Welcome & Planning Banner (Bounded Brand Moment) */
-    .welcome-banner {
+    /* Expressive Top Welcome & Horizon Strip with 96px Companion Meridian */
+    .welcome-strip {
       position: relative;
       overflow: hidden;
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
       background: var(--bg-surface);
-      border: 1px solid var(--border-hairline);
-      border-radius: 14px;
-      padding: 22px 24px;
+      padding: 18px 24px;
       display: grid;
-      grid-template-columns: 1.55fr 1fr;
+      grid-template-columns: 1fr auto;
       gap: 20px;
       align-items: center;
     }
-
-    .banner-svg {
+    .strip-engraving {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      z-index: 0;
+      opacity: 0.16;
+      color: var(--accent-primary);
     }
-
-    .banner-copy, .meridian-inline {
-      position: relative;
-      z-index: 1;
-    }
-
-    .banner-kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+    .strip-left { position: relative; z-index: 1; }
+    .strip-kicker {
       font-family: var(--font-mono);
       font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
       color: var(--accent-primary);
-      margin-bottom: 6px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-
-    .banner-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--accent-primary);
-    }
-
-    .greeting {
-      font-family: var(--font-serif);
-      font-size: 29px;
+    .exam-badge {
+      background: color-mix(in srgb, var(--warning) 18%, transparent);
+      color: var(--warning);
+      border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+      padding: 2px 8px;
+      border-radius: 4px;
       font-weight: 600;
-      letter-spacing: -0.02em;
+    }
+    h1.greeting {
+      font-family: var(--font-serif);
+      font-size: 28px;
+      font-weight: 600;
       line-height: 1.18;
+      letter-spacing: -0.02em;
       margin-bottom: 6px;
     }
-
-    .banner-sub {
+    .strip-sub {
       font-size: 13.5px;
       color: var(--text-secondary);
-      max-width: 52ch;
+      max-width: 58ch;
+      margin-bottom: 12px;
     }
+    .primary-cta {
+      border: none;
+      background: var(--accent-primary);
+      color: var(--text-on-accent);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .primary-cta:hover { filter: brightness(1.06); }
 
-    .meridian-inline {
+    .strip-meridian {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 12px 14px;
-      border-radius: 11px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-hairline);
+      padding-left: 18px;
+      border-left: 1px solid var(--border-hairline);
     }
-
-    .meridian-text {
-      flex: 1;
-      min-width: 0;
+    .meridian-note {
+      max-width: 190px;
     }
-
-    .meridian-label {
-      font-size: 11px;
-      font-weight: 600;
+    .meridian-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
       color: var(--accent-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
       margin-bottom: 2px;
     }
-
-    .meridian-prompt {
+    .meridian-text {
       font-size: 12.5px;
       color: var(--text-secondary);
       line-height: 1.4;
     }
 
-    /* Calm Time Budget Strip */
-    .budget-panel {
-      margin-top: 18px;
-      padding: 16px 4px 18px;
-      border-bottom: 1px solid var(--border-hairline);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    /* Calm Un-boxed Working Plane: 62% Study Plan | 38% Contextual Column */
+    .working-plane {
+      display: grid;
+      grid-template-columns: 62% 1fr;
+      gap: 32px;
+      align-items: start;
     }
 
-    .budget-top {
+    /* 62% Today's Study Plan */
+    .budget-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
+      margin-bottom: 8px;
     }
-
-    .budget-numbers {
+    .budget-nums {
       display: flex;
-      align-items: baseline;
-      gap: 20px;
-      flex-wrap: wrap;
-    }
-
-    .b-stat {
-      display: flex;
-      align-items: baseline;
-      gap: 6px;
-    }
-
-    .b-val {
+      gap: 18px;
       font-family: var(--font-mono);
-      font-size: 16px;
-      font-weight: 600;
+      font-size: 12.5px;
       font-variant-numeric: tabular-nums;
     }
-
-    .b-val.primary { color: var(--accent-primary); }
-    .b-val.secondary { color: var(--accent-secondary); }
-
-    .b-lbl {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .budget-presets {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .preset-chip {
+    .budget-nums strong { color: var(--text-primary); }
+    .budget-nums .planned strong { color: var(--accent-primary); }
+    .budget-nums .buffer strong { color: var(--accent-secondary); }
+    .budget-nums .buffer.over strong { color: var(--warning); }
+    .budget-fill.over { background: var(--warning); }
+    .presets { display: flex; gap: 5px; }
+    .preset-btn {
       font-family: var(--font-mono);
-      font-size: 11.5px;
-      padding: 4px 9px;
-      border-radius: 6px;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 5px;
       border: 1px solid var(--border-hairline);
       background: transparent;
-      color: var(--text-secondary);
+      color: var(--text-muted);
       cursor: pointer;
     }
-
-    .preset-chip.active {
-      background: var(--accent-soft);
+    .preset-btn.active {
       border-color: var(--accent-primary);
       color: var(--accent-primary);
+      background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
     }
-
     .budget-bar {
       height: 5px;
-      border-radius: 99px;
+      border-radius: 999px;
       background: var(--bg-elevated);
       overflow: hidden;
-      display: flex;
+      margin-bottom: 18px;
     }
-
-    .bar-done {
-      background: var(--accent-secondary);
-      transition: width 220ms ease;
-    }
-
-    .bar-planned {
+    .budget-fill {
+      height: 100%;
       background: var(--accent-primary);
-      transition: width 220ms ease;
+      border-radius: 999px;
+      transition: width 200ms ease;
     }
 
-    /* Calm Un-boxed Working Task List with Progressive Disclosure */
-    .list-header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      margin: 22px 0 8px;
-      padding: 0 4px;
-    }
-
-    .list-title {
-      font-size: 13.5px;
+    .group-label {
+      font-size: 11.5px;
       font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .list-count {
-      font-family: var(--font-mono);
-      font-size: 12px;
       color: var(--text-muted);
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      margin: 14px 0 6px;
+      display: flex;
+      justify-content: space-between;
     }
-
-    .task-list {
-      list-style: none;
+    .plan-list {
       border-top: 1px solid var(--border-hairline);
     }
-
-    .task-item {
-      border-bottom: 1px solid var(--border-hairline);
-      transition: background 140ms ease;
-    }
-
-    .task-item:hover {
-      background: rgba(128, 128, 128, 0.035);
-    }
-
-    .task-main-row {
+    .plan-row {
       display: grid;
-      grid-template-columns: 24px 1fr auto auto auto;
+      grid-template-columns: 20px 1fr auto auto auto;
       align-items: center;
-      gap: 14px;
-      padding: 15px 6px;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-hairline);
+      transition: opacity 150ms ease;
     }
-
-    .check-box {
-      width: 19px;
-      height: 19px;
-      border-radius: 5px;
+    .plan-row.done { opacity: 0.55; }
+    .plan-row.done .row-title { text-decoration: line-through; }
+    .row-check {
+      width: 17px;
+      height: 17px;
+      border-radius: 4px;
       border: 1.5px solid var(--border-strong);
       background: transparent;
-      color: var(--text-on-accent);
       display: grid;
       place-items: center;
       cursor: pointer;
-      transition: all 140ms ease;
+      color: var(--text-on-accent);
     }
-
-    .check-box[aria-checked="true"] {
+    .plan-row.done .row-check {
       background: var(--accent-primary);
       border-color: var(--accent-primary);
     }
-
-    .task-info { min-width: 0; }
-
-    .task-title {
-      font-size: 14.5px;
+    .row-title {
+      font-size: 14px;
       font-weight: 500;
       color: var(--text-primary);
     }
-
-    .task-item.done .task-title {
-      text-decoration: line-through;
+    .row-ctx {
+      font-size: 12px;
       color: var(--text-muted);
     }
-
-    .task-sub {
-      font-size: 12.5px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .task-time {
+    .row-dur {
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
     }
-
-    .btn-details {
+    .row-act {
+      border: 1px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-primary);
       font-family: var(--font-sans);
       font-size: 12px;
-      padding: 5px 10px;
+      font-weight: 500;
+      padding: 4px 10px;
       border-radius: 6px;
-      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .row-act.primary {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: var(--text-on-accent);
+      font-weight: 600;
+    }
+    .row-more {
+      width: 26px;
+      height: 26px;
+      border: none;
       background: transparent;
       color: var(--text-muted);
+      border-radius: 5px;
       cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
     }
-
-    .btn-details:hover {
-      color: var(--text-primary);
+    .row-more:hover { background: var(--bg-surface); color: var(--text-primary); }
+    .row-drawer {
+      grid-column: 2 / -1;
+      padding: 8px 12px;
+      margin-top: 4px;
       background: var(--bg-surface);
-    }
-
-    .btn-start {
-      font-family: var(--font-sans);
+      border-left: 2px solid var(--accent-primary);
+      border-radius: 0 6px 6px 0;
       font-size: 12.5px;
-      font-weight: 600;
-      padding: 6px 13px;
-      border-radius: 7px;
-      border: 1px solid var(--accent-primary);
-      background: var(--accent-soft);
-      color: var(--accent-primary);
-      cursor: pointer;
-    }
-
-    .btn-start:hover {
-      background: var(--accent-primary);
-      color: var(--text-on-accent);
-    }
-
-    .task-drawer {
-      display: none;
-      padding: 0 6px 14px 44px;
       color: var(--text-secondary);
+    }
+
+    /* 38% Progressive-Disclosure Contextual Column */
+    .context-col {
+      border-left: 1px solid var(--border-hairline);
+      padding-left: 24px;
+      display: flex;
+      flex-direction: column;
+    }
+    .ctx-accordion {
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 11px 0;
+    }
+    .ctx-accordion:first-child { padding-top: 0; }
+    .ctx-accordion:last-child { border-bottom: none; }
+    .ctx-trigger {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+    .ctx-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--accent-primary);
+    }
+    .ctx-body {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
       font-size: 12.5px;
+      color: var(--text-secondary);
     }
-
-    .task-item.expanded .task-drawer {
-      display: block;
-    }
-
-    .drawer-inner {
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-hairline);
+    .ctx-item {
       display: flex;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px 16px;
-      align-items: center;
+      gap: 8px;
+    }
+    .ctx-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
     }
 
-    .b-val.over { color: #F87171; }
-    [data-theme="archival"] .b-val.over { color: #B91C1C; }
-
-    button:focus-visible {
+    /* New State Onboarding */
+    .onboard-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .onboard-card {
+      text-align: left;
+      padding: 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .onboard-card:hover { border-color: var(--accent-primary); background: var(--bg-elevated); }
+    .onboard-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .onboard-desc { font-size: 12.5px; color: var(--text-secondary); }
+    .skip-row { display: flex; justify-content: flex-end; margin-top: 10px; }
+    .skip-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    :focus-visible {
       outline: 2px solid var(--accent-primary);
       outline-offset: 2px;
     }
-
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         transition: none !important;
         animation: none !important;
       }
     }
-
-    @media (max-width: 820px) {
-      .app-shell { grid-template-columns: 1fr; }
-      .spine { display: none; }
-      .welcome-banner { grid-template-columns: 1fr; }
-      .task-main-row { grid-template-columns: 24px 1fr auto; }
-      .btn-details, .btn-start { grid-column: 2 / -1; justify-self: start; }
-    }
   </style>
 </head>
-<body>
-  <div class="app-shell">
-    <aside class="spine" aria-label="Workspace navigation">
-      <div class="spine-logo" title="Portolan">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-          <circle cx="12" cy="12" r="9"/>
-          <polygon points="12,5 14.2,12 12,19 9.8,12" fill="currentColor" fill-opacity="0.25"/>
-          <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
-        </svg>
+<body data-theme="celestial">
+  <div class="app-shell" id="appShell">
+    <!-- Collapsible 208px / 56px Sidebar -->
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-top">
+        <div class="brand-row">
+          <div class="brand-left">
+            <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="12,5 14.5,12 12,19 9.5,12" fill="currentColor" opacity="0.85" />
+              <circle cx="12" cy="12" r="2" fill="var(--bg-rail)" />
+            </svg>
+            <span class="wordmark">PORTOLAN</span>
+          </div>
+          <button class="collapse-btn" id="collapseBtn" title="Toggle sidebar" aria-label="Toggle sidebar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+        </div>
+        <button class="nav-btn active">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5L15.5 8.5Z"/></svg>
+          <span class="nav-label">Daily Compass</span>
+        </button>
+        <button class="nav-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span class="nav-label">Courses</span>
+        </button>
+        <button class="nav-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span class="nav-label">Coding Practice</span>
+        </button>
+        <button class="nav-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span class="nav-label">Engineering Projects</span>
+        </button>
+        <button class="nav-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+          <span class="nav-label">Learning Progress</span>
+        </button>
       </div>
-      <button class="spine-btn active" title="Daily Compass" aria-label="Daily Compass">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></svg>
-      </button>
-      <button class="spine-btn" title="DSA Studio" aria-label="DSA Studio">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      </button>
-      <button class="spine-btn" title="Academic" aria-label="Academic">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-      </button>
-      <button class="spine-btn" title="Projects" aria-label="Projects">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 20h20"/><path d="M5 20V8l7-4 7 4v12"/></svg>
-      </button>
-      <div class="spine-spacer"></div>
-      <button class="spine-btn" title="Companion" aria-label="Companion">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3" transform="rotate(-25 12 12)"/></svg>
-      </button>
+      <div class="sidebar-footer">
+        <span class="offline-dot"></span>
+        <span class="sidebar-footer-text">Offline · Stored locally</span>
+      </div>
     </aside>
 
-    <div class="workspace">
-      <header class="topbar">
-        <div class="crumb">
-          <span class="wordmark">PORTOLAN</span>
-          <span>/</span>
-          <span>Daily Compass</span>
+    <header class="topbar">
+      <div class="topbar-left">
+        <strong>Daily Compass</strong>
+        <span>·</span>
+        <span>Smarak · B.Tech CSE · Semester 3</span>
+      </div>
+      <div class="topbar-right">
+        <div class="seg-group" role="group" aria-label="Prototype state">
+          <button class="seg-btn" data-state-btn="new">New</button>
+          <button class="seg-btn active" data-state-btn="populated">Populated</button>
+          <button class="seg-btn" data-state-btn="exam">Exam</button>
         </div>
-        <div class="top-actions">
-          <span class="mode-badge">Mode 0 · Deterministic</span>
-          <button class="btn-ghost" id="theme-toggle" type="button">Switch theme</button>
-        </div>
-      </header>
+        <span class="status-pill">Offline</span>
+        <button class="theme-btn" id="themeToggle">Archival theme</button>
+      </div>
+    </header>
 
-      <main class="container">
-        <!-- Immersive Welcome & Planning Banner -->
-        <section class="welcome-banner" aria-label="Daily briefing">
-          <!-- Original Maritime Coastline & Rhumb-line Horizon SVG -->
-          <svg class="banner-svg" viewBox="0 0 900 180" fill="none" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-            <circle cx="770" cy="70" r="95" stroke="var(--motif-line)" stroke-width="1"/>
-            <circle cx="770" cy="70" r="64" stroke="var(--motif-line)" stroke-width="1" stroke-dasharray="3 5"/>
-            <line x1="650" y1="70" x2="890" y2="70" stroke="var(--motif-line)" stroke-width="1"/>
-            <line x1="770" y1="0" x2="770" y2="170" stroke="var(--motif-line)" stroke-width="1"/>
-            <path d="M430 165 C 510 132, 595 162, 680 136 C 755 112, 825 148, 905 122"
-                  stroke="var(--motif-stroke)" stroke-width="1.3" stroke-dasharray="3 4"/>
-          </svg>
-
-          <div class="banner-copy">
-            <div class="banner-kicker">
-              <span class="banner-dot"></span>
-              <span>DSA PRACTICAL APPROACHING</span>
-            </div>
-            <h1 class="greeting">Good morning, Smarak</h1>
-            <p class="banner-sub">
-              Three focused waypoints fit inside your 90-minute morning window, with 10 minutes kept clear for review.
-            </p>
-          </div>
-
-          <div class="meridian-inline">
-            <svg width="48" height="48" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-              <circle cx="32" cy="29" r="19" stroke="var(--accent-primary)" stroke-width="1.8"/>
-              <ellipse cx="32" cy="29" rx="19" ry="7.5" transform="rotate(-24 32 29)" stroke="var(--accent-primary)" stroke-width="1.4"/>
-              <ellipse cx="32" cy="29" rx="19" ry="7.5" transform="rotate(26 32 29)" stroke="var(--accent-secondary)" stroke-width="1.2"/>
-              <circle cx="32" cy="29" r="4.5" fill="var(--bg-surface)" stroke="var(--accent-primary)" stroke-width="1.5"/>
-              <circle cx="33" cy="28.5" r="1.6" fill="var(--accent-primary)"/>
-              <path d="M24 54 L32 48 L40 54 M20 54 H44" stroke="var(--accent-primary)" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-            <div class="meridian-text">
-              <div class="meridian-label" id="meridian-state">Meridian · Guiding</div>
-              <div class="meridian-prompt" id="meridian-prompt">Start with Linked list implementation while working memory is fresh.</div>
-            </div>
-            <button class="btn-ghost" id="meridian-next" type="button" title="Cycle hint">Hint</button>
-          </div>
-        </section>
-
-        <!-- Time Budget Bar -->
-        <section class="budget-panel" aria-label="Time budget">
-          <div class="budget-top">
-            <div class="budget-numbers">
-              <div class="b-stat">
-                <span class="b-val" id="avail-val">90 min</span>
-                <span class="b-lbl">available</span>
-              </div>
-              <div class="b-stat">
-                <span class="b-val primary" id="planned-val">80 min</span>
-                <span class="b-lbl">planned</span>
-              </div>
-              <div class="b-stat">
-                <span class="b-val secondary" id="buffer-val">10 min</span>
-                <span class="b-lbl">buffer</span>
-              </div>
-            </div>
-            <div class="budget-presets" role="group" aria-label="Session window presets">
-              <button class="preset-chip" data-min="60" type="button" aria-pressed="false">60m</button>
-              <button class="preset-chip active" data-min="90" type="button" aria-pressed="true">90m</button>
-              <button class="preset-chip" data-min="120" type="button" aria-pressed="false">120m</button>
-            </div>
-          </div>
-          <div class="budget-bar" aria-hidden="true">
-            <div class="bar-done" id="bar-done" style="width: 0%;"></div>
-            <div class="bar-planned" id="bar-planned" style="width: 88.8%;"></div>
-          </div>
-        </section>
-
-        <!-- Calm Un-boxed Working Task List -->
-        <div class="list-header">
-          <h2 class="list-title">Today's Route</h2>
-          <span class="list-count" id="done-counter">0 / 3 completed</span>
-        </div>
-
-        <ul class="task-list" id="task-list"></ul>
-      </main>
-    </div>
+    <main class="main-wrap" id="mainWrap"></main>
   </div>
 
   <script>
-    const TASKS = [
-      {
-        id: 'll',
-        title: 'Linked list implementation',
-        course: 'DSA Practical Prep · Singly & doubly linked invariants',
-        minutes: 35,
-        done: false,
-        expanded: false,
-        rationale: 'High practical exam weight. Focus on head/tail sentinel edge cases and O(1) reversal.',
-        checkpoint: 'Passes 6 boundary tests without pointer leaks'
-      },
-      {
-        id: 'hash',
-        title: 'Hashing practice',
-        course: 'DSA Practical Prep · Chaining vs linear probing',
-        minutes: 25,
-        done: false,
-        expanded: false,
-        rationale: 'Builds speed on collision resolution and tombstone deletion before lab evaluation.',
-        checkpoint: 'Trace 2 resize cycles + implement probe lookup'
-      },
-      {
-        id: 'mcsd',
-        title: 'MCSD memory architecture',
-        course: 'Systems · Cache lines, TLB & virtual addressing',
-        minutes: 20,
-        done: false,
-        expanded: false,
-        rationale: 'Short spaced-recall pass keeps systems concepts warm alongside heavy DSA coding.',
-        checkpoint: 'Annotate 3-level address translation diagram'
-      }
-    ];
+    const params = new URLSearchParams(window.location.search);
+    let currentTheme = params.get('theme') === 'archival' ? 'archival' : 'celestial';
+    let currentState = ['new', 'populated', 'exam'].includes(params.get('state')) ? params.get('state') : 'populated';
+    let sessionWindow = 90;
+    let expandedRow = null;
+    let openAccordions = { reviews: true, assignments: true, saved: false, session: true };
 
-    const HINTS = [
-      { state: 'Meridian · Guiding', text: 'Start with Linked list implementation while working memory is fresh.' },
-      { state: 'Meridian · Studying', text: 'Use 5 min of your 10 min buffer to dry-run empty-list deletions.' },
-      { state: 'Meridian · Ready', text: 'Switch window to 60m if you need a shorter morning sprint.' }
-    ];
+    const tasksByState = {
+      populated: [
+        { id: 'c1', group: 'due', title: 'Linked list implementation', context: 'CSE 2631 · Pointers & invariants', duration: 35, done: false, detail: 'Implement reversal, cycle detection, and sentinel edge cases.' },
+        { id: 'c2', group: 'due', title: 'Hashing practice', context: 'CSE 2631 · Collision handling', duration: 25, done: false, detail: 'Compare separate chaining vs linear probing under load.' },
+        { id: 'c3', group: 'rec', title: 'MCSD memory architecture', context: 'CSE 2221 · Follows Unit 10', duration: 20, done: false, detail: 'Review cache associativity & page tables from your Unit 10 notes.' }
+      ],
+      exam: [
+        { id: 'ce1', group: 'due', title: 'Linked list reversal & cycle detection', context: 'DSA Practical Exam (in 2 days)', duration: 35, done: false, detail: 'Timed 35-minute pointer fluency drill without hints.' },
+        { id: 'ce2', group: 'due', title: 'Hashing collisions & open addressing', context: 'DSA Practical Exam (in 2 days)', duration: 30, done: false, detail: 'Double hashing & probe sequence dry runs.' },
+        { id: 'ce3', group: 'rec', title: 'Pointer & memory edge-case dry run', context: 'CSE 2631 · Quick verification', duration: 20, done: false, detail: 'Empty list, single node, and full-table resize cases.' }
+      ],
+      new: []
+    };
 
-    let availableMinutes = 90;
-    let hintIdx = 0;
+    function renderCompanionMeridian(isCelebrating) {
+      const brass = currentTheme === 'archival' ? '#9C6223' : '#D4A373';
+      const brassHi = currentTheme === 'archival' ? '#C07F35' : '#F2C984';
+      const face = '#101521';
+      const eye = '#F4F1EA';
+      const pennant = '#1D3B72';
+      const eyesSvg = isCelebrating
+        ? `<path d="M53 61 Q58 55 63 61" stroke="${eye}" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M67 61 Q72 55 77 61" stroke="${eye}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`
+        : `<rect x="55" y="53" width="5" height="11" rx="2.5" fill="${eye}"/><rect x="69" y="53" width="5" height="11" rx="2.5" fill="${eye}"/>`;
 
-    function applyThemeFromUrl() {
-      const p = new URLSearchParams(location.search);
-      const t = p.get('theme') === 'archival' ? 'archival' : 'celestial';
-      document.documentElement.setAttribute('data-theme', t);
-      document.getElementById('theme-toggle').textContent = t === 'archival' ? 'Celestial theme' : 'Archival theme';
+      return `
+        <svg width="96" height="96" viewBox="0 0 128 128" fill="none" aria-label="Meridian companion (96px)" style="flex-shrink:0;">
+          <path d="M64 91 V106 M48 106 H80 M51 106 L39 119 M77 106 L89 119 M64 106 V117" stroke="${brass}" stroke-width="4.5" stroke-linecap="round"/>
+          <g>
+            <path d="M22 56 V85 L28.5 80 L35 85 V56 Z" fill="${pennant}" stroke="${brassHi}" stroke-width="1.4"/>
+            <path d="M28.5 63 L29.7 66.2 L33 67.4 L29.7 68.6 L28.5 72 L27.3 68.6 L24 67.4 L27.3 66.2 Z" fill="${brassHi}"/>
+          </g>
+          <circle cx="64" cy="57" r="35" stroke="${brass}" stroke-width="4.2"/>
+          <ellipse cx="64" cy="57" rx="34" ry="13" transform="rotate(-22 64 57)" stroke="${brassHi}" stroke-width="3.2"/>
+          <ellipse cx="64" cy="57" rx="33" ry="12" transform="rotate(18 64 57)" stroke="${brass}" stroke-width="2.6"/>
+          <circle cx="64" cy="58" r="20" fill="${face}" stroke="${brassHi}" stroke-width="2"/>
+          ${eyesSvg}
+        </svg>
+      `;
     }
 
-    document.getElementById('theme-toggle').addEventListener('click', () => {
-      const cur = document.documentElement.getAttribute('data-theme');
-      const next = cur === 'archival' ? 'celestial' : 'archival';
-      document.documentElement.setAttribute('data-theme', next);
-      document.getElementById('theme-toggle').textContent = next === 'archival' ? 'Celestial theme' : 'Archival theme';
-    });
-
-    function updateBudget() {
-      const doneMin = TASKS.filter(t => t.done).reduce((s, t) => s + t.minutes, 0);
-      const plannedMin = TASKS.filter(t => !t.done).reduce((s, t) => s + t.minutes, 0);
-      const buffer = availableMinutes - (doneMin + plannedMin);
-
-      document.getElementById('avail-val').textContent = `${availableMinutes} min`;
-      document.getElementById('planned-val').textContent = `${plannedMin} min`;
-      const bufEl = document.getElementById('buffer-val');
-      bufEl.textContent = buffer >= 0 ? `${buffer} min` : `${buffer} min (over)`;
-      bufEl.classList.toggle('over', buffer < 0);
-      document.getElementById('done-counter').textContent = `${TASKS.filter(t => t.done).length} / ${TASKS.length} completed`;
-
-      const denom = Math.max(availableMinutes, doneMin + plannedMin, 1);
-      document.getElementById('bar-done').style.width = `${(doneMin / denom) * 100}%`;
-      document.getElementById('bar-planned').style.width = `${(plannedMin / denom) * 100}%`;
-    }
-
-    function renderTasks() {
-      const list = document.getElementById('task-list');
-      list.innerHTML = '';
-      for (const task of TASKS) {
-        const li = document.createElement('li');
-        li.className = `task-item${task.done ? ' done' : ''}${task.expanded ? ' expanded' : ''}`;
-        li.innerHTML = `
-          <div class="task-main-row">
-            <button class="check-box" role="checkbox" aria-checked="${task.done}" aria-label="Mark ${task.title} complete">
-              ${task.done ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
-            </button>
-            <div class="task-info">
-              <div class="task-title">${task.title}</div>
-              <div class="task-sub">${task.course}</div>
-            </div>
-            <span class="task-time">${task.minutes} min</span>
-            <button class="btn-details" type="button" aria-expanded="${task.expanded}">${task.expanded ? 'Hide details' : 'Details'}</button>
-            <button class="btn-start" type="button">${task.done ? 'Review' : 'Start'}</button>
-          </div>
-          <div class="task-drawer">
-            <div class="drawer-inner">
-              <div><strong>Why now:</strong> ${task.rationale}</div>
-              <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--accent-primary);">${task.checkpoint}</div>
-            </div>
-          </div>
+    function renderStripEngraving() {
+      if (currentTheme === 'celestial') {
+        return `
+          <svg class="strip-engraving" viewBox="0 0 900 180" preserveAspectRatio="xMidYMid slice" fill="none">
+            <circle cx="760" cy="90" r="110" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 4"/>
+            <circle cx="760" cy="90" r="72" stroke="currentColor" stroke-width="0.7"/>
+            <path d="M520 150 L610 105 L690 122 L760 62 L850 92" stroke="currentColor" stroke-width="0.9"/>
+            <circle cx="610" cy="105" r="2.5" fill="currentColor"/>
+            <circle cx="760" cy="62" r="3" fill="currentColor"/>
+          </svg>
         `;
-        li.querySelector('.check-box').addEventListener('click', () => {
-          task.done = !task.done;
-          renderTasks();
-          updateBudget();
-        });
-        li.querySelector('.btn-details').addEventListener('click', () => {
-          task.expanded = !task.expanded;
-          renderTasks();
-        });
-        li.querySelector('.btn-start').addEventListener('click', () => {
-          document.getElementById('meridian-state').textContent = task.done ? 'Meridian · Reviewing' : 'Meridian · Active Waypoint';
-          document.getElementById('meridian-prompt').textContent = `${task.title} (${task.minutes} min) — ${task.checkpoint}.`;
-        });
-        list.appendChild(li);
       }
+      return `
+        <svg class="strip-engraving" viewBox="0 0 900 180" preserveAspectRatio="xMidYMid slice" fill="none">
+          <path d="M0 150 Q160 128 320 144 T640 132 T900 148" stroke="currentColor" stroke-width="1.1"/>
+          <circle cx="770" cy="90" r="74" stroke="currentColor" stroke-width="0.8"/>
+          <path d="M770 10 V170 M690 90 H850" stroke="currentColor" stroke-width="0.6"/>
+        </svg>
+      `;
     }
 
-    document.querySelectorAll('.preset-chip').forEach(btn => {
-      btn.addEventListener('click', () => {
-        availableMinutes = Number(btn.dataset.min);
-        document.querySelectorAll('.preset-chip').forEach(c => {
-          const active = c === btn;
-          c.classList.toggle('active', active);
-          c.setAttribute('aria-pressed', String(active));
-        });
-        updateBudget();
+    function applyTheme() {
+      document.body.setAttribute('data-theme', currentTheme);
+      document.getElementById('themeToggle').textContent =
+        currentTheme === 'celestial' ? 'Archival theme' : 'Celestial theme';
+    }
+
+    function render() {
+      applyTheme();
+      document.querySelectorAll('[data-state-btn]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.stateBtn === currentState);
       });
+
+      const wrap = document.getElementById('mainWrap');
+      const tasks = tasksByState[currentState];
+      const remainingMin = tasks.filter(t => !t.done).reduce((s, t) => s + t.duration, 0);
+      const bufferMin = sessionWindow - remainingMin;
+      const fillPct = Math.min(100, Math.round((remainingMin / sessionWindow) * 100));
+      const allDone = tasks.length > 0 && tasks.every(t => t.done);
+      const isExam = currentState === 'exam';
+      const nextTask = tasks.find(t => !t.done);
+
+      const ctaLabel = currentState === 'new'
+        ? 'Import my courses'
+        : nextTask
+        ? `Start ${nextTask.title}`
+        : 'Review completed session';
+
+      const stripHtml = `
+        <section class="welcome-strip">
+          ${renderStripEngraving()}
+          <div class="strip-left">
+            <div class="strip-kicker">
+              ${currentState === 'new'
+                ? '<span>Semester 3 · Getting Started</span>'
+                : isExam
+                ? '<span>Daily Compass</span><span class="exam-badge">DSA practical examination in 2 days</span>'
+                : '<span>Daily Compass · Semester 3</span>'}
+            </div>
+            <h1 class="greeting">${currentState === 'new' ? 'Welcome aboard. Where would you like to begin?' : 'Good morning, Smarak'}</h1>
+            <p class="strip-sub">${
+              currentState === 'new'
+                ? 'Your offline workspace is ready. Start with your courses, an upcoming exam, coding practice, or projects.'
+                : isExam
+                ? 'Prioritizing linked lists and hashing revision ahead of your DSA practical examination.'
+                : `${sessionWindow} minutes available today — ${remainingMin} min planned across due &amp; recommended study blocks.`
+            }</p>
+            <button class="primary-cta" onclick="${currentState === 'new' ? "switchState('populated')" : nextTask ? `toggleTask('${nextTask.id}')` : "switchState('populated')"}">
+              ${ctaLabel}
+            </button>
+          </div>
+          <div class="strip-meridian">
+            ${renderCompanionMeridian(allDone)}
+            <div class="meridian-note">
+              <div class="meridian-tag">Meridian · ${allDone ? 'Celebrating' : isExam ? 'Exam Prep' : 'Guiding'}</div>
+              <p class="meridian-text">${
+                currentState === 'new'
+                  ? 'Pick any path below or skip straight into your daily plan.'
+                  : allDone
+                  ? 'All planned blocks done. Great focus today.'
+                  : isExam
+                  ? 'Drill pointer edge cases first, then timed hashing.'
+                  : 'Start with Linked list implementation while focus is fresh.'
+              }</p>
+            </div>
+          </div>
+        </section>
+      `;
+
+      if (currentState === 'new') {
+        wrap.innerHTML = `
+          ${stripHtml}
+          <section>
+            <div class="onboard-grid">
+              <button class="onboard-card" onclick="switchState('populated')">
+                <div class="onboard-title">Import my courses</div>
+                <div class="onboard-desc">CSE 2221, CSE 2631, CSE 2195, and Probability and Statistics.</div>
+              </button>
+              <button class="onboard-card" onclick="switchState('exam')">
+                <div class="onboard-title">Prepare for an exam</div>
+                <div class="onboard-desc">Generate a focused revision plan around your upcoming practical.</div>
+              </button>
+              <button class="onboard-card" onclick="switchState('populated')">
+                <div class="onboard-title">Practice coding</div>
+                <div class="onboard-desc">Work through linked lists, hashing, and algorithm exercises offline.</div>
+              </button>
+              <button class="onboard-card" onclick="switchState('populated')">
+                <div class="onboard-title">Explore engineering projects</div>
+                <div class="onboard-desc">Continue an unfinished project or map a new system design.</div>
+              </button>
+            </div>
+            <div class="skip-row">
+              <button class="skip-btn" onclick="switchState('populated')">Skip</button>
+            </div>
+          </section>
+        `;
+        return;
+      }
+
+      const dueTasks = tasks.filter(t => t.group === 'due');
+      const recTasks = tasks.filter(t => t.group === 'rec');
+      const firstOpenId = nextTask ? nextTask.id : null;
+
+      const renderRow = (t) => `
+        <div class="plan-row ${t.done ? 'done' : ''}">
+          <button class="row-check" onclick="toggleTask('${t.id}')" aria-label="Complete ${t.title}">
+            ${t.done ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+          </button>
+          <div>
+            <div class="row-title">${t.title}</div>
+            <div class="row-ctx">${t.context}</div>
+          </div>
+          <span class="row-dur">${t.duration} min</span>
+          <button class="row-act ${t.id === firstOpenId ? 'primary' : ''}" onclick="toggleTask('${t.id}')">
+            ${t.done ? 'Done' : t.id === firstOpenId ? 'Start' : 'Open'}
+          </button>
+          <button class="row-more" onclick="toggleDrawer('${t.id}')" aria-label="More details for ${t.title}" aria-expanded="${expandedRow === t.id}" title="Show task details">⋯</button>
+          ${expandedRow === t.id ? `<div class="row-drawer">${t.detail}</div>` : ''}
+        </div>
+      `;
+
+      wrap.innerHTML = `
+        ${stripHtml}
+        <section class="working-plane">
+          <!-- 62% Today's Study Plan -->
+          <div>
+            <div class="budget-header">
+              <div class="budget-nums">
+                <span><strong>${sessionWindow} min</strong> available</span>
+                <span class="planned"><strong>${remainingMin} min</strong> planned</span>
+                <span class="buffer ${bufferMin < 0 ? 'over' : ''}"><strong>${bufferMin < 0 ? `${Math.abs(bufferMin)} min` : `${bufferMin} min`}</strong> ${bufferMin < 0 ? 'over' : 'buffer'}</span>
+              </div>
+              <div class="presets">
+                ${[60, 90, 120].map(w => `
+                  <button class="preset-btn ${sessionWindow === w ? 'active' : ''}" onclick="setWindow(${w})">${w}m</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="budget-bar"><div class="budget-fill ${bufferMin < 0 ? 'over' : ''}" style="width:${fillPct}%"></div></div>
+
+            <div class="group-label"><span>Due today</span><span>${dueTasks.length}</span></div>
+            <div class="plan-list">${dueTasks.map(renderRow).join('')}</div>
+
+            <div class="group-label"><span>Recommended today</span><span>${recTasks.length}</span></div>
+            <div class="plan-list">${recTasks.map(renderRow).join('')}</div>
+          </div>
+
+          <!-- 38% Progressive-Disclosure Contextual Column -->
+          <aside class="context-col">
+            <div class="ctx-accordion">
+              <button class="ctx-trigger" onclick="toggleAcc('reviews')" aria-expanded="${openAccordions.reviews}">
+                <span>Scheduled reviews</span>
+                <span class="ctx-right">12 due ▾</span>
+              </button>
+              ${openAccordions.reviews ? `
+                <div class="ctx-body">
+                  <div class="ctx-item"><span>CSE 2631 · Trees &amp; Hashing</span><span class="ctx-meta">7 due</span></div>
+                  <div class="ctx-item"><span>CSE 2221 · Memory &amp; Cache</span><span class="ctx-meta">5 due</span></div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="ctx-accordion">
+              <button class="ctx-trigger" onclick="toggleAcc('assignments')" aria-expanded="${openAccordions.assignments}">
+                <span>Active assignments</span>
+                <span class="ctx-right">3 active ▾</span>
+              </button>
+              ${openAccordions.assignments ? `
+                <div class="ctx-body">
+                  <div class="ctx-item"><span>NumPy assignment</span><span class="ctx-meta">CSE 2195</span></div>
+                  <div class="ctx-item"><span>Probability distribution exercises</span><span class="ctx-meta">Prob &amp; Stats</span></div>
+                  <div class="ctx-item"><span>Memory hierarchy lab</span><span class="ctx-meta">CSE 2221</span></div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="ctx-accordion">
+              <button class="ctx-trigger" onclick="toggleAcc('saved')" aria-expanded="${openAccordions.saved}">
+                <span>Your saved materials</span>
+                <span class="ctx-right">4 items ▾</span>
+              </button>
+              ${openAccordions.saved ? `
+                <div class="ctx-body">
+                  <div class="ctx-item"><span>Unfinished project</span><span class="ctx-meta">1</span></div>
+                  <div class="ctx-item"><span>Saved internship opportunities</span><span class="ctx-meta">2</span></div>
+                  <div class="ctx-item"><span>Upcoming hackathon</span><span class="ctx-meta">1</span></div>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="ctx-accordion">
+              <button class="ctx-trigger" onclick="toggleAcc('session')" aria-expanded="${openAccordions.session}">
+                <span>Activity</span>
+                <span class="ctx-right">Recent ▾</span>
+              </button>
+              ${openAccordions.session ? `
+                <div class="ctx-body">
+                  <div class="ctx-item"><span>Previous study session</span><span class="ctx-meta">MCSD Unit 10</span></div>
+                </div>
+              ` : ''}
+            </div>
+          </aside>
+        </section>
+      `;
+    }
+
+    window.toggleTask = (id) => {
+      const t = tasksByState[currentState].find(x => x.id === id);
+      if (t) { t.done = !t.done; render(); }
+    };
+    window.toggleDrawer = (id) => { expandedRow = expandedRow === id ? null : id; render(); };
+    window.toggleAcc = (key) => { openAccordions[key] = !openAccordions[key]; render(); };
+    window.setWindow = (w) => { sessionWindow = w; render(); };
+    window.switchState = (s) => { currentState = s; expandedRow = null; render(); };
+
+    document.getElementById('collapseBtn').addEventListener('click', () => {
+      document.getElementById('appShell').classList.toggle('collapsed');
+    });
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      currentTheme = currentTheme === 'celestial' ? 'archival' : 'celestial';
+      render();
+    });
+    document.querySelectorAll('[data-state-btn]').forEach(btn => {
+      btn.addEventListener('click', () => switchState(btn.dataset.stateBtn));
     });
 
-    document.getElementById('meridian-next').addEventListener('click', () => {
-      hintIdx = (hintIdx + 1) % HINTS.length;
-      document.getElementById('meridian-state').textContent = HINTS[hintIdx].state;
-      document.getElementById('meridian-prompt').textContent = HINTS[hintIdx].text;
-    });
-
-    applyThemeFromUrl();
-    renderTasks();
-    updateBudget();
+    render();
   </script>
 </body>
 </html>

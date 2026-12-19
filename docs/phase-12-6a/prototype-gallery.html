@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portolan — Phase 12.6A Design Competition Gallery</title>
+  <style>
+    @font-face {
+      font-family: 'Cinzel';
+      src: url('../../apps/desktop/src/renderer/assets/fonts/Cinzel-600.woff2') format('woff2');
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('../../apps/desktop/src/renderer/assets/fonts/Newsreader-600.woff2') format('woff2');
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-400.woff2') format('woff2');
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-600.woff2') format('woff2');
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('../../apps/desktop/src/renderer/assets/fonts/JetBrainsMono-400.woff2') format('woff2');
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #090E18;
+      --surface: #111A29;
+      --elevated: #182338;
+      --brass: #E8B86D;
+      --blue: #87B6F4;
+      --text: #F4F1EA;
+      --muted: #9AA9C0;
+      --border: rgba(244, 241, 234, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 24px 32px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: var(--brass);
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 28px;
+      font-weight: 600;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .ctrl-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 0 8px;
+    }
+    .btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn:hover { color: var(--text); }
+    .btn.active {
+      background: var(--elevated);
+      color: var(--brass);
+      font-weight: 600;
+    }
+    .stage-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .stage-meta a {
+      color: var(--blue);
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+    .stage-meta a:hover { text-decoration: underline; }
+
+    .stage-frame {
+      width: 100%;
+      height: 768px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #05080f;
+      overflow: hidden;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+    .png-view {
+      width: 100%;
+      max-width: 1366px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .compare-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .compare-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .compare-card img {
+      width: 100%;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      display: block;
+      cursor: pointer;
+    }
+
+    .recordings {
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+    .recordings h2 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 22px;
+      margin-bottom: 6px;
+    }
+    .rec-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 16px;
+    }
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .video-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .video-card video {
+      width: 100%;
+      border-radius: 6px;
+      background: #000;
+      margin-top: 8px;
+    }
+    .video-title {
+      font-weight: 600;
+      font-size: 13.5px;
+    }
+    .video-link {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--blue);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand">PORTOLAN · PHASE 12.6A</div>
+      <h1>Design Competition Interactive Gallery</h1>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group">
+        <span class="ctrl-label">Dir</span>
+        <button class="btn" data-dir="a">A · Editorial</button>
+        <button class="btn" data-dir="b">B · Observatory</button>
+        <button class="btn active" data-dir="c">C · Adaptive</button>
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">Theme</span>
+        <button class="btn active" data-theme="celestial">Celestial</button>
+        <button class="btn" data-theme="archival">Archival</button>
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">State</span>
+        <button class="btn" data-state="new">New</button>
+        <button class="btn active" data-state="populated">Populated</button>
+        <button class="btn" data-state="exam">Exam</button>
+      </div>
+      <div class="ctrl-group">
+        <span class="ctrl-label">View</span>
+        <button class="btn active" data-mode="live">Live Prototype</button>
+        <button class="btn" data-mode="png">1366×768 PNG</button>
+        <button class="btn" data-mode="compare">Side-by-Side (A / B / C)</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage-meta" id="stageMeta"></div>
+  <div id="stage"></div>
+
+  <section class="recordings">
+    <h2>Real-Time Interaction Recordings (30 FPS MP4)</h2>
+    <p class="rec-sub">Live Chromium captures demonstrating task completion, theme switching, state transitions, and direction-specific interactions.</p>
+    <div class="video-grid">
+      <div class="video-card">
+        <div class="video-title">Direction A — Editorial Precision</div>
+        <a class="video-link" href="../../audit/phase-12-6a-review/dir-a-interaction.mp4">audit/phase-12-6a-review/dir-a-interaction.mp4</a>
+        <video controls muted playsinline src="../../audit/phase-12-6a-review/dir-a-interaction.mp4"></video>
+      </div>
+      <div class="video-card">
+        <div class="video-title">Direction B — Immersive Observatory</div>
+        <a class="video-link" href="../../audit/phase-12-6a-review/dir-b-interaction.mp4">audit/phase-12-6a-review/dir-b-interaction.mp4</a>
+        <video controls muted playsinline src="../../audit/phase-12-6a-review/dir-b-interaction.mp4"></video>
+      </div>
+      <div class="video-card">
+        <div class="video-title">Direction C — Adaptive Portolan</div>
+        <a class="video-link" href="../../audit/phase-12-6a-review/dir-c-interaction.mp4">audit/phase-12-6a-review/dir-c-interaction.mp4</a>
+        <video controls muted playsinline src="../../audit/phase-12-6a-review/dir-c-interaction.mp4"></video>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    let dir = 'c';
+    let theme = 'celestial';
+    let state = 'populated';
+    let mode = 'live';
+
+    const dirNames = {
+      a: 'Direction A — Editorial Precision (56px rail, 64ch + 300px margin, 28px Mini Meridian)',
+      b: 'Direction B — Immersive Observatory (224px sidebar, 200px Hero Meridian, Nodal Timeline + Harbor Watch)',
+      c: 'Direction C — Adaptive Portolan (Collapsible 208px/56px sidebar, 96px Companion Meridian, 62%/38% Working Plane)'
+    };
+    const fileMap = {
+      a: 'prototypes/direction-a-editorial.html',
+      b: 'prototypes/direction-b-observatory.html',
+      c: 'prototypes/direction-c-adaptive.html'
+    };
+
+    function render() {
+      document.querySelectorAll('[data-dir]').forEach(b => b.classList.toggle('active', b.dataset.dir === dir));
+      document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === theme));
+      document.querySelectorAll('[data-state]').forEach(b => b.classList.toggle('active', b.dataset.state === state));
+      document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+
+      const meta = document.getElementById('stageMeta');
+      const stage = document.getElementById('stage');
+
+      if (mode === 'compare') {
+        meta.innerHTML = `<span>Side-by-side comparison · Theme: <strong>${theme}</strong> · State: <strong>${state}</strong> (click any frame to open live)</span><span>18 total PNGs in prototypes/</span>`;
+        stage.innerHTML = `
+          <div class="compare-grid">
+            ${['a', 'b', 'c'].map(d => `
+              <div class="compare-card">
+                <div class="compare-head">
+                  <span>Direction ${d.toUpperCase()}</span>
+                  <a href="${fileMap[d]}?theme=${theme}&state=${state}" target="_blank">Open live ↗</a>
+                </div>
+                <img src="prototypes/dir-${d}-${theme}-${state}.png" alt="Direction ${d.toUpperCase()} ${theme} ${state}" onclick="dir='${d}';mode='live';render();" />
+              </div>
+            `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      const url = `${fileMap[dir]}?theme=${theme}&state=${state}`;
+      const pngUrl = `prototypes/dir-${dir}-${theme}-${state}.png`;
+      meta.innerHTML = `<span>${dirNames[dir]}</span><a href="${url}" target="_blank">Open standalone (${url}) ↗</a>`;
+
+      if (mode === 'png') {
+        stage.innerHTML = `<img class="png-view" src="${pngUrl}" alt="${dirNames[dir]} (${theme}, ${state})" />`;
+      } else {
+        stage.innerHTML = `<div class="stage-frame"><iframe src="${url}" title="${dirNames[dir]}"></iframe></div>`;
+      }
+    }
+
+    document.querySelectorAll('[data-dir]').forEach(b => b.addEventListener('click', () => { dir = b.dataset.dir; render(); }));
+    document.querySelectorAll('[data-theme]').forEach(b => b.addEventListener('click', () => { theme = b.dataset.theme; render(); }));
+    document.querySelectorAll('[data-state]').forEach(b => b.addEventListener('click', () => { state = b.dataset.state; render(); }));
+    document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { mode = b.dataset.mode; render(); }));
+
+    render();
+  </script>
+</body>
+</html>
