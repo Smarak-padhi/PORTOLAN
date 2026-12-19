@@ -367,7 +367,7 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
                 textOverflow: 'ellipsis',
               }}
             >
-              Your learning and career companion
+              Studio companion
             </div>
           </div>
         </div>

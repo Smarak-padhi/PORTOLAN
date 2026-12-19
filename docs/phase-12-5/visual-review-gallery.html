@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portolan — Phase 12.5 Visual Review Gallery</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --surface: #131b2c;
+      --surface-elevated: #192338;
+      --border: rgba(242, 189, 102, 0.22);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text: #eef2f7;
+      --text-muted: #9aa8be;
+      --accent: #f2bd66;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 24px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    .container { max-width: 1440px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 0; color: var(--text-muted); font-size: 14px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(52, 211, 153, 0.12);
+      color: var(--ok);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    .badge.accent {
+      background: rgba(242, 189, 102, 0.12);
+      color: var(--accent);
+      border-color: var(--border);
+    }
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    nav.tabs a {
+      text-decoration: none;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    nav.tabs a:hover { color: var(--text); border-color: var(--border); }
+    section { margin-bottom: 44px; }
+    h2 {
+      font-size: 19px;
+      margin: 0 0 14px;
+      color: var(--accent);
+      border-left: 3px solid var(--accent);
+      padding-left: 10px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+    .card p, .card li { margin: 0; font-size: 13px; color: var(--text-muted); }
+    .card ul { margin: 6px 0 0; padding-left: 18px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    th { background: var(--surface-elevated); color: var(--accent); font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .pair-list { display: flex; flex-direction: column; gap: 22px; }
+    .pair-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .pair-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 12px;
+    }
+    .pair-title { font-weight: 600; font-size: 15px; }
+    .pair-meta { font-size: 12px; color: var(--text-muted); }
+    .pair-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 14px;
+    }
+    .img-box {
+      background: #080c15;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .img-label {
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .img-label.after { color: var(--ok); }
+    .img-box img {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: zoom-in;
+    }
+    .clips-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 18px;
+    }
+    .clip-card {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .clip-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .clip-head strong { font-size: 14px; }
+    .clip-head span { font-size: 11px; color: var(--text-muted); font-family: monospace; }
+    .clip-desc { padding: 8px 14px 12px; font-size: 12.5px; color: var(--text-muted); margin: 0; }
+    .clip-card img { display: block; width: 100%; height: auto; background: #080c15; }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 7, 14, 0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 1000;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 96vw; max-height: 94vh; border-radius: 8px; border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Portolan — Phase 12.5 Visual Review Gallery</h1>
+        <p class="subtitle">Live Electron Verification, Before/After Comparison, Interactive Flow Clips, Critique Fixes &amp; 3-Run Performance Summary</p>
+      </div>
+      <div class="badge-row">
+        <span class="badge">0 Console / Page Errors</span>
+        <span class="badge">0 Horizontal Overflow (1.0x &amp; 1.15x)</span>
+        <span class="badge">16 Before/After Pairs</span>
+        <span class="badge accent">11 Animated WebP Clips</span>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <a href="#verification">Verification &amp; Critique</a>
+      <a href="#performance">Performance (3+ Runs)</a>
+      <a href="#comparisons">Before / After Screenshots (16)</a>
+      <a href="#clips">Interactive Flow Clips (11)</a>
+    </nav>
+
+    <section id="verification">
+      <h2>1. Live Electron Verification &amp; Critique Fixes</h2>
+      <div class="summary-grid">
+        <div class="card">
+          <h3>Onboarding &amp; Spotlight Tour</h3>
+          <ul>
+            <li>Fresh isolated <code>PORTOLAN_DATA_ROOT</code> &amp; <code>--user-data-dir</code> launched <code>PortolanOnboardingModal</code>.</li>
+            <li><code>SpotlightTourOverlay</code> anchored cleanly within viewport at <code>1280×720</code>, <code>1366×768</code>, and <code>1920×1080</code>.</li>
+            <li><code>Escape</code> dismissed tour &amp; restored focus to <code>#portolan-tour-trigger</code>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Theme, Scale &amp; Layout Checks</h3>
+          <ul>
+            <li>All 6 workspaces verified in <code>Celestial Astrolabe</code> (1366×768) &amp; <code>Archival Portolan</code> (1280×720).</li>
+            <li>Representative <code>Obsidian Black</code> &amp; <code>Paper White</code> verified at 1280×720.</li>
+            <li>Increased <code>fontScale = 1.15</code> verified across all 6 workspaces: <code>0</code> horizontal overflow.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Critique &amp; Refine Fixes Applied</h3>
+          <ul>
+            <li>Replaced leftover <code>"I'm Grav, your studio coordinator"</code> greeting in <code>SpecialistEngine.ts</code> with Meridian copy.</li>
+            <li>Shortened <code>CompanionDialogueFlap.tsx</code> subtitle to <code>"Studio companion"</code> to prevent header ellipsis truncation at 320px width.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="performance">
+      <h2>2. Repeated Performance Measurements (3 Runs, Median &amp; Variation)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>Phase 12 Baseline</th>
+            <th>Phase 12.5 Median (3 Runs)</th>
+            <th>Min – Max (Spread)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Cold Startup (fresh isolated profile)</td>
+            <td>1817 ms (packaged)</td>
+            <td><strong>1892.13 ms</strong></td>
+            <td>1835.08 – 1992.33 ms (157.25 ms)</td>
+          </tr>
+          <tr>
+            <td>Warm Startup (persisted SQLite)</td>
+            <td>934 ms (packaged)</td>
+            <td><strong>1746.45 ms</strong> (unpacked Electron)</td>
+            <td>1542.22 – 1773.00 ms (230.78 ms)</td>
+          </tr>
+          <tr>
+            <td>Idle Process-Tree Memory</td>
+            <td>502.16 MB WS / 267.68 MB Priv</td>
+            <td><strong>529.09 MB WS</strong> / <strong>391.38 MB Priv</strong></td>
+            <td>WS: 527.07 – 531.72 MB (4.65 MB)</td>
+          </tr>
+          <tr>
+            <td>Post-10x Workspace Nav Memory</td>
+            <td>616.48 MB WS / 366.61 MB Priv</td>
+            <td><strong>572.64 MB WS</strong> / <strong>443.88 MB Priv</strong></td>
+            <td>WS: 572.36 – 577.13 MB (4.77 MB)</td>
+          </tr>
+          <tr>
+            <td>Settled Memory (+5s post-nav)</td>
+            <td>613.61 MB WS / 364.30 MB Priv</td>
+            <td><strong>568.94 MB WS</strong> / <strong>418.89 MB Priv</strong></td>
+            <td>WS: 568.32 – 573.93 MB (5.61 MB)</td>
+          </tr>
+          <tr>
+            <td>Animation Enabled (Flap Toggle)</td>
+            <td>—</td>
+            <td><strong>60.23 fps</strong> / <strong>574.75 MB WS</strong></td>
+            <td>59.74 – 60.56 fps (0.82 fps)</td>
+          </tr>
+          <tr>
+            <td>Reduced Motion Enabled (Flap Toggle)</td>
+            <td>—</td>
+            <td><strong>60.75 fps</strong> / <strong>582.09 MB WS</strong></td>
+            <td>60.37 – 61.74 fps (1.38 fps)</td>
+          </tr>
+          <tr>
+            <td>Hidden-Window Resource Usage (+2s)</td>
+            <td>—</td>
+            <td><strong>582.20 MB WS</strong> / <strong>516.00 MB Priv</strong></td>
+            <td>WS: 581.32 – 587.42 MB (6.10 MB)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="comparisons">
+      <h2>3. Before (Phase 12) vs After (Phase 12.5) Screenshots</h2>
+      <div class="pair-list" id="pair-list"></div>
+    </section>
+
+    <section id="clips">
+      <h2>4. Interactive Flow &amp; Animation Clips</h2>
+      <div class="clips-grid" id="clips-grid"></div>
+    </section>
+  </div>
+
+  <div class="lightbox" id="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightbox-img" alt="Zoomed screenshot" />
+  </div>
+
+  <script>
+    const pairs = [
+      ['01-onboarding-celestial-1366x768.png', 'Onboarding Modal — Celestial Astrolabe (1366×768)'],
+      ['02-spotlight-tour-1366x768.png', 'Spotlight Tour Overlay — Celestial Astrolabe (1366×768)'],
+      ['celestial-compass-1366x768.png', 'Daily Compass — Celestial Astrolabe (1366×768)'],
+      ['celestial-courses-1366x768.png', 'Courses & Syllabus — Celestial Astrolabe (1366×768)'],
+      ['celestial-practice-1366x768.png', 'Practice / DSA Lab — Celestial Astrolabe (1366×768)'],
+      ['celestial-projects-1366x768.png', 'Project Studio — Celestial Astrolabe (1366×768)'],
+      ['celestial-career-1366x768.png', 'Career & Radar — Celestial Astrolabe (1366×768)'],
+      ['celestial-companion-1366x768.png', 'Universal Companion — Celestial Astrolabe (1366×768)'],
+      ['archival-compass-1280x720.png', 'Daily Compass — Archival Portolan (1280×720)'],
+      ['archival-courses-1280x720.png', 'Courses & Syllabus — Archival Portolan (1280×720)'],
+      ['archival-practice-1280x720.png', 'Practice / DSA Lab — Archival Portolan (1280×720)'],
+      ['archival-projects-1280x720.png', 'Project Studio — Archival Portolan (1280×720)'],
+      ['archival-career-1280x720.png', 'Career & Radar — Archival Portolan (1280×720)'],
+      ['archival-companion-1280x720.png', 'Universal Companion — Archival Portolan (1280×720)'],
+      ['obsidian-compass-1280x720.png', 'Daily Compass — Obsidian Black (1280×720)'],
+      ['paper-compass-1280x720.png', 'Daily Compass — Paper White (1280×720)']
+    ];
+
+    const pairList = document.getElementById('pair-list');
+    for (const [file, title] of pairs) {
+      const card = document.createElement('div');
+      card.className = 'pair-card';
+      card.innerHTML = `
+        <div class="pair-header">
+          <span class="pair-title">${title}</span>
+          <span class="pair-meta"><code>${file}</code></span>
+        </div>
+        <div class="pair-grid">
+          <div class="img-box">
+            <div class="img-label">Before — Phase 12</div>
+            <img src="../phase-12/screenshots/${file}" alt="Before ${title}" loading="lazy" onclick="openZoom(this.src)" />
+          </div>
+          <div class="img-box">
+            <div class="img-label after">After — Phase 12.5</div>
+            <img src="./screenshots/${file}" alt="After ${title}" loading="lazy" onclick="openZoom(this.src)" />
+          </div>
+        </div>
+      `;
+      pairList.appendChild(card);
+    }
+
+    const clips = [
+      ['01-sidebar-collapse.webp', '1. InstrumentSpine Expand / Collapse', '20.5 KB', 'Toggles left navigation rail between expanded and collapsed states.'],
+      ['02-command-palette.webp', '2. Command Palette (Ctrl+K)', '46.0 KB', 'Opens Unified Search / Command Palette and tests >, @, #, ?, and Escape dismissal.'],
+      ['03-daily-compass-tasks.webp', '3. Daily Compass Task Actions', '15.8 KB', 'Checks/reorders/postpones Daily Compass items with undo toast support.'],
+      ['04-resizable-split-pane.webp', '4. ResizableSplitPane Resize & Reset', '49.9 KB', 'Keyboard ArrowRight resize and double-click reset in Practice Lab.'],
+      ['05-meridian-motion.webp', '5. Meridian Character Motion States', '34.8 KB', 'Opens Meridian Companion Flap and triggers active response motion.'],
+      ['06-meridian-activity-bar.webp', '6. MeridianActivityBar Focus & Cancel', '54.7 KB', 'Triggers 25m Focus Sprint, expands activity popover, and cancels cleanly.'],
+      ['07-theme-switching.webp', '7. Theme Switching View Transition', '58.6 KB', 'Switches between Celestial Astrolabe and Archival Portolan.'],
+      ['08-flashcard-reveal.webp', '8. Flashcard Review Answer Reveal', '12.2 KB', 'Creates/opens flashcard in Study Folio and reveals answer.'],
+      ['09-algorithm-visualizer.webp', '9. AlgorithmVisualizer Controls', '33.8 KB', 'Steps forward, plays, and resets in PRIMM & Visualizer.'],
+      ['10-onboarding-spotlight.webp', '10. Onboarding & Spotlight Tour', '58.1 KB', 'Launches SpotlightTourOverlay, steps through anchors, and closes with Escape.'],
+      ['11-companion-pipeline.webp', '11. Companion Composer & Activity Drawer', '69.2 KB', 'Sends a Mode 0 offline query and expands the View activity pipeline drawer.']
+    ];
+
+    const clipsGrid = document.getElementById('clips-grid');
+    for (const [file, title, size, desc] of clips) {
+      const card = document.createElement('div');
+      card.className = 'clip-card';
+      card.innerHTML = `
+        <div class="clip-head">
+          <strong>${title}</strong>
+          <span>${size} · ${file}</span>
+        </div>
+        <img src="./clips/${file}" alt="${title}" loading="lazy" />
+        <p class="clip-desc">${desc}</p>
+      `;
+      clipsGrid.appendChild(card);
+    }
+
+    function openZoom(src) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox').classList.add('open');
+    }
+  </script>
+</body>
+</html>

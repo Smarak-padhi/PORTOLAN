@@ -111,7 +111,7 @@ export const SPECIALIST_CONFIGS: Record<MascotId, SpecialistPersonaConfig> = {
     accentColor: '#F4A261',
     badgeBg: 'rgba(244, 162, 97, 0.15)',
     welcomeMessage:
-      "Hello! I'm Grav, your studio coordinator. What are we engineering today? I can pull up your due tasks, start a focus sprint, or launch desktop tools.",
+      "Hello! I'm Meridian, your engineering companion. What are we building or studying today? I can pull up your due tasks, start a focus sprint, or launch desktop tools.",
     placeholder: "Ask Grav about your schedule, timers, or desktop actions...",
     quickPrompts: [
       { label: "Due Today", prompt: "What is due today?" },
