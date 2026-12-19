@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portolan — Phase 12.6A Background Art Direction &amp; Prototype Review</title>
+  <style>
+    @font-face {
+      font-family: 'Cinzel';
+      src: url('./prototypes/fonts/Cinzel-600.woff2') format('woff2');
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('./prototypes/fonts/Newsreader-400.woff2') format('woff2');
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('./prototypes/fonts/Newsreader-600.woff2') format('woff2');
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('./prototypes/fonts/PlusJakartaSans-400.woff2') format('woff2');
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('./prototypes/fonts/PlusJakartaSans-600.woff2') format('woff2');
+      font-weight: 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('./prototypes/fonts/JetBrainsMono-400.woff2') format('woff2');
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #090E18;
+      --surface: #111A29;
+      --elevated: #182338;
+      --accent: #E8B86D;
+      --accent2: #87B6F4;
+      --text: #F4F1EA;
+      --muted: #9AA9BE;
+      --border: rgba(244, 241, 234, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      padding: 32px 36px 64px;
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.15;
+    }
+    .sub {
+      color: var(--muted);
+      max-width: 68ch;
+      margin-top: 6px;
+    }
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--text);
+      background: var(--surface);
+    }
+    .btn.primary {
+      background: var(--accent);
+      color: #090E18;
+      border-color: var(--accent);
+    }
+    .btn:hover { border-color: var(--accent); }
+
+    section { margin-bottom: 40px; }
+    h2 {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 18px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card img, .card video {
+      width: 100%;
+      border-radius: 6px;
+      display: block;
+      border: 1px solid var(--border);
+      background: #060709;
+    }
+    .card-title { font-weight: 600; font-size: 14.5px; color: var(--text); }
+    .card-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: var(--accent);
+    }
+    .card-desc { font-size: 12.5px; color: var(--muted); }
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="kicker">Portolan · Phase 12.6A · Portable Review Package</div>
+      <h1>Background Art Direction &amp; Direction C Refinement</h1>
+      <p class="sub">
+        4 optimized WebP signature illustrations, 4 independent color themes, 10 rendered 1366×768 views,
+        and a 30 FPS real-time interaction recording — self-contained with local fonts and relative assets.
+      </p>
+    </div>
+    <div class="cta-row">
+      <a class="btn primary" href="./prototypes/direction-c-adaptive.html" target="_blank">Open Interactive Prototype</a>
+      <a class="btn" href="./prototypes/direction-c-adaptive.html?chrome=clean" target="_blank">Open Clean-Chrome View</a>
+    </div>
+  </header>
+
+  <section>
+    <h2>1. Optimized Signature Background Assets (WebP · 1344×756)</h2>
+    <div class="grid-4">
+      <div class="card">
+        <img src="./backgrounds/assets/observatory-dark.webp" alt="Observatory Dark" />
+        <div class="card-title">Dark A — The Observatory</div>
+        <div class="card-meta">43,092 B (42.08 KB) · 3.88 MiB RGBA</div>
+        <div class="card-desc">Cliffside dome, celestial armillary arcs, calm left-hand negative space.</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/assets/midnight-voyage-dark.webp" alt="Midnight Voyage Dark" />
+        <div class="card-title">Dark B — Midnight Voyage</div>
+        <div class="card-meta">29,396 B (28.71 KB) · 3.88 MiB RGBA</div>
+        <div class="card-desc">Full-rigged vessel under Milky Way stars, warm lantern glow on bottom-right.</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/assets/archival-cartographer-light.webp" alt="Archival Cartographer Light" />
+        <div class="card-title">Light A — Archival Cartographer</div>
+        <div class="card-meta">58,986 B (57.60 KB) · 3.88 MiB RGBA</div>
+        <div class="card-desc">Vellum portolan chart, rhumb lines, brass dividers &amp; compass rose.</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/assets/morning-harbour-light.webp" alt="Morning Harbour Light" />
+        <div class="card-title">Light B — Morning Harbour</div>
+        <div class="card-meta">55,604 B (54.30 KB) · 3.88 MiB RGBA</div>
+        <div class="card-desc">Watercolor coastal harbour at dawn with gentle sky/paper negative space.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Real-Time Switching &amp; Interaction Recording (30 FPS)</h2>
+    <div class="card">
+      <video controls preload="metadata" poster="./backgrounds/02-direction-c-observatory.png">
+        <source src="./10-realtime-background-switching.mp4" type="video/mp4" />
+        <source src="../../audit/10-realtime-background-switching.mp4" type="video/mp4" />
+      </video>
+      <div class="card-meta">10-realtime-background-switching.mp4 · 1366×768 · 30.00 FPS · 12.0s</div>
+      <div class="card-desc">
+        Demonstrates Solid → Observatory → Midnight Voyage → Archival Cartographer → Morning Harbour,
+        Header-only vs Full workspace presentation, Intensity/Blur sliders, and clicking <strong>Start</strong>
+        (opening the active study-session drawer without completing the task).
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Rendered 1366×768 Verification Views (10 States)</h2>
+    <div class="grid-2">
+      <div class="card">
+        <img src="./backgrounds/01-direction-c-celestial-solid.png" alt="01 Celestial Solid" />
+        <div class="card-title">01 · Celestial Astrolabe (Solid)</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/02-direction-c-observatory.png" alt="02 Observatory" />
+        <div class="card-title">02 · Celestial + The Observatory</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/03-direction-c-midnight-voyage.png" alt="03 Midnight Voyage" />
+        <div class="card-title">03 · Celestial + Midnight Voyage</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/04-direction-c-archival-solid.png" alt="04 Archival Solid" />
+        <div class="card-title">04 · Archival Portolan (Solid)</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/05-direction-c-archival-cartographer.png" alt="05 Archival Cartographer" />
+        <div class="card-title">05 · Archival + Archival Cartographer</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/06-direction-c-morning-harbour.png" alt="06 Morning Harbour" />
+        <div class="card-title">06 · Archival + Morning Harbour</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/07-obsidian-black-clean.png" alt="07 Obsidian Black" />
+        <div class="card-title">07 · Obsidian Black (Clean Chrome)</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/08-paper-white-clean.png" alt="08 Paper White" />
+        <div class="card-title">08 · Paper White (Clean Chrome)</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/09-appearance-customization-panel.png" alt="09 Appearance Panel" />
+        <div class="card-title">09 · Settings &gt; Appearance Panel</div>
+      </div>
+      <div class="card">
+        <img src="./backgrounds/10-background-presentation-modes.png" alt="10 Presentation Modes" />
+        <div class="card-title">10 · Presentation Modes Comparison</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Portolan · Local-first Personal Engineering Companion</span>
+    <span>All assets relative &amp; offline-ready</span>
+  </footer>
+</body>
+</html>

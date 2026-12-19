@@ -7,56 +7,56 @@
   <style>
     @font-face {
       font-family: 'Cinzel';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/Cinzel-600.woff2') format('woff2');
+      src: url('./fonts/Cinzel-600.woff2') format('woff2');
       font-weight: 600;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Newsreader';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-400.woff2') format('woff2');
+      src: url('./fonts/Newsreader-400.woff2') format('woff2');
       font-weight: 400;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Newsreader';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-600.woff2') format('woff2');
+      src: url('./fonts/Newsreader-600.woff2') format('woff2');
       font-weight: 600;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Plus Jakarta Sans';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-400.woff2') format('woff2');
+      src: url('./fonts/PlusJakartaSans-400.woff2') format('woff2');
       font-weight: 400;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Plus Jakarta Sans';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-500.woff2') format('woff2');
+      src: url('./fonts/PlusJakartaSans-500.woff2') format('woff2');
       font-weight: 500;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'Plus Jakarta Sans';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-600.woff2') format('woff2');
+      src: url('./fonts/PlusJakartaSans-600.woff2') format('woff2');
       font-weight: 600;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'JetBrains Mono';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/JetBrainsMono-400.woff2') format('woff2');
+      src: url('./fonts/JetBrainsMono-400.woff2') format('woff2');
       font-weight: 400;
       font-style: normal;
       font-display: swap;
     }
     @font-face {
       font-family: 'JetBrains Mono';
-      src: url('../../../apps/desktop/src/renderer/assets/fonts/JetBrainsMono-600.woff2') format('woff2');
+      src: url('./fonts/JetBrainsMono-600.woff2') format('woff2');
       font-weight: 600;
       font-style: normal;
       font-display: swap;
@@ -64,41 +64,93 @@
 
     :root {
       --bg-main: #090E18;
-      --bg-rail: #080C14;
+      --bg-rail: #070B13;
       --bg-surface: #111A29;
+      --bg-surface-opaque: #101826;
       --bg-elevated: #182338;
+      --scrim-rgb: 9, 14, 24;
       --accent-primary: #E8B86D;
       --accent-secondary: #87B6F4;
       --text-primary: #F4F1EA;
-      --text-secondary: #B3C0D4;
-      --text-muted: #7E8FA8;
-      --border-hairline: rgba(244, 241, 234, 0.10);
-      --border-strong: rgba(244, 241, 234, 0.18);
+      --text-secondary: #C2CEE0;
+      --text-muted: #8FA0B8;
+      --border-hairline: rgba(244, 241, 234, 0.11);
+      --border-strong: rgba(244, 241, 234, 0.20);
       --success: #4ADE80;
       --warning: #F59E0B;
+      --danger: #F87171;
       --text-on-accent: #090E18;
       --font-display: 'Cinzel', Georgia, serif;
       --font-serif: 'Newsreader', Georgia, serif;
       --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
       --sidebar-w: 208px;
+      --bg-intensity: 0.65;
+      --bg-blur: 0px;
+      --is-dark: 1;
     }
 
     [data-theme="archival"] {
       --bg-main: #FAF7EF;
       --bg-rail: #F2EDDF;
       --bg-surface: #FFFDF8;
+      --bg-surface-opaque: #FFFDF8;
       --bg-elevated: #EFE9DA;
+      --scrim-rgb: 250, 247, 239;
       --accent-primary: #176A62;
       --accent-secondary: #914D24;
       --text-primary: #171512;
-      --text-secondary: #4E463B;
-      --text-muted: #6E6456;
-      --border-hairline: rgba(23, 21, 18, 0.11);
+      --text-secondary: #433C32;
+      --text-muted: #655B4E;
+      --border-hairline: rgba(23, 21, 18, 0.12);
       --border-strong: rgba(23, 21, 18, 0.22);
       --success: #15803D;
       --warning: #B45309;
+      --danger: #B91C1C;
       --text-on-accent: #FFFDF8;
+      --is-dark: 0;
+    }
+
+    [data-theme="obsidian"] {
+      --bg-main: #060709;
+      --bg-rail: #040507;
+      --bg-surface: #0E1117;
+      --bg-surface-opaque: #0E1117;
+      --bg-elevated: #161B24;
+      --scrim-rgb: 6, 7, 9;
+      --accent-primary: #E2C08D;
+      --accent-secondary: #93C5FD;
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --text-muted: #8B97A8;
+      --border-hairline: rgba(248, 250, 252, 0.10);
+      --border-strong: rgba(248, 250, 252, 0.20);
+      --success: #4ADE80;
+      --warning: #FBBF24;
+      --danger: #F87171;
+      --text-on-accent: #060709;
+      --is-dark: 1;
+    }
+
+    [data-theme="paper"] {
+      --bg-main: #FFFFFF;
+      --bg-rail: #F6F7F9;
+      --bg-surface: #FFFFFF;
+      --bg-surface-opaque: #FFFFFF;
+      --bg-elevated: #EEF1F5;
+      --scrim-rgb: 255, 255, 255;
+      --accent-primary: #0F5C55;
+      --accent-secondary: #1D4ED8;
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #55647A;
+      --border-hairline: rgba(15, 23, 42, 0.11);
+      --border-strong: rgba(15, 23, 42, 0.22);
+      --success: #15803D;
+      --warning: #B45309;
+      --danger: #B91C1C;
+      --text-on-accent: #FFFFFF;
+      --is-dark: 0;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -118,6 +170,7 @@
       grid-template-rows: 44px 1fr;
       min-height: 100vh;
       transition: grid-template-columns 180ms ease;
+      position: relative;
     }
     .app-shell.collapsed { --sidebar-w: 56px; }
 
@@ -130,12 +183,13 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 12px 10px;
-      overflow: hidden;
+      position: relative;
+      z-index: 20;
     }
     .sidebar-top {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
     .brand-row {
       display: flex;
@@ -151,13 +205,14 @@
       gap: 9px;
       min-width: 0;
     }
-    .brand-icon { color: var(--accent-primary); flex-shrink: 0; }
+    .brand-icon { flex-shrink: 0; display: block; }
     .wordmark {
       font-family: var(--font-display);
       font-size: 13px;
       font-weight: 600;
       letter-spacing: 0.14em;
       white-space: nowrap;
+      color: var(--text-primary);
     }
     .collapse-btn {
       width: 26px;
@@ -174,6 +229,7 @@
     .collapse-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
 
     .nav-btn {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -188,6 +244,7 @@
       cursor: pointer;
       white-space: nowrap;
       text-align: left;
+      width: 100%;
     }
     .nav-btn:hover { background: var(--bg-surface); color: var(--text-primary); }
     .nav-btn.active {
@@ -197,6 +254,11 @@
       font-weight: 600;
     }
     .nav-btn svg { flex-shrink: 0; }
+    .nav-divider {
+      height: 1px;
+      background: var(--border-hairline);
+      margin: 8px 4px;
+    }
 
     .app-shell.collapsed .wordmark,
     .app-shell.collapsed .nav-label,
@@ -209,7 +271,31 @@
       padding-bottom: 10px;
     }
     .app-shell.collapsed .nav-btn { justify-content: center; padding: 8px 0; }
+    .app-shell.collapsed .nav-btn:hover::after,
+    .app-shell.collapsed .nav-btn:focus-visible::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 52px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      z-index: 50;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.28);
+      pointer-events: none;
+    }
 
+    .sidebar-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
     .sidebar-footer {
       padding: 10px 8px 2px;
       border-top: 1px solid var(--border-hairline);
@@ -238,6 +324,8 @@
       align-items: center;
       justify-content: space-between;
       background: var(--bg-main);
+      position: relative;
+      z-index: 15;
     }
     .topbar-left {
       font-size: 12.5px;
@@ -277,8 +365,9 @@
       padding: 4px 9px;
       border: 1px solid var(--border-hairline);
       border-radius: 999px;
+      background: var(--bg-surface);
     }
-    .theme-btn {
+    .icon-pill-btn {
       border: 1px solid var(--border-strong);
       background: var(--bg-surface);
       color: var(--text-primary);
@@ -288,38 +377,146 @@
       padding: 4px 11px;
       border-radius: 6px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .theme-btn:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+    .icon-pill-btn:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+    .chrome-clean .proto-only { display: none !important; }
 
-    /* Main Canvas */
-    .main-wrap {
+    /* Workspace Canvas + Background Layering */
+    .workspace-stage {
       grid-column: 2;
-      padding: 20px 28px 28px;
+      position: relative;
+      overflow-x: hidden;
+      min-height: calc(100vh - 44px);
+      background: var(--bg-main);
+    }
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .bg-art-img {
+      position: absolute;
+      inset: -16px;
+      width: calc(100% + 32px);
+      height: calc(100% + 32px);
+      object-fit: cover;
+      object-position: right bottom;
+      opacity: var(--bg-intensity);
+      filter: blur(var(--bg-blur));
+      transition: opacity 220ms ease, filter 220ms ease;
+    }
+    .bg-scrim-full {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(
+          90deg,
+          rgba(var(--scrim-rgb), 0.94) 0%,
+          rgba(var(--scrim-rgb), 0.88) 48%,
+          rgba(var(--scrim-rgb), 0.56) 78%,
+          rgba(var(--scrim-rgb), 0.34) 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(var(--scrim-rgb), 0.65) 0%,
+          rgba(var(--scrim-rgb), 0.20) 45%,
+          rgba(var(--scrim-rgb), 0.35) 100%
+        );
+    }
+    .bg-scrim-onboarding {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(
+          90deg,
+          rgba(var(--scrim-rgb), 0.86) 0%,
+          rgba(var(--scrim-rgb), 0.68) 54%,
+          rgba(var(--scrim-rgb), 0.28) 100%
+        );
+    }
+    .bg-motion-shimmer {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      background: radial-gradient(
+        circle at 82% 62%,
+        rgba(232, 184, 109, 0.16) 0%,
+        rgba(135, 182, 244, 0.08) 28%,
+        transparent 62%
+      );
+      pointer-events: none;
+    }
+    .motion-subtle .bg-motion-shimmer {
+      animation: ambientShimmer 14s ease-in-out infinite;
+    }
+    @keyframes ambientShimmer {
+      0%, 100% { opacity: 0.25; transform: scale(1); }
+      50% { opacity: 0.72; transform: scale(1.04); }
+    }
+
+    .main-wrap {
+      position: relative;
+      z-index: 2;
+      padding: 18px 28px 28px;
       max-width: 1140px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
     }
 
-    /* Expressive Top Welcome & Horizon Strip with 96px Companion Meridian */
+    /* Expressive Top Welcome & Horizon Strip */
     .welcome-strip {
       position: relative;
       overflow: hidden;
       border-radius: 11px;
       border: 1px solid var(--border-strong);
       background: var(--bg-surface);
-      padding: 18px 24px;
+      padding: 16px 22px;
       display: grid;
       grid-template-columns: 1fr auto;
       gap: 20px;
       align-items: center;
     }
+    .welcome-strip.exam-compact {
+      padding: 13px 20px;
+    }
+    .strip-art-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: right center;
+      opacity: var(--bg-intensity);
+      filter: blur(var(--bg-blur));
+      pointer-events: none;
+      z-index: 0;
+    }
+    .strip-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        rgba(var(--scrim-rgb), 0.95) 0%,
+        rgba(var(--scrim-rgb), 0.88) 50%,
+        rgba(var(--scrim-rgb), 0.52) 82%,
+        rgba(var(--scrim-rgb), 0.35) 100%
+      );
+    }
     .strip-engraving {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      opacity: 0.16;
+      opacity: 0.14;
       color: var(--accent-primary);
+      z-index: 0;
     }
     .strip-left { position: relative; z-index: 1; }
     .strip-kicker {
@@ -328,32 +525,40 @@
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--accent-primary);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       display: flex;
       align-items: center;
       gap: 10px;
     }
     .exam-badge {
-      background: color-mix(in srgb, var(--warning) 18%, transparent);
+      background: color-mix(in srgb, var(--warning) 18%, var(--bg-surface-opaque));
       color: var(--warning);
-      border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+      border: 1px solid color-mix(in srgb, var(--warning) 42%, transparent);
       padding: 2px 8px;
       border-radius: 4px;
       font-weight: 600;
     }
     h1.greeting {
       font-family: var(--font-serif);
-      font-size: 28px;
+      font-size: 27px;
       font-weight: 600;
-      line-height: 1.18;
+      line-height: 1.16;
       letter-spacing: -0.02em;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
+    }
+    .welcome-strip.exam-compact h1.greeting {
+      font-size: 24px;
+      margin-bottom: 3px;
     }
     .strip-sub {
       font-size: 13.5px;
       color: var(--text-secondary);
       max-width: 58ch;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+    }
+    .welcome-strip.exam-compact .strip-sub {
+      margin-bottom: 8px;
+      font-size: 13px;
     }
     .primary-cta {
       border: none;
@@ -377,12 +582,12 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      padding-left: 18px;
+      padding: 8px 12px 8px 16px;
       border-left: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      background: rgba(var(--scrim-rgb), 0.72);
     }
-    .meridian-note {
-      max-width: 190px;
-    }
+    .meridian-note { max-width: 192px; }
     .meridian-tag {
       font-family: var(--font-mono);
       font-size: 10.5px;
@@ -401,8 +606,20 @@
     .working-plane {
       display: grid;
       grid-template-columns: 62% 1fr;
-      gap: 32px;
+      gap: 28px;
       align-items: start;
+    }
+    .study-plane {
+      background: rgba(var(--scrim-rgb), 0.78);
+      border-radius: 10px;
+      padding: 14px 16px;
+      border: 1px solid var(--border-hairline);
+    }
+    .bg-solid .study-plane,
+    .bg-header .study-plane {
+      background: transparent;
+      border-color: transparent;
+      padding: 0;
     }
 
     /* 62% Today's Study Plan */
@@ -410,11 +627,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 12px;
       margin-bottom: 8px;
+      flex-wrap: wrap;
     }
     .budget-nums {
       display: flex;
-      gap: 18px;
+      gap: 14px;
       font-family: var(--font-mono);
       font-size: 12.5px;
       font-variant-numeric: tabular-nums;
@@ -424,28 +643,54 @@
     .budget-nums .buffer strong { color: var(--accent-secondary); }
     .budget-nums .buffer.over strong { color: var(--warning); }
     .budget-fill.over { background: var(--warning); }
-    .presets { display: flex; gap: 5px; }
+    .presets { display: flex; align-items: center; gap: 5px; }
     .preset-btn {
       font-family: var(--font-mono);
       font-size: 11px;
       padding: 3px 8px;
       border-radius: 5px;
       border: 1px solid var(--border-hairline);
-      background: transparent;
+      background: var(--bg-surface-opaque);
       color: var(--text-muted);
       cursor: pointer;
     }
     .preset-btn.active {
       border-color: var(--accent-primary);
       color: var(--accent-primary);
-      background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+      background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface-opaque));
     }
+    .custom-min-wrap {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-hairline);
+      border-radius: 5px;
+      background: var(--bg-surface-opaque);
+      padding: 2px 6px;
+      gap: 3px;
+    }
+    .custom-min-wrap:focus-within { border-color: var(--accent-primary); }
+    .custom-min-input {
+      width: 38px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-align: right;
+      outline: none;
+    }
+    .custom-min-unit {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
     .budget-bar {
       height: 5px;
       border-radius: 999px;
       background: var(--bg-elevated);
       overflow: hidden;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .budget-fill {
       height: 100%;
@@ -460,30 +705,28 @@
       color: var(--text-muted);
       letter-spacing: 0.03em;
       text-transform: uppercase;
-      margin: 14px 0 6px;
+      margin: 12px 0 6px;
       display: flex;
       justify-content: space-between;
     }
-    .plan-list {
-      border-top: 1px solid var(--border-hairline);
-    }
+    .plan-list { border-top: 1px solid var(--border-hairline); }
     .plan-row {
       display: grid;
-      grid-template-columns: 20px 1fr auto auto auto;
+      grid-template-columns: 20px 1fr auto auto auto auto;
       align-items: center;
-      gap: 12px;
-      padding: 12px 0;
+      gap: 10px;
+      padding: 11px 0;
       border-bottom: 1px solid var(--border-hairline);
       transition: opacity 150ms ease;
     }
-    .plan-row.done { opacity: 0.55; }
+    .plan-row.done { opacity: 0.56; }
     .plan-row.done .row-title { text-decoration: line-through; }
     .row-check {
       width: 17px;
       height: 17px;
       border-radius: 4px;
       border: 1.5px solid var(--border-strong);
-      background: transparent;
+      background: var(--bg-surface-opaque);
       display: grid;
       place-items: center;
       cursor: pointer;
@@ -493,15 +736,8 @@
       background: var(--accent-primary);
       border-color: var(--accent-primary);
     }
-    .row-title {
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--text-primary);
-    }
-    .row-ctx {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
+    .row-title { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+    .row-ctx { font-size: 12px; color: var(--text-muted); }
     .row-dur {
       font-family: var(--font-mono);
       font-size: 12px;
@@ -510,7 +746,7 @@
     }
     .row-act {
       border: 1px solid var(--border-strong);
-      background: transparent;
+      background: var(--bg-surface-opaque);
       color: var(--text-primary);
       font-family: var(--font-sans);
       font-size: 12px;
@@ -525,39 +761,96 @@
       color: var(--text-on-accent);
       font-weight: 600;
     }
-    .row-more {
-      width: 26px;
-      height: 26px;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
+    .row-details-btn {
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface-opaque);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 8px;
       border-radius: 5px;
       cursor: pointer;
-      font-size: 15px;
-      line-height: 1;
+      white-space: nowrap;
     }
-    .row-more:hover { background: var(--bg-surface); color: var(--text-primary); }
+    .row-details-btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
     .row-drawer {
       grid-column: 2 / -1;
-      padding: 8px 12px;
+      padding: 10px 12px;
       margin-top: 4px;
-      background: var(--bg-surface);
+      background: var(--bg-surface-opaque);
       border-left: 2px solid var(--accent-primary);
       border-radius: 0 6px 6px 0;
       font-size: 12.5px;
       color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Active Study Session Workflow Drawer */
+    .session-drawer {
+      background: var(--bg-surface-opaque);
+      border: 1px solid var(--accent-primary);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    }
+    .session-kicker {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-primary);
+    }
+    .session-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .session-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .session-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .session-timer {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent-primary);
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
     }
 
     /* 38% Progressive-Disclosure Contextual Column */
     .context-col {
       border-left: 1px solid var(--border-hairline);
-      padding-left: 24px;
+      padding: 12px 16px 12px 20px;
       display: flex;
       flex-direction: column;
+      background: rgba(var(--scrim-rgb), 0.84);
+      border-radius: 10px;
+    }
+    .bg-solid .context-col,
+    .bg-header .context-col {
+      background: transparent;
+      border-radius: 0;
+      padding: 0 0 0 24px;
     }
     .ctx-accordion {
       border-bottom: 1px solid var(--border-hairline);
-      padding: 11px 0;
+      padding: 10px 0;
     }
     .ctx-accordion:first-child { padding-top: 0; }
     .ctx-accordion:last-child { border-bottom: none; }
@@ -592,17 +885,8 @@
       font-size: 12.5px;
       color: var(--text-secondary);
     }
-    .ctx-item {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .ctx-meta {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
+    .ctx-item { display: flex; justify-content: space-between; gap: 8px; }
+    .ctx-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); white-space: nowrap; }
 
     /* New State Onboarding */
     .onboard-grid {
@@ -614,8 +898,8 @@
       text-align: left;
       padding: 16px;
       border-radius: 9px;
-      border: 1px solid var(--border-hairline);
-      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-opaque);
       color: var(--text-primary);
       cursor: pointer;
     }
@@ -625,35 +909,173 @@
     .skip-row { display: flex; justify-content: flex-end; margin-top: 10px; }
     .skip-btn {
       border: none;
-      background: transparent;
-      color: var(--text-muted);
+      background: var(--bg-surface-opaque);
+      padding: 4px 10px;
+      border-radius: 5px;
+      color: var(--text-secondary);
       font-size: 12.5px;
       text-decoration: underline;
       cursor: pointer;
     }
-    :focus-visible {
-      outline: 2px solid var(--accent-primary);
-      outline-offset: 2px;
+
+    /* Settings > Appearance Drawer / Modal */
+    .appearance-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.48);
+      z-index: 40;
+      display: flex;
+      justify-content: flex-end;
     }
+    .appearance-panel {
+      width: 440px;
+      max-width: 94vw;
+      height: 100%;
+      background: var(--bg-surface-opaque);
+      border-left: 1px solid var(--border-strong);
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.35);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .panel-title { font-family: var(--font-serif); font-size: 19px; font-weight: 600; }
+    .panel-sub { font-size: 12px; color: var(--text-muted); }
+    .setting-block { display: flex; flex-direction: column; gap: 8px; }
+    .setting-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .swatch-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+    }
+    .swatch-btn.active { border-color: var(--accent-primary); box-shadow: 0 0 0 1px var(--accent-primary); }
+    .swatch-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+    .bg-thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .bg-thumb-btn {
+      border: 1px solid var(--border-hairline);
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      padding: 5px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .bg-thumb-btn.active { border-color: var(--accent-primary); box-shadow: 0 0 0 1px var(--accent-primary); }
+    .bg-thumb-preview {
+      width: 100%;
+      height: 52px;
+      border-radius: 4px;
+      object-fit: cover;
+      background: var(--bg-main);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .bg-thumb-name { font-size: 11px; font-weight: 500; line-height: 1.2; }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent-primary); }
+    .slider-val { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); min-width: 40px; text-align: right; }
+    .upload-box {
+      border: 1px dashed var(--border-strong);
+      border-radius: 7px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg-elevated);
+    }
+    .upload-msg { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+    .upload-msg.ok { color: var(--success); }
+    .upload-msg.err { color: var(--danger); }
+
+    /* Undo Toast */
+    .undo-toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      z-index: 60;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 9px 14px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition: none !important;
-        animation: none !important;
-      }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
 <body data-theme="celestial">
   <div class="app-shell" id="appShell">
-    <!-- Collapsible 208px / 56px Sidebar -->
+    <!-- Approved 6-Workspace Shell + Settings -->
     <aside class="sidebar" aria-label="Workspace navigation">
       <div class="sidebar-top">
         <div class="brand-row">
           <div class="brand-left">
-            <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-              <circle cx="12" cy="12" r="9" />
-              <polygon points="12,5 14.5,12 12,19 9.5,12" fill="currentColor" opacity="0.85" />
-              <circle cx="12" cy="12" r="2" fill="var(--bg-rail)" />
+            <svg class="brand-icon" width="22" height="22" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+              <path d="M40 10 L49 52 L40 118 L31 52 Z" fill="var(--accent-primary)"/>
+              <circle cx="40" cy="52" r="5" fill="var(--bg-rail)"/>
+              <path d="M46 22 C74 22 96 34 102 52 C82 54 62 56 49 62 C50 48 49 34 46 22 Z" fill="var(--text-primary)"/>
+              <path d="M49 68 C67 60 85 57 101 56 C91 74 71 84 44 86 C46 79 48 73 49 68 Z" fill="var(--text-primary)" opacity="0.94"/>
             </svg>
             <span class="wordmark">PORTOLAN</span>
           </div>
@@ -663,60 +1085,112 @@
             </svg>
           </button>
         </div>
-        <button class="nav-btn active">
+
+        <button class="nav-btn active" data-ws="compass" data-tooltip="Compass">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5L15.5 8.5Z"/></svg>
-          <span class="nav-label">Daily Compass</span>
+          <span class="nav-label">Compass</span>
         </button>
-        <button class="nav-btn">
+        <button class="nav-btn" data-ws="courses" data-tooltip="Courses">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span class="nav-label">Courses</span>
         </button>
-        <button class="nav-btn">
+        <button class="nav-btn" data-ws="practice" data-tooltip="Practice">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-          <span class="nav-label">Coding Practice</span>
+          <span class="nav-label">Practice</span>
         </button>
-        <button class="nav-btn">
+        <button class="nav-btn" data-ws="projects" data-tooltip="Projects">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          <span class="nav-label">Engineering Projects</span>
+          <span class="nav-label">Projects</span>
         </button>
-        <button class="nav-btn">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
-          <span class="nav-label">Learning Progress</span>
+        <button class="nav-btn" data-ws="career" data-tooltip="Career & Radar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2l3 7h7l-5.5 4 2 7L12 16l-6.5 4 2-7L2 9h7z"/></svg>
+          <span class="nav-label">Career &amp; Radar</span>
+        </button>
+        <button class="nav-btn" data-ws="companion" data-tooltip="Companion">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)"/></svg>
+          <span class="nav-label">Companion</span>
+        </button>
+
+        <div class="nav-divider"></div>
+        <button class="nav-btn" id="openSettingsBtn" data-tooltip="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="nav-label">Settings</span>
         </button>
       </div>
-      <div class="sidebar-footer">
-        <span class="offline-dot"></span>
-        <span class="sidebar-footer-text">Offline · Stored locally</span>
+
+      <div class="sidebar-bottom">
+        <div class="sidebar-footer">
+          <span class="offline-dot"></span>
+          <span class="sidebar-footer-text">Offline · Stored locally</span>
+        </div>
       </div>
     </aside>
 
     <header class="topbar">
       <div class="topbar-left">
-        <strong>Daily Compass</strong>
+        <strong id="topbarWorkspace">Daily Compass</strong>
         <span>·</span>
         <span>Smarak · B.Tech CSE · Semester 3</span>
       </div>
       <div class="topbar-right">
-        <div class="seg-group" role="group" aria-label="Prototype state">
+        <div class="seg-group proto-only" role="group" aria-label="Prototype state">
           <button class="seg-btn" data-state-btn="new">New</button>
           <button class="seg-btn active" data-state-btn="populated">Populated</button>
           <button class="seg-btn" data-state-btn="exam">Exam</button>
         </div>
         <span class="status-pill">Offline</span>
-        <button class="theme-btn" id="themeToggle">Archival theme</button>
+        <button class="icon-pill-btn" id="appearanceQuickBtn">Appearance</button>
       </div>
     </header>
 
-    <main class="main-wrap" id="mainWrap"></main>
+    <div class="workspace-stage" id="workspaceStage">
+      <div class="bg-layer" id="bgLayer"></div>
+      <main class="main-wrap" id="mainWrap"></main>
+    </div>
   </div>
+
+  <div id="appearanceRoot"></div>
+  <div id="toastRoot"></div>
 
   <script>
     const params = new URLSearchParams(window.location.search);
-    let currentTheme = params.get('theme') === 'archival' ? 'archival' : 'celestial';
+
+    const THEMES = {
+      celestial: { label: 'Celestial Astrolabe', bg: '#090E18', accent: '#E8B86D', defaultArt: 'observatory' },
+      archival: { label: 'Archival Portolan', bg: '#FAF7EF', accent: '#176A62', defaultArt: 'archival-cartographer' },
+      obsidian: { label: 'Obsidian Black', bg: '#060709', accent: '#E2C08D', defaultArt: 'midnight-voyage' },
+      paper: { label: 'Paper White', bg: '#FFFFFF', accent: '#0F5C55', defaultArt: 'morning-harbour' }
+    };
+
+    const BACKGROUNDS = {
+      solid: { label: 'Solid', src: null },
+      observatory: { label: 'Observatory', src: '../backgrounds/assets/observatory-dark.webp' },
+      'midnight-voyage': { label: 'Midnight Voyage', src: '../backgrounds/assets/midnight-voyage-dark.webp' },
+      'archival-cartographer': { label: 'Archival Cartographer', src: '../backgrounds/assets/archival-cartographer-light.webp' },
+      'morning-harbour': { label: 'Morning Harbour', src: '../backgrounds/assets/morning-harbour-light.webp' },
+      custom: { label: 'Custom Import', src: null }
+    };
+
+    let currentTheme = THEMES[params.get('theme')] ? params.get('theme') : 'celestial';
+    let currentBg = BACKGROUNDS[params.get('bg')] ? params.get('bg') : 'observatory';
+    let lastArtBg = currentBg === 'solid' ? THEMES[currentTheme].defaultArt : currentBg;
+    let bgMode = ['header', 'full', 'onboarding'].includes(params.get('mode')) ? params.get('mode') : 'full';
+    let bgIntensity = params.get('intensity') ? Math.max(10, Math.min(100, Number(params.get('intensity')))) : 70;
+    let bgBlur = params.get('blur') ? Math.max(0, Math.min(16, Number(params.get('blur')))) : 0;
+    let bgMotion = params.get('motion') === 'subtle' ? 'subtle' : 'static';
     let currentState = ['new', 'populated', 'exam'].includes(params.get('state')) ? params.get('state') : 'populated';
+    let cleanChrome = params.get('chrome') === 'clean';
+    let appearanceOpen = params.get('panel') === 'appearance';
+
+    let currentWorkspace = 'compass';
     let sessionWindow = 90;
     let expandedRow = null;
-    let openAccordions = { reviews: true, assignments: true, saved: false, session: true };
+    let activeSessionTaskId = null;
+    let openAccordions = { reviews: true, assignments: true, saved: false, progress: true };
+    let customUploadMsg = 'Supports WebP, PNG, JPG · Max 5 MB · Min 800×450';
+    let customUploadStatus = '';
+    let undoTimer = null;
+    let lastToggledTask = null;
 
     const tasksByState = {
       populated: [
@@ -733,8 +1207,9 @@
     };
 
     function renderCompanionMeridian(isCelebrating) {
-      const brass = currentTheme === 'archival' ? '#9C6223' : '#D4A373';
-      const brassHi = currentTheme === 'archival' ? '#C07F35' : '#F2C984';
+      const isLight = currentTheme === 'archival' || currentTheme === 'paper';
+      const brass = isLight ? '#9C6223' : '#D4A373';
+      const brassHi = isLight ? '#C07F35' : '#F2C984';
       const face = '#101521';
       const eye = '#F4F1EA';
       const pennant = '#1D3B72';
@@ -759,7 +1234,8 @@
     }
 
     function renderStripEngraving() {
-      if (currentTheme === 'celestial') {
+      const isDark = currentTheme === 'celestial' || currentTheme === 'obsidian';
+      if (isDark) {
         return `
           <svg class="strip-engraving" viewBox="0 0 900 180" preserveAspectRatio="xMidYMid slice" fill="none">
             <circle cx="760" cy="90" r="110" stroke="currentColor" stroke-width="0.9" stroke-dasharray="3 4"/>
@@ -779,53 +1255,118 @@
       `;
     }
 
-    function applyTheme() {
+    function applyVisualTokens() {
       document.body.setAttribute('data-theme', currentTheme);
-      document.getElementById('themeToggle').textContent =
-        currentTheme === 'celestial' ? 'Archival theme' : 'Celestial theme';
+      document.body.classList.toggle('chrome-clean', cleanChrome);
+      document.documentElement.style.setProperty('--bg-intensity', (bgIntensity / 100).toFixed(2));
+      document.documentElement.style.setProperty('--bg-blur', `${bgBlur}px`);
+
+      const stage = document.getElementById('workspaceStage');
+      stage.classList.remove('bg-solid', 'bg-header', 'bg-full', 'bg-onboarding', 'motion-subtle');
+      const artSrc = BACKGROUNDS[currentBg]?.src;
+      if (!artSrc) {
+        stage.classList.add('bg-solid');
+      } else {
+        stage.classList.add(`bg-${bgMode}`);
+        if (bgMotion === 'subtle') stage.classList.add('motion-subtle');
+      }
+
+      const bgLayer = document.getElementById('bgLayer');
+      if (artSrc && (bgMode === 'full' || bgMode === 'onboarding')) {
+        bgLayer.innerHTML = `
+          <img class="bg-art-img" src="${artSrc}" alt="" />
+          <div class="${bgMode === 'onboarding' ? 'bg-scrim-onboarding' : 'bg-scrim-full'}"></div>
+          <div class="bg-motion-shimmer"></div>
+        `;
+      } else {
+        bgLayer.innerHTML = '';
+      }
     }
 
+    const WORKSPACE_TITLES = {
+      compass: 'Daily Compass',
+      courses: 'Courses & Syllabi',
+      practice: 'DSA Practice',
+      projects: 'Project Studio',
+      career: 'Career & Radar',
+      companion: 'Companion — Meridian'
+    };
+
     function render() {
-      applyTheme();
+      applyVisualTokens();
       document.querySelectorAll('[data-state-btn]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.stateBtn === currentState);
       });
+      document.querySelectorAll('.nav-btn[data-ws]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.ws === currentWorkspace);
+      });
+      const topbarTitle = document.getElementById('topbarWorkspace');
+      if (topbarTitle) topbarTitle.textContent = WORKSPACE_TITLES[currentWorkspace] || 'Daily Compass';
 
       const wrap = document.getElementById('mainWrap');
-      const tasks = tasksByState[currentState];
+      if (currentWorkspace !== 'compass') {
+        wrap.innerHTML = `
+          <section class="welcome-strip">
+            ${renderStripEngraving()}
+            <div class="strip-left">
+              <div class="strip-kicker"><span>${WORKSPACE_TITLES[currentWorkspace]} · Offline Workspace</span></div>
+              <h1 class="greeting">${WORKSPACE_TITLES[currentWorkspace]}</h1>
+              <p class="strip-sub">Navigation shell preview — all 6 Portolan workspaces share the same independent theme and background atmosphere.</p>
+              <button class="primary-cta" onclick="switchWorkspace('compass')">Return to Daily Compass</button>
+            </div>
+            <div class="strip-meridian">
+              ${renderCompanionMeridian(false)}
+              <div class="meridian-note">
+                <div class="meridian-tag">Meridian · Ready</div>
+                <p class="meridian-text">Theme and background settings persist across every workspace.</p>
+              </div>
+            </div>
+          </section>
+        `;
+        renderAppearancePanel();
+        return;
+      }
+      const effectiveState = bgMode === 'onboarding' ? 'new' : currentState;
+      const tasks = tasksByState[effectiveState];
       const remainingMin = tasks.filter(t => !t.done).reduce((s, t) => s + t.duration, 0);
       const bufferMin = sessionWindow - remainingMin;
-      const fillPct = Math.min(100, Math.round((remainingMin / sessionWindow) * 100));
+      const fillPct = Math.min(100, Math.round((remainingMin / Math.max(1, sessionWindow)) * 100));
       const allDone = tasks.length > 0 && tasks.every(t => t.done);
-      const isExam = currentState === 'exam';
+      const isExam = effectiveState === 'exam';
       const nextTask = tasks.find(t => !t.done);
+      const artSrc = BACKGROUNDS[currentBg]?.src;
 
-      const ctaLabel = currentState === 'new'
+      const ctaLabel = effectiveState === 'new'
         ? 'Import my courses'
         : nextTask
         ? `Start ${nextTask.title}`
         : 'Review completed session';
 
+      const stripBgHtml = artSrc && bgMode === 'header'
+        ? `<img class="strip-art-bg" src="${artSrc}" alt="" /><div class="strip-scrim"></div>`
+        : '';
+
       const stripHtml = `
-        <section class="welcome-strip">
+        <section class="welcome-strip ${isExam ? 'exam-compact' : ''}">
+          ${stripBgHtml}
           ${renderStripEngraving()}
           <div class="strip-left">
             <div class="strip-kicker">
-              ${currentState === 'new'
+              ${effectiveState === 'new'
                 ? '<span>Semester 3 · Getting Started</span>'
                 : isExam
-                ? '<span>Daily Compass</span><span class="exam-badge">DSA practical examination in 2 days</span>'
+                ? '<span>Daily Compass</span><span class="exam-badge">DSA practical exam in 2 days</span>'
                 : '<span>Daily Compass · Semester 3</span>'}
             </div>
-            <h1 class="greeting">${currentState === 'new' ? 'Welcome aboard. Where would you like to begin?' : 'Good morning, Smarak'}</h1>
+            <h1 class="greeting">${effectiveState === 'new' ? 'Welcome aboard. Where would you like to begin?' : 'Good morning, Smarak'}</h1>
             <p class="strip-sub">${
-              currentState === 'new'
+              effectiveState === 'new'
                 ? 'Your offline workspace is ready. Start with your courses, an upcoming exam, coding practice, or projects.'
                 : isExam
-                ? 'Prioritizing linked lists and hashing revision ahead of your DSA practical examination.'
+                ? 'Prioritizing linked lists &amp; hashing drills ahead of your DSA practical.'
                 : `${sessionWindow} minutes available today — ${remainingMin} min planned across due &amp; recommended study blocks.`
             }</p>
-            <button class="primary-cta" onclick="${currentState === 'new' ? "switchState('populated')" : nextTask ? `toggleTask('${nextTask.id}')` : "switchState('populated')"}">
+            <button class="primary-cta" onclick="${effectiveState === 'new' ? "switchState('populated')" : nextTask ? `startStudySession('${nextTask.id}')` : "switchState('populated')"}">
               ${ctaLabel}
             </button>
           </div>
@@ -834,7 +1375,7 @@
             <div class="meridian-note">
               <div class="meridian-tag">Meridian · ${allDone ? 'Celebrating' : isExam ? 'Exam Prep' : 'Guiding'}</div>
               <p class="meridian-text">${
-                currentState === 'new'
+                effectiveState === 'new'
                   ? 'Pick any path below or skip straight into your daily plan.'
                   : allDone
                   ? 'All planned blocks done. Great focus today.'
@@ -847,7 +1388,23 @@
         </section>
       `;
 
-      if (currentState === 'new') {
+      const activeTask = tasks.find(t => t.id === activeSessionTaskId);
+      const sessionDrawerHtml = activeTask ? `
+        <section class="session-drawer" aria-label="Active study session">
+          <div>
+            <div class="session-kicker">Active Study Session · Focus Mode</div>
+            <div class="session-title">${activeTask.title}</div>
+            <div class="session-meta">${activeTask.context} — ${activeTask.detail}</div>
+          </div>
+          <div class="session-actions">
+            <span class="session-timer">${activeTask.duration}:00</span>
+            <button class="row-act primary" onclick="completeFromSession('${activeTask.id}')">Mark Complete</button>
+            <button class="row-act" onclick="closeStudySession()">End Session</button>
+          </div>
+        </section>
+      ` : '';
+
+      if (effectiveState === 'new') {
         wrap.innerHTML = `
           ${stripHtml}
           <section>
@@ -874,6 +1431,7 @@
             </div>
           </section>
         `;
+        renderAppearancePanel();
         return;
       }
 
@@ -883,7 +1441,7 @@
 
       const renderRow = (t) => `
         <div class="plan-row ${t.done ? 'done' : ''}">
-          <button class="row-check" onclick="toggleTask('${t.id}')" aria-label="Complete ${t.title}">
+          <button class="row-check" onclick="toggleTask('${t.id}')" aria-label="Mark ${t.title} complete">
             ${t.done ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
           </button>
           <div>
@@ -891,29 +1449,40 @@
             <div class="row-ctx">${t.context}</div>
           </div>
           <span class="row-dur">${t.duration} min</span>
-          <button class="row-act ${t.id === firstOpenId ? 'primary' : ''}" onclick="toggleTask('${t.id}')">
-            ${t.done ? 'Done' : t.id === firstOpenId ? 'Start' : 'Open'}
+          <button class="row-act ${t.id === firstOpenId ? 'primary' : ''}" onclick="${t.id === firstOpenId ? `startStudySession('${t.id}')` : `openMaterialDrawer('${t.id}')`}">
+            ${t.done ? 'Review' : t.id === firstOpenId ? 'Start' : 'Open'}
           </button>
-          <button class="row-more" onclick="toggleDrawer('${t.id}')" aria-label="More details for ${t.title}" aria-expanded="${expandedRow === t.id}" title="Show task details">⋯</button>
-          ${expandedRow === t.id ? `<div class="row-drawer">${t.detail}</div>` : ''}
+          <button class="row-details-btn" onclick="toggleDrawer('${t.id}')" aria-expanded="${expandedRow === t.id}">
+            Details ${expandedRow === t.id ? '▴' : '▾'}
+          </button>
+          ${expandedRow === t.id ? `
+            <div class="row-drawer">
+              <span>${t.detail}</span>
+              <button class="row-act" onclick="startStudySession('${t.id}')">Launch Session</button>
+            </div>
+          ` : ''}
         </div>
       `;
 
       wrap.innerHTML = `
         ${stripHtml}
+        ${sessionDrawerHtml}
         <section class="working-plane">
-          <!-- 62% Today's Study Plan -->
-          <div>
+          <div class="study-plane">
             <div class="budget-header">
               <div class="budget-nums">
                 <span><strong>${sessionWindow} min</strong> available</span>
                 <span class="planned"><strong>${remainingMin} min</strong> planned</span>
-                <span class="buffer ${bufferMin < 0 ? 'over' : ''}"><strong>${bufferMin < 0 ? `${Math.abs(bufferMin)} min` : `${bufferMin} min`}</strong> ${bufferMin < 0 ? 'over' : 'buffer'}</span>
+                <span class="buffer ${bufferMin < 0 ? 'over' : ''}"><strong>${Math.abs(bufferMin)} min</strong> ${bufferMin < 0 ? 'over' : 'buffer'}</span>
               </div>
               <div class="presets">
                 ${[60, 90, 120].map(w => `
                   <button class="preset-btn ${sessionWindow === w ? 'active' : ''}" onclick="setWindow(${w})">${w}m</button>
                 `).join('')}
+                <label class="custom-min-wrap" title="Custom session minutes">
+                  <input class="custom-min-input" type="number" min="15" max="360" step="5" value="${sessionWindow}" aria-label="Custom session minutes" onchange="setCustomWindow(this.value)" />
+                  <span class="custom-min-unit">m</span>
+                </label>
               </div>
             </div>
             <div class="budget-bar"><div class="budget-fill ${bufferMin < 0 ? 'over' : ''}" style="width:${fillPct}%"></div></div>
@@ -925,7 +1494,6 @@
             <div class="plan-list">${recTasks.map(renderRow).join('')}</div>
           </div>
 
-          <!-- 38% Progressive-Disclosure Contextual Column -->
           <aside class="context-col">
             <div class="ctx-accordion">
               <button class="ctx-trigger" onclick="toggleAcc('reviews')" aria-expanded="${openAccordions.reviews}">
@@ -969,39 +1537,288 @@
             </div>
 
             <div class="ctx-accordion">
-              <button class="ctx-trigger" onclick="toggleAcc('session')" aria-expanded="${openAccordions.session}">
-                <span>Activity</span>
-                <span class="ctx-right">Recent ▾</span>
+              <button class="ctx-trigger" onclick="toggleAcc('progress')" aria-expanded="${openAccordions.progress}">
+                <span>Learning Progress</span>
+                <span class="ctx-right">Overview ▾</span>
               </button>
-              ${openAccordions.session ? `
+              ${openAccordions.progress ? `
                 <div class="ctx-body">
                   <div class="ctx-item"><span>Previous study session</span><span class="ctx-meta">MCSD Unit 10</span></div>
+                  <div class="ctx-item"><span>Independent mastery</span><span class="ctx-meta">64% verified</span></div>
                 </div>
               ` : ''}
             </div>
           </aside>
         </section>
       `;
+
+      renderAppearancePanel();
     }
 
-    window.toggleTask = (id) => {
-      const t = tasksByState[currentState].find(x => x.id === id);
-      if (t) { t.done = !t.done; render(); }
+    function renderAppearancePanel() {
+      const root = document.getElementById('appearanceRoot');
+      if (!appearanceOpen) { root.innerHTML = ''; return; }
+
+      const isIllustrated = currentBg !== 'solid';
+      root.innerHTML = `
+        <div class="appearance-backdrop" onclick="if(event.target===this) closeAppearance()">
+          <aside class="appearance-panel" role="dialog" aria-label="Settings — Appearance">
+            <div class="panel-head">
+              <div>
+                <div class="panel-title">Appearance &amp; Atmosphere</div>
+                <div class="panel-sub">Themes &amp; background artwork operate independently</div>
+              </div>
+              <button class="row-act" onclick="closeAppearance()">Done</button>
+            </div>
+
+            <div class="setting-block">
+              <div class="setting-label-row"><span>Color Theme</span></div>
+              <div class="theme-grid">
+                ${Object.entries(THEMES).map(([id, t]) => `
+                  <button class="swatch-btn ${currentTheme === id ? 'active' : ''}" onclick="setTheme('${id}')">
+                    <span class="swatch-dot" style="background:${t.bg}; border-color:${t.accent}; box-shadow: inset 0 0 0 3px ${t.accent}33;"></span>
+                    <span>${t.label}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="setting-block">
+              <div class="setting-label-row">
+                <span>Background Mode</span>
+                <div class="seg-group">
+                  <button class="seg-btn ${!isIllustrated ? 'active' : ''}" onclick="toggleIllustrated(false)">Solid</button>
+                  <button class="seg-btn ${isIllustrated ? 'active' : ''}" onclick="toggleIllustrated(true)">Illustrated</button>
+                </div>
+              </div>
+              <div class="bg-thumb-grid">
+                ${Object.entries(BACKGROUNDS).map(([id, b]) => `
+                  <button class="bg-thumb-btn ${currentBg === id ? 'active' : ''}" onclick="setBackground('${id}')">
+                    ${b.src
+                      ? `<img class="bg-thumb-preview" src="${b.src}" alt="${b.label}" />`
+                      : `<div class="bg-thumb-preview">${id === 'solid' ? 'Solid' : 'Custom'}</div>`}
+                    <span class="bg-thumb-name">${b.label}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="setting-block">
+              <div class="setting-label-row"><span>Presentation</span></div>
+              <div class="seg-group" style="width:100%;">
+                <button class="seg-btn ${bgMode === 'header' ? 'active' : ''}" style="flex:1;" onclick="setBgMode('header')">Header-only</button>
+                <button class="seg-btn ${bgMode === 'full' ? 'active' : ''}" style="flex:1;" onclick="setBgMode('full')">Full workspace</button>
+                <button class="seg-btn ${bgMode === 'onboarding' ? 'active' : ''}" style="flex:1;" onclick="setBgMode('onboarding')">Onboarding</button>
+              </div>
+            </div>
+
+            <div class="setting-block">
+              <div class="setting-label-row"><span>Artwork Intensity</span></div>
+              <div class="slider-row">
+                <input type="range" id="intensitySlider" min="10" max="100" value="${bgIntensity}" oninput="setIntensity(this.value)" />
+                <span class="slider-val" id="intensityVal">${bgIntensity}%</span>
+              </div>
+              <div class="setting-label-row" style="margin-top:4px;"><span>Backdrop Blur</span></div>
+              <div class="slider-row">
+                <input type="range" id="blurSlider" min="0" max="16" value="${bgBlur}" oninput="setBlur(this.value)" />
+                <span class="slider-val" id="blurVal">${bgBlur}px</span>
+              </div>
+            </div>
+
+            <div class="setting-block">
+              <div class="setting-label-row">
+                <span>Ambient Motion</span>
+                <div class="seg-group">
+                  <button class="seg-btn ${bgMotion === 'static' ? 'active' : ''}" onclick="setMotion('static')">Static</button>
+                  <button class="seg-btn ${bgMotion === 'subtle' ? 'active' : ''}" onclick="setMotion('subtle')">Subtle</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-block">
+              <div class="setting-label-row"><span>Custom Wallpaper Import</span></div>
+              <div class="upload-box">
+                <input type="file" id="customWallpaperInput" accept="image/webp,image/png,image/jpeg" onchange="handleCustomWallpaper(this)" />
+                <div class="upload-msg ${customUploadStatus}">${customUploadMsg}</div>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px solid var(--border-hairline);">
+              <button class="row-act" onclick="resetAppearance()">Reset to defaults</button>
+              <span style="font-size:11px; color:var(--text-muted);">Local-only · Zero egress</span>
+            </div>
+          </aside>
+        </div>
+      `;
+    }
+
+    function showUndoToast(task) {
+      const root = document.getElementById('toastRoot');
+      lastToggledTask = task;
+      root.innerHTML = `
+        <div class="undo-toast" role="status">
+          <span>${task.done ? 'Completed' : 'Reopened'}: <strong>${task.title}</strong></span>
+          <button class="row-act" onclick="undoLastToggle()">Undo</button>
+        </div>
+      `;
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => { root.innerHTML = ''; }, 4500);
+    }
+
+    window.undoLastToggle = () => {
+      if (!lastToggledTask) return;
+      lastToggledTask.done = !lastToggledTask.done;
+      lastToggledTask = null;
+      document.getElementById('toastRoot').innerHTML = '';
+      render();
     };
-    window.toggleDrawer = (id) => { expandedRow = expandedRow === id ? null : id; render(); };
+
+    window.toggleTask = (id) => {
+      const tasks = tasksByState[bgMode === 'onboarding' ? 'new' : currentState];
+      const t = tasks.find(x => x.id === id);
+      if (t) {
+        t.done = !t.done;
+        if (activeSessionTaskId === id && t.done) activeSessionTaskId = null;
+        showUndoToast(t);
+        render();
+      }
+    };
+    window.startStudySession = (id) => {
+      activeSessionTaskId = id;
+      render();
+    };
+    window.closeStudySession = () => {
+      activeSessionTaskId = null;
+      render();
+    };
+    window.completeFromSession = (id) => {
+      window.toggleTask(id);
+    };
+    window.openMaterialDrawer = (id) => {
+      expandedRow = id;
+      render();
+    };
+    window.toggleDrawer = (id) => {
+      expandedRow = expandedRow === id ? null : id;
+      render();
+    };
     window.toggleAcc = (key) => { openAccordions[key] = !openAccordions[key]; render(); };
     window.setWindow = (w) => { sessionWindow = w; render(); };
-    window.switchState = (s) => { currentState = s; expandedRow = null; render(); };
+    window.setCustomWindow = (val) => {
+      const n = Math.max(15, Math.min(360, parseInt(val, 10) || 90));
+      sessionWindow = n;
+      render();
+    };
+    window.switchState = (s) => {
+      currentState = s;
+      if (bgMode === 'onboarding' && s !== 'new') bgMode = 'full';
+      expandedRow = null;
+      activeSessionTaskId = null;
+      render();
+    };
+
+    window.switchWorkspace = (ws) => {
+      currentWorkspace = WORKSPACE_TITLES[ws] ? ws : 'compass';
+      render();
+    };
+    window.setTheme = (t) => { currentTheme = t; render(); };
+    window.setBackground = (b) => {
+      if (b === 'custom' && !BACKGROUNDS.custom.src) {
+        const input = document.getElementById('customWallpaperInput');
+        if (input) input.click();
+        return;
+      }
+      currentBg = b;
+      if (b !== 'solid') lastArtBg = b;
+      render();
+    };
+    window.toggleIllustrated = (useArt) => {
+      currentBg = useArt ? (lastArtBg || THEMES[currentTheme].defaultArt) : 'solid';
+      render();
+    };
+    window.setBgMode = (m) => { bgMode = m; render(); };
+    window.setIntensity = (v) => {
+      bgIntensity = Number(v);
+      document.documentElement.style.setProperty('--bg-intensity', (bgIntensity / 100).toFixed(2));
+      const lbl = document.getElementById('intensityVal');
+      if (lbl) lbl.textContent = `${bgIntensity}%`;
+    };
+    window.setBlur = (v) => {
+      bgBlur = Number(v);
+      document.documentElement.style.setProperty('--bg-blur', `${bgBlur}px`);
+      const lbl = document.getElementById('blurVal');
+      if (lbl) lbl.textContent = `${bgBlur}px`;
+    };
+    window.setMotion = (m) => { bgMotion = m; render(); };
+    window.closeAppearance = () => { appearanceOpen = false; render(); };
+    window.resetAppearance = () => {
+      currentTheme = 'celestial';
+      currentBg = 'observatory';
+      lastArtBg = 'observatory';
+      bgMode = 'full';
+      bgIntensity = 70;
+      bgBlur = 0;
+      bgMotion = 'static';
+      BACKGROUNDS.custom.src = null;
+      customUploadMsg = 'Supports WebP, PNG, JPG · Max 5 MB · Min 800×450';
+      customUploadStatus = '';
+      render();
+    };
+
+    window.handleCustomWallpaper = (input) => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const allowed = ['image/webp', 'image/png', 'image/jpeg'];
+      if (!allowed.includes(file.type)) {
+        customUploadStatus = 'err';
+        customUploadMsg = `Rejected: unsupported MIME (${file.type || 'unknown'}). Use WebP, PNG, or JPG.`;
+        renderAppearancePanel();
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        customUploadStatus = 'err';
+        customUploadMsg = `Rejected: ${(file.size / 1048576).toFixed(2)} MB exceeds 5.00 MB limit.`;
+        renderAppearancePanel();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          if (img.naturalWidth < 800 || img.naturalHeight < 450) {
+            customUploadStatus = 'err';
+            customUploadMsg = `Rejected: ${img.naturalWidth}×${img.naturalHeight} below 800×450 minimum.`;
+            renderAppearancePanel();
+            return;
+          }
+          BACKGROUNDS.custom.src = reader.result;
+          currentBg = 'custom';
+          lastArtBg = 'custom';
+          customUploadStatus = 'ok';
+          customUploadMsg = `Validated: ${img.naturalWidth}×${img.naturalHeight} · ${(file.size / 1024).toFixed(1)} KB · ${file.type}`;
+          render();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
 
     document.getElementById('collapseBtn').addEventListener('click', () => {
       document.getElementById('appShell').classList.toggle('collapsed');
     });
-    document.getElementById('themeToggle').addEventListener('click', () => {
-      currentTheme = currentTheme === 'celestial' ? 'archival' : 'celestial';
-      render();
+    document.getElementById('appearanceQuickBtn').addEventListener('click', () => {
+      appearanceOpen = !appearanceOpen;
+      renderAppearancePanel();
+    });
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      appearanceOpen = true;
+      renderAppearancePanel();
     });
     document.querySelectorAll('[data-state-btn]').forEach(btn => {
       btn.addEventListener('click', () => switchState(btn.dataset.stateBtn));
+    });
+    document.querySelectorAll('.nav-btn[data-ws]').forEach(btn => {
+      btn.addEventListener('click', () => switchWorkspace(btn.dataset.ws));
     });
 
     render();
