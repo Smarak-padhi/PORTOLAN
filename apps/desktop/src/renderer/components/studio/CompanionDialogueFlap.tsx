@@ -335,12 +335,14 @@ export const CompanionDialogueFlap: React.FC<CompanionDialogueFlapProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          {!meridianQuiet && (
+          {!meridianQuiet && meridianMode !== 'hidden' && (
             <MeridianAvatar
-              state={isAiConnected ? 'IDLE' : 'OFFLINE'}
+              state={isGenerating ? 'THINKING' : isAiConnected ? 'IDLE' : 'OFFLINE'}
               tokens={tokens}
               variant="avatar"
               size={isCompact ? 34 : 44}
+              reducedMotion={reducedMotion}
+              staticMode={meridianMode === 'static'}
             />
           )}
           <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>

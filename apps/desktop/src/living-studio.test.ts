@@ -858,8 +858,10 @@ Translation Lookaside Buffer caching and hit rates.
 
       // Honest model status indicator (never claiming fake live LLM)
       expect(flapContent).toContain('id="flap-model-status-pill"')
-      expect(flapContent).toContain('Offline Mode 0 (Deterministic Local)')
-      expect(flapContent).toContain("'Offline'")
+      expect(flapContent).toContain('Mode 0 Offline (Deterministic Local)')
+      expect(flapContent).toContain("'Mode 0 Offline'")
+      expect(flapContent).toContain("'Ollama'")
+      expect(flapContent).toContain("'BYOK'")
 
       // Compact responsive mode
       expect(flapContent).toContain('windowWidth <= 1120')

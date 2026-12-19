@@ -13,6 +13,7 @@ import { getDesktopBridge } from '../../bridge.js'
 import { AiProviderSettingsPanel } from '../ai/AiProviderSettingsPanel.js'
 import { PortolanCheckbox } from '../ui/index.js'
 import {
+  cancelMeridianActivity,
   completeMeridianActivity,
   failMeridianActivity,
   startMeridianActivity,
@@ -65,6 +66,7 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
   const [pipelineEvents, setPipelineEvents] = useState<CompanionPipelineEvent[]>([])
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
   const activeQueryTokenRef = useRef<number>(0)
+  const activeActivityIdRef = useRef<string | null>(null)
   const [attachedImage, setAttachedImage] = useState<{
     mimeType: 'image/png' | 'image/jpeg' | 'image/webp'
     dataBase64: string
@@ -191,6 +193,9 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
       setPipelineEvents([...events])
     }
 
+    if (attachedImage && !bridge?.aiAnalyzeMultimodal) return
+    if (!attachedImage && !bridge?.companionQuery) return
+
     const actId = startMeridianActivity({
       kind: 'AI request processing',
       label: attachedImage ? 'Multimodal diagram query' : 'Companion local retrieval & query',
@@ -198,25 +203,27 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
       onCancel: () => {
         if (activeQueryTokenRef.current === token) {
           activeQueryTokenRef.current += 1
+          activeActivityIdRef.current = null
           setQueryLoading(false)
           setQueryError('Generation stopped by user.')
         }
       },
     })
+    activeActivityIdRef.current = actId
 
     if (attachedImage) {
-      if (!bridge?.aiAnalyzeMultimodal) return
       try {
         setQueryLoading(true)
         setQueryError(null)
         pushEvent('Approved sources selected', `Image attachment: ${attachedImage.label}`)
         pushEvent('Inference requested', `Vision analysis (${providerModeBadge})`)
-        const res = await bridge.aiAnalyzeMultimodal({
+        const res = await bridge!.aiAnalyzeMultimodal!({
           prompt: q,
           images: [attachedImage],
           multimodalConsent: multimodalConsentChecked,
         })
         if (activeQueryTokenRef.current !== token) return
+        activeActivityIdRef.current = null
         pushEvent('Response received', 'Multimodal response received')
         const payload = {
           query: q,
@@ -232,6 +239,7 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
         completeMeridianActivity(actId, 'Multimodal response received')
       } catch (err) {
         if (activeQueryTokenRef.current !== token) return
+        activeActivityIdRef.current = null
         failMeridianActivity(actId, 'Multimodal analysis failed')
         setQueryError(err instanceof Error ? err.message : 'Multimodal analysis failed.')
       } finally {
@@ -241,7 +249,6 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
       }
       return
     }
-    if (!bridge?.companionQuery) return
     try {
       setQueryLoading(true)
       setQueryError(null)
@@ -253,8 +260,9 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
           : 'Local SQLite records'
       )
       pushEvent('Inference requested', `Destination: LOCAL (${providerModeBadge})`)
-      const res = await bridge.companionQuery({ query: q, destination: 'LOCAL' })
+      const res = await bridge!.companionQuery!({ query: q, destination: 'LOCAL' })
       if (activeQueryTokenRef.current !== token) return
+      activeActivityIdRef.current = null
       pushEvent('Response received', `Synthesis mode: ${res?.synthesisMode ?? 'DETERMINISTIC'}`)
       const citationCount = Array.isArray(res?.groundedCitations)
         ? res.groundedCitations.length
@@ -267,6 +275,7 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
       completeMeridianActivity(actId, `${citationCount} citation(s) verified`)
     } catch (err) {
       if (activeQueryTokenRef.current !== token) return
+      activeActivityIdRef.current = null
       failMeridianActivity(actId, 'Companion query failed')
       setQueryError(err instanceof Error ? err.message : 'Companion query failed.')
     } finally {
@@ -278,6 +287,11 @@ export const UniversalCompanionView: React.FC<UniversalCompanionViewProps> = ({
 
   const handleStopQuery = () => {
     activeQueryTokenRef.current += 1
+    if (activeActivityIdRef.current) {
+      const id = activeActivityIdRef.current
+      activeActivityIdRef.current = null
+      cancelMeridianActivity(id)
+    }
     setQueryLoading(false)
     setQueryError('Generation stopped by user.')
   }

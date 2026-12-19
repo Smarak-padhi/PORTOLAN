@@ -7,6 +7,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import type { FolioThemeTokens } from '../studio/telemetryCodexTokens.js'
 import { getDesktopBridge } from '../../bridge.js'
 import { PortolanCheckbox } from '../ui/index.js'
+import {
+  completeMeridianActivity,
+  failMeridianActivity,
+  startMeridianActivity,
+} from '../studio/meridianActivityStore.js'
 import type {
   CourseRecord,
   CourseDocumentRecord,
@@ -235,6 +240,11 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
       return
     }
 
+    const actId = startMeridianActivity({
+      kind: 'Resource import',
+      label: `Importing document into ${course?.title || 'course'}`,
+      progressPct: null,
+    })
     try {
       setIsIngesting(true)
       setIngestionError(null)
@@ -254,11 +264,13 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
         throw new Error(res.errorMessage || 'Ingestion failed')
       }
 
+      completeMeridianActivity(actId, 'Document imported & indexed')
       setIsImportModalOpen(false)
       setImportFilePath('')
       setIngestionStatusText(null)
       loadWorkspaceData()
     } catch (err: any) {
+      failMeridianActivity(actId, err?.message || 'Document import failed')
       setIngestionError(err.message || 'Failed to import assignment PDF')
     } finally {
       setIsIngesting(false)
@@ -817,12 +829,24 @@ export const CourseWorkspace: React.FC<CourseWorkspaceProps> = ({
                                     const bridge = getDesktopBridge()
                                     if (!bridge?.ocrReindexDocument) return
                                     setOcrRunningDocId(doc.id)
+                                    const ocrActId = startMeridianActivity({
+                                      kind: 'Local OCR',
+                                      label: `Running offline OCR on ${doc.fileName}`,
+                                      progressPct: null,
+                                    })
                                     try {
                                       const res = await bridge.ocrReindexDocument(doc.id)
-                                      if (res.success && bridge.listCourseDocuments) {
-                                        const refreshed = await bridge.listCourseDocuments(courseId)
-                                        setDocuments(refreshed)
+                                      if (res.success) {
+                                        completeMeridianActivity(ocrActId, `OCR complete: ${doc.fileName}`)
+                                        if (bridge.listCourseDocuments) {
+                                          const refreshed = await bridge.listCourseDocuments(courseId)
+                                          setDocuments(refreshed)
+                                        }
+                                      } else {
+                                        failMeridianActivity(ocrActId, `OCR failed: ${doc.fileName}`)
                                       }
+                                    } catch {
+                                      failMeridianActivity(ocrActId, `OCR failed: ${doc.fileName}`)
                                     } finally {
                                       setOcrRunningDocId(null)
                                     }

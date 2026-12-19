@@ -14,6 +14,7 @@ import { AlgorithmVisualizer, pickVisualizerForTopic } from './AlgorithmVisualiz
 import { PrimmParsonsPanel } from './PrimmParsonsPanel.js'
 import { PortolanCheckbox, ResizableSplitPane } from '../ui/index.js'
 import {
+  cancelMeridianActivity,
   completeMeridianActivity,
   failMeridianActivity,
   startMeridianActivity,
@@ -137,6 +138,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
   const [editorLanguage, setEditorLanguage] = useState<'python' | 'javascript' | 'cpp'>('python')
   const [draftSaveState, setDraftSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const activeRunTokenRef = useRef<number>(0)
+  const activeActivityIdRef = useRef<string | null>(null)
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const api = (window as any).portolanDesktop
@@ -246,6 +248,11 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
 
   const handleCancelRun = () => {
     activeRunTokenRef.current += 1
+    if (activeActivityIdRef.current) {
+      const id = activeActivityIdRef.current
+      activeActivityIdRef.current = null
+      cancelMeridianActivity(id)
+    }
     setRunning(false)
     setLastSubmitInfo('Test run cancelled by user.')
   }
@@ -262,19 +269,23 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
       onCancel: () => {
         if (activeRunTokenRef.current === runToken) {
           activeRunTokenRef.current += 1
+          activeActivityIdRef.current = null
           setRunning(false)
           setLastSubmitInfo('Test run cancelled by user.')
         }
       },
     })
+    activeActivityIdRef.current = actId
     try {
       const res = await api.dsaRunCode(selectedProblem.id, code, 3000, trustedLocalCodeOptIn)
       if (activeRunTokenRef.current !== runToken) return
+      activeActivityIdRef.current = null
       setExecution(res.execution)
       setCoaching(res.coaching)
       completeMeridianActivity(actId, `${res.execution.passedCount}/${res.execution.totalCount} tests passed`)
     } catch (err) {
       if (activeRunTokenRef.current !== runToken) return
+      activeActivityIdRef.current = null
       failMeridianActivity(actId, 'Test execution failed')
       setLastSubmitInfo(`Run failed: ${String(err)}`)
     } finally {
@@ -295,11 +306,13 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
       onCancel: () => {
         if (activeRunTokenRef.current === runToken) {
           activeRunTokenRef.current += 1
+          activeActivityIdRef.current = null
           setRunning(false)
           setLastSubmitInfo('Submission cancelled by user.')
         }
       },
     })
+    activeActivityIdRef.current = actId
     try {
       const res = await api.dsaSubmitAttempt({
         problemId: selectedProblem.id,
@@ -308,6 +321,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
         trustedLocalCodeOptIn,
       })
       if (activeRunTokenRef.current !== runToken) return
+      activeActivityIdRef.current = null
       setExecution(res.execution)
       setCoaching(res.coaching)
       setLastSubmitInfo(
@@ -319,6 +333,7 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
       await refreshSidebarData(selectedProblem.id)
     } catch (err) {
       if (activeRunTokenRef.current !== runToken) return
+      activeActivityIdRef.current = null
       failMeridianActivity(actId, 'Submission failed')
       setLastSubmitInfo(`Submit failed: ${String(err)}`)
     } finally {
@@ -781,6 +796,9 @@ export const DsaWorkspace: React.FC<DsaWorkspaceProps> = ({
                         <option value={13.5}>13.5px</option>
                         <option value={15}>15px</option>
                         <option value={17}>17px</option>
+                        {![12, 13.5, 15, 17].includes(editorFontSize) && (
+                          <option value={editorFontSize}>{editorFontSize}px</option>
+                        )}
                       </select>
                       <button
                         type="button"

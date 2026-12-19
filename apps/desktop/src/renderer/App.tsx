@@ -27,6 +27,14 @@ import {
   type PortolanThemeId,
 } from './components/studio/telemetryCodexTokens.js'
 import { MeridianActivityBar } from './components/studio/MeridianActivityBar.js'
+import {
+  cancelMeridianActivity,
+  completeMeridianActivity,
+  failMeridianActivity,
+  startMeridianActivity,
+  updateMeridianActivity,
+} from './components/studio/meridianActivityStore.js'
+import type { CompanionPipelineEvent } from './components/companion/UniversalCompanionView.js'
 import { AdaStudyFolio } from './components/studio/AdaStudyFolio.js'
 import { CompanionDialogueFlap } from './components/studio/CompanionDialogueFlap.js'
 import type { WorkspaceContextInfo } from './components/studio/CompanionDialogueFlap.js'
@@ -315,6 +323,11 @@ export const App: React.FC = () => {
     remainingSeconds: number
     durationMinutes: number
   } | null>(null)
+  const focusActivityIdRef = useRef<string | null>(null)
+  const flapAbortTokenRef = useRef<number>(0)
+  const flapActivityIdRef = useRef<string | null>(null)
+  const lastFlapPromptRef = useRef<string>('')
+  const [flapPipelineEvents, setFlapPipelineEvents] = useState<CompanionPipelineEvent[]>([])
 
   const [minimizedPanel, setMinimizedPanel] = useState<ActivePanel | null>(null)
 
@@ -367,21 +380,43 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!focusTimer?.active) return
 
+    const totalSec = Math.max(1, focusTimer.durationMinutes * 60)
+    if (!focusActivityIdRef.current) {
+      focusActivityIdRef.current = startMeridianActivity({
+        kind: 'Focus-session progress',
+        label: `${focusTimer.durationMinutes}m Focus Sprint`,
+        progressPct: 0,
+        onCancel: () => {
+          focusActivityIdRef.current = null
+          setFocusTimer(null)
+        },
+      })
+    }
+
     const interval = setInterval(() => {
       setFocusTimer((curr) => {
         if (!curr || !curr.active) return null
         if (curr.remainingSeconds <= 1) {
+          if (focusActivityIdRef.current) {
+            completeMeridianActivity(focusActivityIdRef.current, `${curr.durationMinutes}m Focus Sprint complete`)
+            focusActivityIdRef.current = null
+          }
           dispatchAgentEvent('FOCUS_TIMER_COMPLETED', {
             sprintDurationMinutes: curr.durationMinutes,
           })
           return null
         }
+        const nextRemaining = curr.remainingSeconds - 1
+        const pct = Math.round(((totalSec - nextRemaining) / totalSec) * 100)
+        if (focusActivityIdRef.current) {
+          updateMeridianActivity(focusActivityIdRef.current, { progressPct: pct })
+        }
         dispatchAgentEvent('FOCUS_TIMER_TICK', {
-          remainingSeconds: curr.remainingSeconds - 1,
+          remainingSeconds: nextRemaining,
         })
         return {
           ...curr,
-          remainingSeconds: curr.remainingSeconds - 1,
+          remainingSeconds: nextRemaining,
         }
       })
     }, 1000)
@@ -661,11 +696,36 @@ export const App: React.FC = () => {
     setIsDialogueFlapOpen(true)
   }
 
+  const handleStopFlapGeneration = () => {
+    flapAbortTokenRef.current += 1
+    if (flapActivityIdRef.current) {
+      const id = flapActivityIdRef.current
+      flapActivityIdRef.current = null
+      cancelMeridianActivity(id)
+    }
+    setIsExecuting(false)
+    setAgentStates((prev) => ({ ...prev, [activeSpecialist]: 'idle' }))
+  }
+
+  const handleRetryFlapLast = () => {
+    if (lastFlapPromptRef.current && !isExecuting) {
+      void handleSendMessage(lastFlapPromptRef.current)
+    }
+  }
+
   // Handle sending a chat message to the current specialist agent
   const handleSendMessage = async (text: string) => {
     if (!text.trim() || isExecuting) return
 
     const agentId = activeSpecialist
+    const token = ++flapAbortTokenRef.current
+    lastFlapPromptRef.current = text.trim()
+    const nowTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    const events: CompanionPipelineEvent[] = []
+    const pushFlapEvent = (stage: CompanionPipelineEvent['stage'], detail: string) => {
+      events.push({ stage, detail, timestamp: nowTime() })
+      setFlapPipelineEvents([...events])
+    }
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     const userMsg: ChatMessage = {
       id: `msg_${Date.now()}_u`,
@@ -684,6 +744,21 @@ export const App: React.FC = () => {
     setIsExecuting(true)
     setAgentStates((prev) => ({ ...prev, [agentId]: 'working' }))
 
+    const actId = startMeridianActivity({
+      kind: 'AI request processing',
+      label: 'Meridian dialogue request',
+      progressPct: null,
+      onCancel: () => {
+        if (flapAbortTokenRef.current === token) {
+          flapAbortTokenRef.current += 1
+          flapActivityIdRef.current = null
+          setIsExecuting(false)
+          setAgentStates((prev) => ({ ...prev, [agentId]: 'idle' }))
+        }
+      },
+    })
+    flapActivityIdRef.current = actId
+
     // Persist user message to SQLite WAL
     const bridge = getDesktopBridge()
     if (bridge?.saveIdea) {
@@ -699,6 +774,13 @@ export const App: React.FC = () => {
     }
 
     try {
+      pushFlapEvent(
+        'Approved sources selected',
+        activeWorkspaceContext?.documentTitle
+          ? `Scoped context: ${activeWorkspaceContext.documentTitle}`
+          : 'Local SQLite workspace context'
+      )
+      pushFlapEvent('Inference requested', 'Meridian specialist pipeline')
       // Process input via dedicated domain specialist engine
       const response: SpecialistResponse = await processSpecialistMessage(agentId, text, {
         dueTasks,
@@ -707,6 +789,10 @@ export const App: React.FC = () => {
         activeWorkspaceContext,
         bridge,
       })
+      if (flapAbortTokenRef.current !== token) return
+      flapActivityIdRef.current = null
+      pushFlapEvent('Response received', 'Response generated')
+      completeMeridianActivity(actId, 'Meridian response ready')
 
       const replyMsg: ChatMessage = {
         id: `msg_${Date.now()}_a`,
@@ -777,10 +863,15 @@ export const App: React.FC = () => {
         }, 3000)
       }
     } catch (err: any) {
+      if (flapAbortTokenRef.current !== token) return
+      flapActivityIdRef.current = null
+      failMeridianActivity(actId, 'Dialogue request failed')
       console.warn('Specialist execution error:', err)
       triggerBubble(agentId, 'Error processing specialist request', 'error', 'system')
     } finally {
-      setIsExecuting(false)
+      if (flapAbortTokenRef.current === token) {
+        setIsExecuting(false)
+      }
     }
   }
 
@@ -1118,6 +1209,7 @@ export const App: React.FC = () => {
           isWalActive={isWalActive}
           isIpcConnected={isIpcConnected}
           reducedMotion={effectiveReducedMotion}
+          defaultCollapsed={appearancePrefs.sidebarCollapsedDefault}
           onSelectSurface={(surface) => {
             setPdfOverlayTarget(null)
             setActiveSurface(surface)
@@ -1786,10 +1878,14 @@ export const App: React.FC = () => {
           setActiveAgent(id)
         }}
         onSendMessage={handleSendMessage}
+        onStopGeneration={handleStopFlapGeneration}
+        onRetryLast={lastFlapPromptRef.current ? handleRetryFlapLast : undefined}
+        isGenerating={isExecuting}
         onCloseFlap={() => setIsDialogueFlapOpen(false)}
         onOpenAdaFolio={() => setActiveSurface('ADA_FOLIO')}
         onOpenDocumentAtPage={handleOpenPdfEvidence}
         activeWorkspaceContext={activeWorkspaceContext}
+        pipelineEvents={flapPipelineEvents}
         reducedMotion={effectiveReducedMotion}
         meridianMode={appearancePrefs.meridianMode}
       />

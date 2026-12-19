@@ -67,6 +67,12 @@ describe('Phase 12.5 Round 2 — Slices F–L', () => {
     expect(barSrc).toContain('role="progressbar"')
     expect(barSrc).toContain('cancelMeridianActivity')
     expect(appSrc).toContain('<MeridianActivityBar')
+    expect(appSrc).toContain("kind: 'Focus-session progress'")
+    expect(appSrc).toContain("kind: 'AI request processing'")
+
+    const courseSrc = fs.readFileSync(path.join(RENDERER_DIR, 'components/courses/CourseWorkspace.tsx'), 'utf8')
+    expect(courseSrc).toContain("kind: 'Local OCR'")
+    expect(courseSrc).toContain("kind: 'Resource import'")
   })
 
   it('Slice G: MeridianAvatar preserves silhouette, uses natural blink/realignment, and never continuously spins', () => {
@@ -102,6 +108,12 @@ describe('Phase 12.5 Round 2 — Slices F–L', () => {
     expect(companionSrc).toContain('Inference requested')
     expect(companionSrc).toContain('Response received')
     expect(companionSrc).toContain('Citations verified')
+    expect(companionSrc).toContain('cancelMeridianActivity')
+
+    const appSrc = fs.readFileSync(path.join(RENDERER_DIR, 'App.tsx'), 'utf8')
+    expect(appSrc).toContain('onStopGeneration={handleStopFlapGeneration}')
+    expect(appSrc).toContain('pipelineEvents={flapPipelineEvents}')
+    expect(flapSrc).toContain('staticMode={meridianMode === \'static\'}')
   })
 
   it('Slice I: DsaWorkspace supports debounced autosave, execution mode indicator, run cancellation, and lazy CodeMirror', () => {
@@ -110,6 +122,7 @@ describe('Phase 12.5 Round 2 — Slices F–L', () => {
     expect(dsaSrc).toContain('Trusted Local Code · Python 3')
     expect(dsaSrc).toContain('Syntax-Highlighting Only · No Execution')
     expect(dsaSrc).toContain('Cancel Run')
+    expect(dsaSrc).toContain('cancelMeridianActivity')
     expect(dsaSrc).toContain('Draft autosaved')
     expect(dsaSrc).toContain('e.shiftKey && e.key === \'Enter\'')
   })
@@ -148,8 +161,11 @@ describe('Phase 12.5 Round 2 — Slices F–L', () => {
     expect(modalSrc).toContain('Animation Mode')
     expect(modalSrc).toContain('Meridian Companion Mode')
 
-    expect(htmlSrc).toContain('--bg-app: #0B101B')
+    expect(htmlSrc).toContain('background-color: #0B101B')
+    expect(htmlSrc).toContain('var(--portolan-bg-main, #0B101B)')
     expect(htmlSrc).toContain('::view-transition-old(root)')
+    const spineSrc = fs.readFileSync(path.join(RENDERER_DIR, 'components/studio/InstrumentSpine.tsx'), 'utf8')
+    expect(spineSrc).toContain('defaultCollapsed')
   })
 
   it('Slice L: SpotlightTourOverlay uses ResizeObserver + keyboard navigation, and PortolanOnboardingModal persists step', () => {

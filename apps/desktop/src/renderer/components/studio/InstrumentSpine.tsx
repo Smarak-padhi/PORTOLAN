@@ -46,6 +46,7 @@ export interface InstrumentSpineProps {
   readonly isWalActive?: boolean
   readonly isIpcConnected?: boolean
   readonly reducedMotion?: boolean
+  readonly defaultCollapsed?: boolean
   readonly onSelectSurface: (surface: SurfaceMode) => void
   readonly onToggleFolioTheme: () => void
   readonly onToggleDialogueFlap: () => void
@@ -60,14 +61,14 @@ function getSpineStorageKey(profileId?: string | null): string {
   return `portolan_spine_expanded_${profileId || 'default'}`
 }
 
-function loadSpineExpanded(profileId?: string | null): boolean {
+function loadSpineExpanded(profileId?: string | null, defaultCollapsed = false): boolean {
   try {
-    if (typeof localStorage === 'undefined') return true
+    if (typeof localStorage === 'undefined') return !defaultCollapsed
     const raw = localStorage.getItem(getSpineStorageKey(profileId))
     if (raw === 'false') return false
     if (raw === 'true') return true
   } catch {}
-  return true
+  return !defaultCollapsed
 }
 
 export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
@@ -79,18 +80,19 @@ export const InstrumentSpine: React.FC<InstrumentSpineProps> = ({
   isWalActive,
   isIpcConnected,
   reducedMotion = false,
+  defaultCollapsed = false,
   onSelectSurface,
   onToggleFolioTheme,
   onToggleDialogueFlap,
   onOpenSettings,
 }) => {
-  const [isExpanded, setIsExpanded] = useState<boolean>(() => loadSpineExpanded(profileId))
+  const [isExpanded, setIsExpanded] = useState<boolean>(() => loadSpineExpanded(profileId, defaultCollapsed))
   const [hoveredItem, setHoveredItem] = useState<{ label: string; shortcut?: string; top: number } | null>(null)
   const { isDisabled, transition } = usePortolanMotion()
 
   useEffect(() => {
-    setIsExpanded(loadSpineExpanded(profileId))
-  }, [profileId])
+    setIsExpanded(loadSpineExpanded(profileId, defaultCollapsed))
+  }, [profileId, defaultCollapsed])
 
   const toggleExpanded = () => {
     setIsExpanded((prev) => {

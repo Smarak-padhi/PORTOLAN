@@ -238,7 +238,7 @@ export const MeridianAvatar: React.FC<MeridianAvatarProps> = ({
         {state === 'STUDYING' && variant !== 'icon' && (
           <path d="M84 96 Q95 91 105 96 V109 Q95 104 84 109 Z" fill={pennantFill} stroke={brassHighlight} strokeWidth="1.4" />
         )}
-        {shouldBlink && (
+        {!motionPaused && (shouldBlink || state === 'THINKING') && (
           <style>{`@keyframes meridianNaturalBlink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.12); } } @keyframes meridianRingSlow { from { transform: rotate(0deg); } to { transform: rotate(14deg); } }`}</style>
         )}
       </svg>
