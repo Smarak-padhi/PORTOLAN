@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portolan — Direction B: Immersive Observatory</title>
+  <style>
+    @font-face {
+      font-family: 'Cinzel';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Cinzel-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-400-italic.woff2') format('woff2');
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-500.woff2') format('woff2');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/JetBrainsMono-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/JetBrainsMono-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-main: #090E18;
+      --bg-rail: #080C14;
+      --bg-surface: #111A29;
+      --bg-elevated: #182338;
+      --accent-primary: #E8B86D;
+      --accent-secondary: #87B6F4;
+      --text-primary: #F4F1EA;
+      --text-secondary: #B3C0D4;
+      --text-muted: #7E8FA8;
+      --border-hairline: rgba(244, 241, 234, 0.11);
+      --border-accent: rgba(232, 184, 109, 0.34);
+      --chart-line: rgba(135, 182, 244, 0.16);
+      --chart-coast: rgba(232, 184, 109, 0.22);
+      --text-on-accent: #090E18;
+      --font-display: 'Cinzel', Georgia, serif;
+      --font-serif: 'Newsreader', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    [data-theme="archival"] {
+      --bg-main: #FAF7EF;
+      --bg-rail: #F2EDDF;
+      --bg-surface: #FFFDF8;
+      --bg-elevated: #F5F0E5;
+      --accent-primary: #176A62;
+      --accent-secondary: #914D24;
+      --text-primary: #171512;
+      --text-secondary: #4E463B;
+      --text-muted: #6E6456;
+      --border-hairline: rgba(23, 21, 18, 0.12);
+      --border-accent: rgba(23, 106, 98, 0.32);
+      --chart-line: rgba(145, 77, 36, 0.16);
+      --chart-coast: rgba(23, 106, 98, 0.24);
+      --text-on-accent: #FAF7EF;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 204px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border-hairline);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px;
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      color: var(--text-primary);
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .nav-item.active {
+      background: var(--bg-elevated);
+      border-color: var(--border-accent);
+      color: var(--accent-primary);
+    }
+
+    .sidebar-spacer { flex: 1; }
+
+    .bearing-card {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      font-size: 12px;
+    }
+
+    .bearing-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-secondary);
+      margin-bottom: 4px;
+    }
+
+    .main-area {
+      position: relative;
+      overflow: hidden;
+      padding: 24px 28px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Prominent Cartographic Observatory Backdrop */
+    .chart-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.9;
+    }
+
+    .content-layer {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .obs-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .obs-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-primary);
+      letter-spacing: 0.08em;
+    }
+
+    .btn-outline {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    /* Observatory Hero */
+    .hero-observatory {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 20px;
+      padding: 24px 26px;
+      border-radius: 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-accent);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-title {
+      font-family: var(--font-serif);
+      font-size: 30px;
+      font-weight: 600;
+      line-height: 1.16;
+      letter-spacing: -0.02em;
+      margin: 6px 0 8px;
+    }
+
+    .hero-narrative {
+      font-size: 14px;
+      color: var(--text-secondary);
+      max-width: 48ch;
+      margin-bottom: 16px;
+    }
+
+    .budget-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .stat-tile {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      min-width: 112px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .stat-num {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .stat-num.primary { color: var(--accent-primary); }
+    .stat-num.secondary { color: var(--accent-secondary); }
+
+    .meridian-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      text-align: center;
+    }
+
+    .meridian-caption {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      max-width: 28ch;
+    }
+
+    /* Two-column lower deck */
+    .lower-deck {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 600;
+    }
+
+    .task-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .task-card {
+      display: grid;
+      grid-template-columns: 24px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .task-card.done { opacity: 0.7; }
+    .task-card.done .task-name { text-decoration: line-through; }
+
+    .check-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent-primary);
+      background: transparent;
+      color: var(--text-on-accent);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .check-btn[aria-checked="true"] {
+      background: var(--accent-primary);
+    }
+
+    .task-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .task-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .dur-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 99px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      color: var(--accent-primary);
+    }
+
+    .story-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .story-item {
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .story-item h3 {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .story-item p {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .budget-control {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .budget-control input {
+      flex: 1;
+      accent-color: var(--accent-primary);
+    }
+
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .hero-observatory, .lower-deck { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Observatory navigation">
+      <div class="brand-lockup">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="1.6">
+          <circle cx="12" cy="12" r="9"/>
+          <polygon points="12,4 14.5,12 12,20 9.5,12" fill="var(--accent-primary)" fill-opacity="0.25"/>
+        </svg>
+        <span class="brand-name">PORTOLAN</span>
+      </div>
+      <nav class="nav-group">
+        <button class="nav-item active" type="button">Daily Compass</button>
+        <button class="nav-item" type="button">DSA Studio</button>
+        <button class="nav-item" type="button">Course Atlas</button>
+        <button class="nav-item" type="button">Project Harbor</button>
+        <button class="nav-item" type="button">Meridian Log</button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="bearing-card">
+        <div class="bearing-title">BEARING · 042° NNE</div>
+        <div style="color:var(--text-secondary);">DSA Practical in 3 days · Local Mode 0</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <!-- Original Astrolabe & Coastline Rhumb-line Chart SVG -->
+      <svg class="chart-backdrop" viewBox="0 0 1200 768" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g stroke="var(--chart-line)" stroke-width="1">
+          <circle cx="960" cy="180" r="240"/>
+          <circle cx="960" cy="180" r="170" stroke-dasharray="4 6"/>
+          <line x1="960" y1="0" x2="960" y2="768"/>
+          <line x1="0" y1="180" x2="1200" y2="180"/>
+          <line x1="620" y1="0" x2="1200" y2="410"/>
+          <line x1="400" y1="768" x2="1180" y2="0"/>
+        </g>
+        <path d="M-20 690 C 120 645, 220 715, 360 670 C 490 628, 610 685, 760 640 C 900 598, 1020 650, 1220 605"
+              stroke="var(--chart-coast)" stroke-width="1.5" stroke-dasharray="3 4"/>
+        <path d="M-20 715 C 140 675, 260 735, 410 690 C 560 645, 690 705, 860 662 C 990 628, 1090 675, 1220 638"
+              stroke="var(--chart-coast)" stroke-width="1"/>
+      </svg>
+
+      <div class="content-layer">
+        <div class="obs-topbar">
+          <span class="obs-kicker">OBSERVATORY · SATURDAY MORNING SOUNDING</span>
+          <button class="btn-outline" id="theme-toggle" type="button">Switch theme</button>
+        </div>
+
+        <section class="hero-observatory">
+          <div>
+            <div class="obs-kicker">DSA PRACTICAL APPROACHING</div>
+            <h1 class="hero-title">Good morning, Smarak</h1>
+            <p class="hero-narrative">
+              The sky is clear for a 90-minute sounding. Meridian has plotted three waypoints totaling 80 minutes, leaving a 10-minute harbor buffer before noon.
+            </p>
+            <div class="budget-pills">
+              <div class="stat-tile">
+                <div class="stat-label">Available</div>
+                <div class="stat-num" id="avail-val">90 min</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-label">Planned</div>
+                <div class="stat-num primary" id="planned-val">80 min</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-label">Buffer</div>
+                <div class="stat-num secondary" id="buffer-val">10 min</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="meridian-stage">
+            <!-- Expressive Original Meridian Armillary Sphere SVG -->
+            <svg id="meridian-svg" width="128" height="128" viewBox="0 0 140 140" fill="none" aria-label="Meridian Armillary Sphere">
+              <circle cx="70" cy="64" r="46" stroke="var(--accent-secondary)" stroke-width="1.2" stroke-dasharray="3 4"/>
+              <circle cx="70" cy="64" r="38" stroke="var(--accent-primary)" stroke-width="2.2"/>
+              <ellipse cx="70" cy="64" rx="38" ry="15" transform="rotate(-24 70 64)" stroke="var(--accent-primary)" stroke-width="1.7"/>
+              <ellipse cx="70" cy="64" rx="38" ry="15" transform="rotate(28 70 64)" stroke="var(--accent-secondary)" stroke-width="1.4"/>
+              <circle cx="70" cy="64" r="10" fill="var(--bg-surface)" stroke="var(--accent-primary)" stroke-width="2"/>
+              <circle id="meridian-eye" cx="72" cy="63" r="3.2" fill="var(--accent-primary)"/>
+              <path d="M52 120 L70 102 L88 120 M44 120 H96" stroke="var(--accent-primary)" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <div class="meridian-caption" id="meridian-caption">
+              <strong>Meridian · Guiding:</strong> Pointer fluency first, then hashing collisions.
+            </div>
+            <button class="btn-outline" id="meridian-cycle" type="button" style="margin-top:8px;">Cycle Meridian state</button>
+          </div>
+        </section>
+
+        <section class="lower-deck">
+          <div class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">Plotted Waypoints</h2>
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);" id="done-meta">0 of 3 charted</span>
+            </div>
+            <div class="task-cards" id="task-list"></div>
+            <div class="budget-control">
+              <label for="budget-range">Session window</label>
+              <input id="budget-range" type="range" min="45" max="150" step="5" value="90" />
+              <span id="range-readout" style="font-family:var(--font-mono);">90m</span>
+            </div>
+          </div>
+
+          <aside class="panel">
+            <div class="panel-head">
+              <h2 class="panel-title">Chart Notes</h2>
+            </div>
+            <div class="story-list">
+              <div class="story-item">
+                <h3>DSA Practical Readiness</h3>
+                <p>Linked list reversal &amp; cycle detection remain your highest-leverage 35-minute drill today.</p>
+              </div>
+              <div class="story-item">
+                <h3>MCSD Memory Anchor</h3>
+                <p>20-minute spaced recall on cache associativity prevents decay before next week's lab.</p>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const TASKS = [
+      { id: 'll', title: 'Linked list implementation', course: 'DSA Practical · Nodes & pointer invariants', minutes: 35, done: false },
+      { id: 'hash', title: 'Hashing practice', course: 'DSA Practical · Open addressing & probing', minutes: 25, done: false },
+      { id: 'mcsd', title: 'MCSD memory architecture', course: 'Systems · Virtual memory & page tables', minutes: 20, done: false },
+    ];
+    const MERIDIAN_STATES = [
+      { label: 'Meridian · Guiding: Pointer fluency first, then hashing collisions.', dx: 72, dy: 63 },
+      { label: 'Meridian · Studying: Dry-run edge cases on empty & single-node lists.', dx: 68, dy: 65 },
+      { label: 'Meridian · Ready: 10 min buffer reserved for final recap.', dx: 70, dy: 64 },
+    ];
+    let stateIdx = 0;
+
+    function applyThemeFromUrl() {
+      const p = new URLSearchParams(location.search);
+      const t = p.get('theme') === 'archival' ? 'archival' : 'celestial';
+      document.documentElement.setAttribute('data-theme', t);
+      document.getElementById('theme-toggle').textContent = t === 'archival' ? 'Celestial theme' : 'Archival theme';
+    }
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'archival' ? 'celestial' : 'archival';
+      document.documentElement.setAttribute('data-theme', next);
+      document.getElementById('theme-toggle').textContent = next === 'archival' ? 'Celestial theme' : 'Archival theme';
+    });
+
+    function updateBudget() {
+      const avail = Number(document.getElementById('budget-range').value);
+      const remaining = TASKS.filter(t => !t.done).reduce((s, t) => s + t.minutes, 0);
+      const buffer = avail - remaining;
+      document.getElementById('avail-val').textContent = `${avail} min`;
+      document.getElementById('planned-val').textContent = `${remaining} min`;
+      document.getElementById('buffer-val').textContent = `${buffer} min`;
+      document.getElementById('range-readout').textContent = `${avail}m`;
+      document.getElementById('done-meta').textContent = `${TASKS.filter(t => t.done).length} of ${TASKS.length} charted`;
+    }
+
+    function renderTasks() {
+      const wrap = document.getElementById('task-list');
+      wrap.innerHTML = '';
+      for (const task of TASKS) {
+        const card = document.createElement('div');
+        card.className = `task-card${task.done ? ' done' : ''}`;
+        card.innerHTML = `
+          <button class="check-btn" role="checkbox" aria-checked="${task.done}" aria-label="Toggle ${task.title}">
+            ${task.done ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+          </button>
+          <div>
+            <div class="task-name">${task.title}</div>
+            <div class="task-meta">${task.course}</div>
+          </div>
+          <span class="dur-badge">${task.minutes} min</span>
+        `;
+        card.querySelector('.check-btn').addEventListener('click', () => {
+          task.done = !task.done;
+          renderTasks();
+          updateBudget();
+        });
+        wrap.appendChild(card);
+      }
+    }
+
+    document.getElementById('budget-range').addEventListener('input', updateBudget);
+    document.getElementById('meridian-cycle').addEventListener('click', () => {
+      stateIdx = (stateIdx + 1) % MERIDIAN_STATES.length;
+      const s = MERIDIAN_STATES[stateIdx];
+      document.getElementById('meridian-caption').innerHTML = `<strong>${s.label.split(':')[0]}:</strong>${s.label.split(':')[1]}`;
+      document.getElementById('meridian-eye').setAttribute('cx', s.dx);
+      document.getElementById('meridian-eye').setAttribute('cy', s.dy);
+    });
+
+    applyThemeFromUrl();
+    renderTasks();
+    updateBudget();
+  </script>
+</body>
+</html>

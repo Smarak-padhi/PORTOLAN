@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portolan — Direction C: Adaptive Portolan</title>
+  <style>
+    @font-face {
+      font-family: 'Cinzel';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Cinzel-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Newsreader';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/Newsreader-400-italic.woff2') format('woff2');
+      font-weight: 400;
+      font-style: italic;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-500.woff2') format('woff2');
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/PlusJakartaSans-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/JetBrainsMono-400.woff2') format('woff2');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'JetBrains Mono';
+      src: url('../../../apps/desktop/src/renderer/assets/fonts/JetBrainsMono-600.woff2') format('woff2');
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-main: #090E18;
+      --bg-rail: #080C14;
+      --bg-surface: #111A29;
+      --bg-elevated: #182338;
+      --accent-primary: #E8B86D;
+      --accent-secondary: #87B6F4;
+      --text-primary: #F4F1EA;
+      --text-secondary: #B3C0D4;
+      --text-muted: #7E8FA8;
+      --border-hairline: rgba(244, 241, 234, 0.09);
+      --border-strong: rgba(244, 241, 234, 0.17);
+      --accent-soft: rgba(232, 184, 109, 0.12);
+      --secondary-soft: rgba(135, 182, 244, 0.12);
+      --motif-stroke: rgba(232, 184, 109, 0.18);
+      --motif-line: rgba(135, 182, 244, 0.14);
+      --text-on-accent: #090E18;
+      --font-display: 'Cinzel', Georgia, serif;
+      --font-serif: 'Newsreader', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    [data-theme="archival"] {
+      --bg-main: #FAF7EF;
+      --bg-rail: #F2EDDF;
+      --bg-surface: #FFFDF8;
+      --bg-elevated: #F5F0E5;
+      --accent-primary: #176A62;
+      --accent-secondary: #914D24;
+      --text-primary: #171512;
+      --text-secondary: #4E463B;
+      --text-muted: #6E6456;
+      --border-hairline: rgba(23, 21, 18, 0.10);
+      --border-strong: rgba(23, 21, 18, 0.20);
+      --accent-soft: rgba(23, 106, 98, 0.10);
+      --secondary-soft: rgba(145, 77, 36, 0.10);
+      --motif-stroke: rgba(23, 106, 98, 0.20);
+      --motif-line: rgba(145, 77, 36, 0.15);
+      --text-on-accent: #FAF7EF;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 58px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Calm Instrument Spine */
+    .spine {
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0;
+      gap: 8px;
+    }
+
+    .spine-logo {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      color: var(--accent-primary);
+      margin-bottom: 10px;
+    }
+
+    .spine-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .spine-btn:hover {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .spine-btn.active {
+      background: var(--bg-elevated);
+      color: var(--accent-primary);
+      border-color: var(--border-hairline);
+    }
+
+    .spine-spacer { flex: 1; }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 46px;
+      padding: 0 28px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .wordmark {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: var(--text-primary);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mode-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: var(--secondary-soft);
+      color: var(--accent-secondary);
+    }
+
+    .btn-ghost {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: border-color 150ms ease, color 150ms ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 26px 28px 40px;
+    }
+
+    /* Immersive Welcome & Planning Banner (Bounded Brand Moment) */
+    .welcome-banner {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 22px 24px;
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .banner-svg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .banner-copy, .meridian-inline {
+      position: relative;
+      z-index: 1;
+    }
+
+    .banner-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-primary);
+      margin-bottom: 6px;
+    }
+
+    .banner-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-primary);
+    }
+
+    .greeting {
+      font-family: var(--font-serif);
+      font-size: 29px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.18;
+      margin-bottom: 6px;
+    }
+
+    .banner-sub {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      max-width: 52ch;
+    }
+
+    .meridian-inline {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .meridian-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .meridian-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-primary);
+      margin-bottom: 2px;
+    }
+
+    .meridian-prompt {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    /* Calm Time Budget Strip */
+    .budget-panel {
+      margin-top: 18px;
+      padding: 16px 4px 18px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .budget-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .budget-numbers {
+      display: flex;
+      align-items: baseline;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .b-stat {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .b-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .b-val.primary { color: var(--accent-primary); }
+    .b-val.secondary { color: var(--accent-secondary); }
+
+    .b-lbl {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .budget-presets {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preset-chip {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border-hairline);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .preset-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    .budget-bar {
+      height: 5px;
+      border-radius: 99px;
+      background: var(--bg-elevated);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-done {
+      background: var(--accent-secondary);
+      transition: width 220ms ease;
+    }
+
+    .bar-planned {
+      background: var(--accent-primary);
+      transition: width 220ms ease;
+    }
+
+    /* Calm Un-boxed Working Task List with Progressive Disclosure */
+    .list-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 22px 0 8px;
+      padding: 0 4px;
+    }
+
+    .list-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .list-count {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .task-list {
+      list-style: none;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .task-item {
+      border-bottom: 1px solid var(--border-hairline);
+      transition: background 140ms ease;
+    }
+
+    .task-item:hover {
+      background: rgba(128, 128, 128, 0.035);
+    }
+
+    .task-main-row {
+      display: grid;
+      grid-template-columns: 24px 1fr auto auto auto;
+      align-items: center;
+      gap: 14px;
+      padding: 15px 6px;
+    }
+
+    .check-box {
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-on-accent);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .check-box[aria-checked="true"] {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+    }
+
+    .task-info { min-width: 0; }
+
+    .task-title {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .task-item.done .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .task-time {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-details {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .btn-details:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface);
+    }
+
+    .btn-start {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 7px;
+      border: 1px solid var(--accent-primary);
+      background: var(--accent-soft);
+      color: var(--accent-primary);
+      cursor: pointer;
+    }
+
+    .btn-start:hover {
+      background: var(--accent-primary);
+      color: var(--text-on-accent);
+    }
+
+    .task-drawer {
+      display: none;
+      padding: 0 6px 14px 44px;
+      color: var(--text-secondary);
+      font-size: 12.5px;
+    }
+
+    .task-item.expanded .task-drawer {
+      display: block;
+    }
+
+    .drawer-inner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 820px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .spine { display: none; }
+      .welcome-banner { grid-template-columns: 1fr; }
+      .task-main-row { grid-template-columns: 24px 1fr auto; }
+      .btn-details, .btn-start { grid-column: 2 / -1; justify-self: start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="spine" aria-label="Workspace navigation">
+      <div class="spine-logo" title="Portolan">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="9"/>
+          <polygon points="12,5 14.2,12 12,19 9.8,12" fill="currentColor" fill-opacity="0.25"/>
+          <circle cx="12" cy="12" r="1.4" fill="currentColor"/>
+        </svg>
+      </div>
+      <button class="spine-btn active" title="Daily Compass" aria-label="Daily Compass">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z"/></svg>
+      </button>
+      <button class="spine-btn" title="DSA Studio" aria-label="DSA Studio">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      </button>
+      <button class="spine-btn" title="Academic" aria-label="Academic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      </button>
+      <button class="spine-btn" title="Projects" aria-label="Projects">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 20h20"/><path d="M5 20V8l7-4 7 4v12"/></svg>
+      </button>
+      <div class="spine-spacer"></div>
+      <button class="spine-btn" title="Companion" aria-label="Companion">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3" transform="rotate(-25 12 12)"/></svg>
+      </button>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="crumb">
+          <span class="wordmark">PORTOLAN</span>
+          <span>/</span>
+          <span>Daily Compass</span>
+        </div>
+        <div class="top-actions">
+          <span class="mode-badge">Mode 0 · Deterministic</span>
+          <button class="btn-ghost" id="theme-toggle" type="button">Switch theme</button>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- Immersive Welcome & Planning Banner -->
+        <section class="welcome-banner" aria-label="Daily briefing">
+          <!-- Original Maritime Coastline & Rhumb-line Horizon SVG -->
+          <svg class="banner-svg" viewBox="0 0 900 180" fill="none" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+            <circle cx="770" cy="70" r="95" stroke="var(--motif-line)" stroke-width="1"/>
+            <circle cx="770" cy="70" r="64" stroke="var(--motif-line)" stroke-width="1" stroke-dasharray="3 5"/>
+            <line x1="650" y1="70" x2="890" y2="70" stroke="var(--motif-line)" stroke-width="1"/>
+            <line x1="770" y1="0" x2="770" y2="170" stroke="var(--motif-line)" stroke-width="1"/>
+            <path d="M430 165 C 510 132, 595 162, 680 136 C 755 112, 825 148, 905 122"
+                  stroke="var(--motif-stroke)" stroke-width="1.3" stroke-dasharray="3 4"/>
+          </svg>
+
+          <div class="banner-copy">
+            <div class="banner-kicker">
+              <span class="banner-dot"></span>
+              <span>DSA PRACTICAL APPROACHING</span>
+            </div>
+            <h1 class="greeting">Good morning, Smarak</h1>
+            <p class="banner-sub">
+              Three focused waypoints fit inside your 90-minute morning window, with 10 minutes kept clear for review.
+            </p>
+          </div>
+
+          <div class="meridian-inline">
+            <svg width="48" height="48" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <circle cx="32" cy="29" r="19" stroke="var(--accent-primary)" stroke-width="1.8"/>
+              <ellipse cx="32" cy="29" rx="19" ry="7.5" transform="rotate(-24 32 29)" stroke="var(--accent-primary)" stroke-width="1.4"/>
+              <ellipse cx="32" cy="29" rx="19" ry="7.5" transform="rotate(26 32 29)" stroke="var(--accent-secondary)" stroke-width="1.2"/>
+              <circle cx="32" cy="29" r="4.5" fill="var(--bg-surface)" stroke="var(--accent-primary)" stroke-width="1.5"/>
+              <circle cx="33" cy="28.5" r="1.6" fill="var(--accent-primary)"/>
+              <path d="M24 54 L32 48 L40 54 M20 54 H44" stroke="var(--accent-primary)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <div class="meridian-text">
+              <div class="meridian-label" id="meridian-state">Meridian · Guiding</div>
+              <div class="meridian-prompt" id="meridian-prompt">Start with Linked list implementation while working memory is fresh.</div>
+            </div>
+            <button class="btn-ghost" id="meridian-next" type="button" title="Cycle hint">Hint</button>
+          </div>
+        </section>
+
+        <!-- Time Budget Bar -->
+        <section class="budget-panel" aria-label="Time budget">
+          <div class="budget-top">
+            <div class="budget-numbers">
+              <div class="b-stat">
+                <span class="b-val" id="avail-val">90 min</span>
+                <span class="b-lbl">available</span>
+              </div>
+              <div class="b-stat">
+                <span class="b-val primary" id="planned-val">80 min</span>
+                <span class="b-lbl">planned</span>
+              </div>
+              <div class="b-stat">
+                <span class="b-val secondary" id="buffer-val">10 min</span>
+                <span class="b-lbl">buffer</span>
+              </div>
+            </div>
+            <div class="budget-presets" role="group" aria-label="Session window presets">
+              <button class="preset-chip" data-min="60" type="button">60m</button>
+              <button class="preset-chip active" data-min="90" type="button">90m</button>
+              <button class="preset-chip" data-min="120" type="button">120m</button>
+            </div>
+          </div>
+          <div class="budget-bar" aria-hidden="true">
+            <div class="bar-done" id="bar-done" style="width: 0%;"></div>
+            <div class="bar-planned" id="bar-planned" style="width: 88.8%;"></div>
+          </div>
+        </section>
+
+        <!-- Calm Un-boxed Working Task List -->
+        <div class="list-header">
+          <h2 class="list-title">Today's Route</h2>
+          <span class="list-count" id="done-counter">0 / 3 completed</span>
+        </div>
+
+        <ul class="task-list" id="task-list"></ul>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const TASKS = [
+      {
+        id: 'll',
+        title: 'Linked list implementation',
+        course: 'DSA Practical Prep · Singly & doubly linked invariants',
+        minutes: 35,
+        done: false,
+        expanded: false,
+        rationale: 'High practical exam weight. Focus on head/tail sentinel edge cases and O(1) reversal.',
+        checkpoint: 'Passes 6 boundary tests without pointer leaks'
+      },
+      {
+        id: 'hash',
+        title: 'Hashing practice',
+        course: 'DSA Practical Prep · Chaining vs linear probing',
+        minutes: 25,
+        done: false,
+        expanded: false,
+        rationale: 'Builds speed on collision resolution and tombstone deletion before lab evaluation.',
+        checkpoint: 'Trace 2 resize cycles + implement probe lookup'
+      },
+      {
+        id: 'mcsd',
+        title: 'MCSD memory architecture',
+        course: 'Systems · Cache lines, TLB & virtual addressing',
+        minutes: 20,
+        done: false,
+        expanded: false,
+        rationale: 'Short spaced-recall pass keeps systems concepts warm alongside heavy DSA coding.',
+        checkpoint: 'Annotate 3-level address translation diagram'
+      }
+    ];
+
+    const HINTS = [
+      { state: 'Meridian · Guiding', text: 'Start with Linked list implementation while working memory is fresh.' },
+      { state: 'Meridian · Studying', text: 'Use 5 min of your 10 min buffer to dry-run empty-list deletions.' },
+      { state: 'Meridian · Ready', text: 'Switch window to 60m if you need a shorter morning sprint.' }
+    ];
+
+    let availableMinutes = 90;
+    let hintIdx = 0;
+
+    function applyThemeFromUrl() {
+      const p = new URLSearchParams(location.search);
+      const t = p.get('theme') === 'archival' ? 'archival' : 'celestial';
+      document.documentElement.setAttribute('data-theme', t);
+      document.getElementById('theme-toggle').textContent = t === 'archival' ? 'Celestial theme' : 'Archival theme';
+    }
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'archival' ? 'celestial' : 'archival';
+      document.documentElement.setAttribute('data-theme', next);
+      document.getElementById('theme-toggle').textContent = next === 'archival' ? 'Celestial theme' : 'Archival theme';
+    });
+
+    function updateBudget() {
+      const doneMin = TASKS.filter(t => t.done).reduce((s, t) => s + t.minutes, 0);
+      const plannedMin = TASKS.filter(t => !t.done).reduce((s, t) => s + t.minutes, 0);
+      const buffer = availableMinutes - plannedMin;
+
+      document.getElementById('avail-val').textContent = `${availableMinutes} min`;
+      document.getElementById('planned-val').textContent = `${plannedMin} min`;
+      document.getElementById('buffer-val').textContent = buffer >= 0 ? `${buffer} min` : `${buffer} min (over)`;
+      document.getElementById('done-counter').textContent = `${TASKS.filter(t => t.done).length} / ${TASKS.length} completed`;
+
+      const denom = Math.max(availableMinutes, doneMin + plannedMin, 1);
+      document.getElementById('bar-done').style.width = `${(doneMin / denom) * 100}%`;
+      document.getElementById('bar-planned').style.width = `${(plannedMin / denom) * 100}%`;
+    }
+
+    function renderTasks() {
+      const list = document.getElementById('task-list');
+      list.innerHTML = '';
+      for (const task of TASKS) {
+        const li = document.createElement('li');
+        li.className = `task-item${task.done ? ' done' : ''}${task.expanded ? ' expanded' : ''}`;
+        li.innerHTML = `
+          <div class="task-main-row">
+            <button class="check-box" role="checkbox" aria-checked="${task.done}" aria-label="Mark ${task.title} complete">
+              ${task.done ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            </button>
+            <div class="task-info">
+              <div class="task-title">${task.title}</div>
+              <div class="task-sub">${task.course}</div>
+            </div>
+            <span class="task-time">${task.minutes} min</span>
+            <button class="btn-details" type="button" aria-expanded="${task.expanded}">${task.expanded ? 'Hide details' : 'Details'}</button>
+            <button class="btn-start" type="button">${task.done ? 'Review' : 'Start'}</button>
+          </div>
+          <div class="task-drawer">
+            <div class="drawer-inner">
+              <div><strong>Why now:</strong> ${task.rationale}</div>
+              <div style="font-family:var(--font-mono);font-size:11.5px;color:var(--accent-primary);white-space:nowrap;">${task.checkpoint}</div>
+            </div>
+          </div>
+        `;
+        li.querySelector('.check-box').addEventListener('click', () => {
+          task.done = !task.done;
+          renderTasks();
+          updateBudget();
+        });
+        li.querySelector('.btn-details').addEventListener('click', () => {
+          task.expanded = !task.expanded;
+          renderTasks();
+        });
+        list.appendChild(li);
+      }
+    }
+
+    document.querySelectorAll('.preset-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        availableMinutes = Number(btn.dataset.min);
+        document.querySelectorAll('.preset-chip').forEach(c => c.classList.toggle('active', c === btn));
+        updateBudget();
+      });
+    });
+
+    document.getElementById('meridian-next').addEventListener('click', () => {
+      hintIdx = (hintIdx + 1) % HINTS.length;
+      document.getElementById('meridian-state').textContent = HINTS[hintIdx].state;
+      document.getElementById('meridian-prompt').textContent = HINTS[hintIdx].text;
+    });
+
+    applyThemeFromUrl();
+    renderTasks();
+    updateBudget();
+  </script>
+</body>
+</html>
